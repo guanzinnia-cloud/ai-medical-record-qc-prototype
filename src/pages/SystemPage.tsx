@@ -42,19 +42,27 @@ const sections = [
 
 type SectionKey = (typeof sections)[number]['key']
 
-const roleOrder: RoleCode[] = ['doctor', 'qc_specialist', 'management', 'admin']
+const roleOrder: RoleCode[] = [
+  'doctor_inpatient',
+  'doctor_outpatient',
+  'qc_director',
+  'medical_record_qc',
+  'system_admin',
+]
 const roleShort: Record<RoleCode, string> = {
-  doctor: '医生',
-  qc_specialist: '质控办主任',
-  management: '病历质检员',
-  admin: '信息科系统管理员',
+  doctor_inpatient: '科室·住院医师',
+  doctor_outpatient: '科室·门诊接诊医师',
+  qc_director: '质控办·主任',
+  medical_record_qc: '病案室·病历质检员',
+  system_admin: '信息科·系统管理员',
 }
 
 const rolePermissionCopy: Record<RoleCode, string[]> = {
-  doctor: ['患者列表', '病历查看与编辑', '主动AI质控', '整改消息', '质控任务', '模板管理'],
-  qc_specialist: ['质控总览', '门诊/住院质控', '批量质控', '规则管理', '系统管理', '统计报表'],
-  management: ['门诊/住院质控', '批量质控', '问题复核', '整改复核', '定时任务'],
-  admin: ['业务只读', '用户与角色', '菜单权限', '字典与字段控制', '日志查询'],
+  doctor_inpatient: ['患者列表', '病历查看与编辑', '主动AI质控', '整改消息', '质控任务'],
+  doctor_outpatient: ['患者列表', '病历查看与编辑', '主动AI质控', '整改消息', '质控任务'],
+  qc_director: ['质控总览', '门诊/住院质控', '批量质控', '规则管理', '系统管理', '统计报表'],
+  medical_record_qc: ['门诊/住院质控', '批量质控', '问题复核', '整改复核', '定时任务'],
+  system_admin: ['业务只读', '用户与角色', '菜单权限', '字典与字段控制', '日志查询'],
 }
 
 function PageHeading({ title, description }: { title: string; description?: string }) {
@@ -194,10 +202,7 @@ export function SystemPage() {
 
   return (
     <div className="page-stack">
-      <PageHeading
-        title="系统管理"
-        description={`${session?.user.name ?? ''} · ${session?.user.roleName ?? ''}`}
-      />
+      <PageHeading title="系统管理" />
 
       <section className="panel">
         <div className="sub-tabs system-tabs">
@@ -776,10 +781,11 @@ export function SystemPage() {
                   ))
                 ) : (
                   <>
-                    <option value="医生">医生</option>
-                    <option value="质控办主任">质控办主任</option>
-                    <option value="病历质检员">病历质检员</option>
-                    <option value="信息科系统管理员">信息科系统管理员</option>
+                    <option value="科室·住院医师">科室·住院医师</option>
+                    <option value="科室·门诊接诊医师">科室·门诊接诊医师</option>
+                    <option value="质控办·主任">质控办·主任</option>
+                    <option value="病案室·病历质检员">病案室·病历质检员</option>
+                    <option value="信息科·系统管理员">信息科·系统管理员</option>
                   </>
                 )}
               </select>

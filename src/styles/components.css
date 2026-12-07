@@ -274,9 +274,11 @@
 }
 
 .data-table td.actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  white-space: nowrap;
+}
+
+.data-table td.actions .btn + .btn {
+  margin-left: 6px;
 }
 
 .pagination {
@@ -339,7 +341,7 @@
 .drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 100;
   display: flex;
   justify-content: flex-end;
   background: rgba(18, 28, 45, 0.26);

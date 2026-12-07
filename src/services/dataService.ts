@@ -12,6 +12,7 @@ import {
   rectificationMessages,
   roleRows,
   rules,
+  scheduledRuns,
   scheduledTasks,
   systemUsers,
   templates,
@@ -27,6 +28,7 @@ import type {
   QcRule,
   QcTask,
   RectificationMessage,
+  ScheduledRun,
   ScheduledTask,
   TemplateItem,
 } from '../types'
@@ -43,6 +45,7 @@ interface PatientOverride {
   reviewCount?: number
   latestQcTime?: string
   archiveTime?: string
+  archiveOperator?: string
   unlockReason?: string
   unlockAt?: string
   unlockBy?: string
@@ -52,7 +55,18 @@ const PATIENT_OVERRIDE_KEY = 'qc_mock_patient_overrides_v1'
 const AUDIT_EXTRA_KEY = 'qc_mock_audit_extra_v1'
 const ISSUE_STATUS_KEY = 'qc_mock_issue_status_v1'
 const ISSUE_NOTE_KEY = 'qc_mock_issue_note_v1'
-const MESSAGE_OVERRIDE_KEY = 'qc_mock_message_overrides_v1'
+const MESSAGE_OVERRIDE_KEY = 'qc_mock_message_overrides_v2'
+const TASK_OVERRIDE_KEY = 'qc_mock_task_overrides_v1'
+const SCHEDULED_TASK_OVERRIDE_KEY = 'qc_mock_scheduled_tasks_v1'
+const P1_ISSUE_TYPES = new Set<QcIssue['issueType']>([
+  '已做检查未记录',
+  '诊断与检查关联',
+  '前后不一致',
+])
+
+function excludeP1Issues(issues: QcIssue[]) {
+  return issues.filter((issue) => !P1_ISSUE_TYPES.has(issue.issueType))
+}
 
 function readPatientOverrides(): Record<string, PatientOverride> {
   try {
@@ -109,15 +123,67 @@ function readMessageOverrides(): Record<string, Partial<RectificationMessage>> {
 
 function applyMessageOverrides(messages: RectificationMessage[]): RectificationMessage[] {
   const overrides = readMessageOverrides()
-  return messages.map((message) =>
+  const merged = messages.map((message) =>
     overrides[message.id] ? { ...message, ...overrides[message.id] } : message,
   )
+  const knownIds = new Set(merged.map((message) => message.id))
+  const added = Object.values(overrides)
+    .filter((message): message is RectificationMessage =>
+      Boolean(message.id && !knownIds.has(message.id) && message.roundId && message.lsh),
+    )
+  return [...merged, ...added]
 }
 
 function writeMessageOverride(id: string, patch: Partial<RectificationMessage>) {
   const current = readMessageOverrides()
   current[id] = { ...current[id], ...patch }
   localStorage.setItem(MESSAGE_OVERRIDE_KEY, JSON.stringify(current))
+  window.dispatchEvent(new CustomEvent('qc:messages-changed'))
+}
+
+function notifyMessagesChanged() {
+  window.dispatchEvent(new CustomEvent('qc:messages-changed'))
+}
+
+function nowText() {
+  return new Date().toLocaleString('zh-CN', { hour12: false })
+}
+
+function nextRoundNo(messages: RectificationMessage[], lsh: string) {
+  return Math.max(0, ...messages.filter((message) => message.lsh === lsh).map((message) => message.roundNo)) + 1
+}
+
+function createRound(
+  source: {
+    lsh: string
+    patientName: string
+    doctorId: string
+    doctorNo: string
+    doctorName: string
+    note: string
+    issueIds: string[]
+    markedIssueIds: string[]
+    sourceRoundId?: string
+  },
+  existing: RectificationMessage[],
+): RectificationMessage {
+  const roundNo = nextRoundNo(existing, source.lsh)
+  return {
+    id: `msg-${source.lsh}-${roundNo}-${Date.now()}`,
+    roundId: `round-${source.lsh}-${roundNo}`,
+    roundNo,
+    lsh: source.lsh,
+    patientName: source.patientName,
+    note: source.note,
+    feedbackTime: nowText(),
+    doctorId: source.doctorId,
+    doctorNo: source.doctorNo,
+    doctorName: source.doctorName,
+    status: '待整改',
+    sourceRoundId: source.sourceRoundId,
+    issueIds: source.issueIds,
+    markedIssueIds: source.markedIssueIds,
+  }
 }
 
 function appendAudit(action: string, object: string, operator: string, role: string) {
@@ -158,20 +224,84 @@ function requireSession(): AuthSession {
   return session
 }
 
+function isDoctorRole(roleCode: AuthSession['user']['roleCode']) {
+  return roleCode === 'doctor_inpatient' || roleCode === 'doctor_outpatient'
+}
+
+function isSystemAdmin(roleCode: AuthSession['user']['roleCode']) {
+  return roleCode === 'system_admin'
+}
+
 function assertPatientScope(session: AuthSession, patient: PatientVisit) {
-  if (session.user.roleCode === 'doctor' && patient.doctorId !== session.user.id) {
+  if (isDoctorRole(session.user.roleCode) && patient.doctorId !== session.user.id) {
     throw new ApiError('FORBIDDEN', '无权查看该患者')
   }
   if (
-    session.user.roleCode === 'doctor' &&
+    isDoctorRole(session.user.roleCode) &&
     session.user.visitScope &&
     patient.visitType !== session.user.visitScope
   ) {
     throw new ApiError('FORBIDDEN', '该患者不在当前账号的接诊范围')
   }
-  if (session.user.roleCode !== 'doctor' && patient.submitStatus !== 'submitted') {
+  if (!isDoctorRole(session.user.roleCode) && patient.submitStatus !== 'submitted') {
     throw new ApiError('FORBIDDEN', '管理端仅可查看已提交病历')
   }
+}
+
+function readTaskOverrides(): Record<string, Partial<QcTask>> {
+  try {
+    return JSON.parse(localStorage.getItem(TASK_OVERRIDE_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+function writeTaskOverride(id: string, patch: Partial<QcTask>) {
+  const current = readTaskOverrides()
+  current[id] = { ...current[id], ...patch }
+  localStorage.setItem(TASK_OVERRIDE_KEY, JSON.stringify(current))
+}
+
+function applyTaskOverrides(tasks: QcTask[]) {
+  const overrides = readTaskOverrides()
+  return tasks.map((task) => (overrides[task.id] ? { ...task, ...overrides[task.id] } : task))
+}
+
+function readScheduledTaskOverrides(): Record<string, ScheduledTask> {
+  try {
+    return JSON.parse(localStorage.getItem(SCHEDULED_TASK_OVERRIDE_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+function applyScheduledTaskOverrides(tasks: ScheduledTask[]): ScheduledTask[] {
+  const overrides = readScheduledTaskOverrides()
+  const merged = tasks.map((task) =>
+    overrides[task.id] ? { ...task, ...overrides[task.id] } : task,
+  )
+  const knownIds = new Set(merged.map((task) => task.id))
+  return [
+    ...merged,
+    ...Object.values(overrides).filter((task) => task.id && !knownIds.has(task.id)),
+  ]
+}
+
+function writeScheduledTaskOverride(task: ScheduledTask) {
+  const current = readScheduledTaskOverrides()
+  current[task.id] = task
+  localStorage.setItem(SCHEDULED_TASK_OVERRIDE_KEY, JSON.stringify(current))
+}
+
+function cancelOpenTasksForPatient(lsh: string) {
+  qcTasks
+    .filter((task) => task.lsh === lsh && (task.status === 'queued' || task.status === 'running'))
+    .forEach((task) =>
+      writeTaskOverride(task.id, {
+        status: 'cancelled',
+        cancelReason: '医生已解锁退回',
+      }),
+    )
 }
 
 export const dataService = {
@@ -185,7 +315,7 @@ export const dataService = {
           .sort((a, b) => b.visitTime.localeCompare(a.visitTime))
           .map(applyPatientOverride)
           .filter((patient) => {
-            if (session.user.roleCode === 'doctor') {
+            if (isDoctorRole(session.user.roleCode)) {
               return (
                 patient.doctorId === session.user.id &&
                 (!session.user.visitScope || patient.visitType === session.user.visitScope)
@@ -222,10 +352,13 @@ export const dataService = {
   },
 
   async getIssues(lsh: string): Promise<QcIssue[]> {
-    requireSession()
+    const session = requireSession()
     return simulate(() => {
       if (readScenario().failureMode === 'empty') return []
-      return applyIssueOverrides(qcIssues.filter((issue) => issue.lsh === lsh))
+      const patient = patientVisits.find((item) => item.lsh === lsh)
+      if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
+      assertPatientScope(session, applyPatientOverride(patient))
+      return excludeP1Issues(applyIssueOverrides(qcIssues.filter((issue) => issue.lsh === lsh)))
     })
   },
 
@@ -237,8 +370,10 @@ export const dataService = {
         if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
         const current = applyPatientOverride(patient)
         assertPatientScope(session, current)
-        const issues = applyIssueOverrides(
-          qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
+        const issues = excludeP1Issues(
+          applyIssueOverrides(
+            qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
+          ),
         )
         const high = issues.filter((issue) => issue.severity === 'high').length
         const review = issues.filter((issue) => issue.severity === 'review').length
@@ -251,12 +386,46 @@ export const dataService = {
           latestQcTime,
           highCount: high,
           reviewCount: review,
+          processStatus:
+            current.submitStatus === 'submitted' &&
+            !['已处理待整改', '已整改待复核', '已申诉待复核'].includes(current.processStatus)
+              ? '待处理'
+              : current.processStatus,
         })
         appendAudit('完成AI质控', lsh, session.user.name, session.user.roleName)
         return { issues, score, latestQcTime }
       },
       { latencyMs: 1200, failMode: 'timeout' },
     )
+  },
+
+  async cancelQc(lsh: string): Promise<PatientVisit> {
+    const session = requireSession()
+    return simulate(() => {
+      const patient = patientVisits.find((item) => item.lsh === lsh)
+      if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
+      const current = applyPatientOverride(patient)
+      if (current.qcStatus !== 'running') {
+        throw new ApiError('STATE_INVALID', '仅质控中的病历可取消质控')
+      }
+      writePatientOverride(lsh, {
+        qcStatus: 'cancelled',
+        processStatus: '已提交待质控',
+      })
+      const task = applyTaskOverrides(qcTasks).find(
+        (item) =>
+          item.lsh === lsh &&
+          (item.status === 'queued' || item.status === 'running'),
+      )
+      if (task) {
+        writeTaskOverride(task.id, {
+          status: 'cancelled',
+          cancelReason: '质控人员取消质控',
+        })
+      }
+      appendAudit('取消AI质控', lsh, session.user.name, session.user.roleName)
+      return applyPatientOverride(patient)
+    })
   },
 
   async updateIssueStatus(issueId: string, status: QcIssue['status']): Promise<void> {
@@ -287,10 +456,53 @@ export const dataService = {
   },
 
   async listTasks(): Promise<QcTask[]> {
-    requireSession()
+    const session = requireSession()
     return simulate(() => {
       if (readScenario().failureMode === 'empty') return []
-      return qcTasks.filter((task) => task.triggerType === 'doctor')
+      const visibleLsh = new Set(
+        patientVisits
+          .map(applyPatientOverride)
+          .filter((patient) =>
+            isDoctorRole(session.user.roleCode)
+              ? patient.doctorId === session.user.id &&
+                (!session.user.visitScope || patient.visitType === session.user.visitScope)
+              : true,
+          )
+          .map((patient) => patient.lsh),
+      )
+      return applyTaskOverrides(qcTasks).filter(
+        (task) => task.triggerType === 'doctor' && visibleLsh.has(task.lsh),
+      )
+    })
+  },
+
+  async listManagementTasks(): Promise<QcTask[]> {
+    requireSession()
+    return simulate(() =>
+      applyTaskOverrides(qcTasks)
+        .filter((task) => task.triggerType === 'realtime_batch')
+        .sort((a, b) => b.triggerTime.localeCompare(a.triggerTime)),
+    )
+  },
+
+  async updateQcTaskStatus(
+    taskId: string,
+    status: QcTask['status'],
+    cancelReason?: string,
+  ): Promise<QcTask> {
+    const session = requireSession()
+    return simulate(() => {
+      const task = applyTaskOverrides(qcTasks).find((item) => item.id === taskId)
+      if (!task) throw new ApiError('NOT_FOUND', '质控任务不存在')
+      const patch: Partial<QcTask> = { status, cancelReason }
+      writeTaskOverride(taskId, patch)
+      appendAudit(
+        status === 'cancelled' ? '取消质控任务' : '重试质控任务',
+        taskId,
+        session.user.name,
+        session.user.roleName,
+      )
+      return { ...task, ...patch }
     })
   },
 
@@ -298,15 +510,76 @@ export const dataService = {
     requireSession()
     return simulate(() => {
       if (readScenario().failureMode === 'empty') return []
-      return applyIssueOverrides(qcIssues)
+      return excludeP1Issues(applyIssueOverrides(qcIssues))
     })
   },
 
   async listMessages(): Promise<RectificationMessage[]> {
-    requireSession()
+    const session = requireSession()
     return simulate(() => {
       if (readScenario().failureMode === 'empty') return []
       return applyMessageOverrides(rectificationMessages)
+        .filter((message) =>
+          isDoctorRole(session.user.roleCode)
+            ? message.doctorId === session.user.id
+            : true,
+        )
+        .sort((a, b) => b.feedbackTime.localeCompare(a.feedbackTime))
+    })
+  },
+
+  async listPatientRounds(lsh: string): Promise<RectificationMessage[]> {
+    const session = requireSession()
+    return simulate(() => {
+      const patient = patientVisits.find((item) => item.lsh === lsh)
+      if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
+      assertPatientScope(session, applyPatientOverride(patient))
+      return applyMessageOverrides(rectificationMessages)
+        .filter((message) => message.lsh === lsh)
+        .sort((a, b) => b.roundNo - a.roundNo)
+    })
+  },
+
+  async returnForRectification(
+    lsh: string,
+    note: string,
+    markedIssueIds: string[],
+  ): Promise<RectificationMessage> {
+    const session = requireSession()
+    return simulate(() => {
+      const base = patientVisits.find((item) => item.lsh === lsh)
+      if (!base) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
+      const patient = applyPatientOverride(base)
+      if (patient.submitStatus !== 'submitted') {
+        throw new ApiError('STATE_INVALID', '未提交病历不可发起整改')
+      }
+      if (patient.qcStatus !== 'done') {
+        throw new ApiError('STATE_INVALID', '未完成质控的病历不可发起整改')
+      }
+      if (note.trim().length < 4) {
+        throw new ApiError('NOTE_REQUIRED', '请填写整改反馈说明')
+      }
+      const messages = applyMessageOverrides(rectificationMessages)
+      const issueIds = excludeP1Issues(qcIssues.filter((issue) => issue.lsh === lsh)).map(
+        (issue) => issue.id,
+      )
+      const message = createRound(
+        {
+          lsh,
+          patientName: patient.name,
+          doctorId: patient.doctorId,
+          doctorNo: '',
+          doctorName: patient.doctorName,
+          note: note.trim(),
+          issueIds,
+          markedIssueIds,
+        },
+        messages,
+      )
+      writeMessageOverride(message.id, message)
+      writePatientOverride(lsh, { processStatus: '已处理待整改' })
+      appendAudit('发起整改', message.roundId, session.user.name, session.user.roleName)
+      return message
     })
   },
 
@@ -329,10 +602,16 @@ export const dataService = {
       }
       const patch = {
         status,
-        reviewer: '王敏',
+        doctorSubmitTime: nowText(),
         doctorNote: doctorNote.trim(),
       }
       writeMessageOverride(message.id, patch)
+      writePatientOverride(message.lsh, {
+        processStatus:
+          status === '已申诉待复核' || status === '已整改待复核'
+            ? status
+            : '已处理待整改',
+      })
       appendAudit('提交整改', message.roundId, session.user.name, session.user.roleName)
       return { ...message, ...patch }
     })
@@ -340,8 +619,9 @@ export const dataService = {
 
   async reviewRectification(
     messageId: string,
-    status: '审核通过' | '待整改',
+    status: '审核通过' | '复核退回',
     note: string,
+    markedIssueIds: string[] = [],
   ): Promise<RectificationMessage> {
     const session = requireSession()
     return simulate(() => {
@@ -354,11 +634,34 @@ export const dataService = {
       }
       const patch = {
         status,
-        reviewTime: new Date().toLocaleString('zh-CN', { hour12: false }),
+        reviewTime: nowText(),
         reviewer: session.user.name,
-        reviewNote: note || (status === '审核通过' ? '复核通过' : '退回整改'),
+        reviewNote: note.trim() || (status === '审核通过' ? '复核通过' : '退回整改'),
       }
       writeMessageOverride(message.id, patch)
+      if (status === '审核通过') {
+        writePatientOverride(message.lsh, { processStatus: '待归档' })
+      } else {
+        const messages = applyMessageOverrides(rectificationMessages).map((item) =>
+          item.id === message.id ? { ...item, ...patch } : item,
+        )
+        const next = createRound(
+          {
+            lsh: message.lsh,
+            patientName: message.patientName,
+            doctorId: message.doctorId,
+            doctorNo: message.doctorNo,
+            doctorName: message.doctorName,
+            note: note.trim() || '请继续核对本轮标注问题。',
+            issueIds: message.issueIds ?? [],
+            markedIssueIds,
+            sourceRoundId: message.roundId,
+          },
+          messages,
+        )
+        writeMessageOverride(next.id, next)
+        writePatientOverride(message.lsh, { processStatus: '已处理待整改' })
+      }
       appendAudit(
         status === '审核通过' ? '整改复核通过' : '退回整改',
         message.roundId,
@@ -385,6 +688,11 @@ export const dataService = {
       () =>
         patientVisits
           .map(applyPatientOverride)
+          .map((patient) =>
+            patient.archiveStatus === 'archived' && !patient.archiveOperator
+              ? { ...patient, archiveOperator: '王敏' }
+              : patient,
+          )
           .filter(
             (patient) =>
               patient.submitStatus === 'submitted' && patient.visitType === visitType,
@@ -395,12 +703,75 @@ export const dataService = {
 
   async listScheduledTasks(): Promise<ScheduledTask[]> {
     requireSession()
-    return simulate(() => scheduledTasks)
+    return simulate(() => applyScheduledTaskOverrides(scheduledTasks))
+  },
+
+  async getScheduledScopeOptions(): Promise<{
+    departments: string[]
+    doctors: Array<{ name: string; dept: string }>
+  }> {
+    requireSession()
+    return simulate(() => {
+      const departments = Array.from(new Set(patientVisits.map((patient) => patient.dept))).sort(
+        (a, b) => a.localeCompare(b, 'zh-CN'),
+      )
+      const doctors = Array.from(
+        new Map(
+          patientVisits.map((patient) => [
+            `${patient.doctorId}-${patient.dept}`,
+            { name: patient.doctorName, dept: patient.dept },
+          ]),
+        ).values(),
+      ).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+      return { departments, doctors }
+    })
+  },
+
+  async saveScheduledTask(task: ScheduledTask): Promise<ScheduledTask> {
+    const session = requireSession()
+    return simulate(() => {
+      writeScheduledTaskOverride({ ...task, updatedAt: nowText() })
+      appendAudit(
+        task.createdAt ? '编辑定时质控任务' : '创建定时质控任务',
+        task.id,
+        session.user.name,
+        session.user.roleName,
+      )
+      return applyScheduledTaskOverrides(scheduledTasks).find((item) => item.id === task.id) ?? task
+    })
+  },
+
+  async setScheduledTaskEnabled(id: string, enabled: boolean): Promise<ScheduledTask> {
+    const session = requireSession()
+    return simulate(() => {
+      const task = applyScheduledTaskOverrides(scheduledTasks).find((item) => item.id === id)
+      if (!task) throw new ApiError('NOT_FOUND', '定时质控任务不存在')
+      const next = { ...task, enabled, updatedAt: nowText() }
+      writeScheduledTaskOverride(next)
+      appendAudit(
+        enabled ? '启用定时质控任务' : '停用定时质控任务',
+        id,
+        session.user.name,
+        session.user.roleName,
+      )
+      return next
+    })
+  },
+
+  async listScheduledRuns(scheduleId?: string): Promise<ScheduledRun[]> {
+    requireSession()
+    return simulate(() =>
+      scheduledRuns
+        .filter((run) => !scheduleId || run.scheduleId === scheduleId)
+        .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)),
+    )
   },
 
   async listRules(): Promise<QcRule[]> {
     requireSession()
-    return simulate(() => rules)
+    return simulate(() =>
+      rules.map((rule) => (rule.priority === 'P1' ? { ...rule, enabled: false } : rule)),
+    )
   },
 
   async listSystemUsers() {
@@ -456,7 +827,7 @@ export const dataService = {
   async submitPatient(lsh: string): Promise<PatientVisit> {
     const session = requireSession()
     return simulate(() => {
-      if (session.user.roleCode !== 'doctor') {
+      if (!isDoctorRole(session.user.roleCode)) {
         throw new ApiError('FORBIDDEN', '仅医师角色可提交病历')
       }
       const patient = patientVisits.find((item) => item.lsh === lsh)
@@ -481,10 +852,13 @@ export const dataService = {
   async unlockPatient(lsh: string, reason: string): Promise<PatientVisit> {
     const session = requireSession()
     return simulate(() => {
+      if (!isDoctorRole(session.user.roleCode)) {
+        throw new ApiError('FORBIDDEN', '仅医师角色可解锁病历')
+      }
       const patient = patientVisits.find((item) => item.lsh === lsh)
       if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
       const current = applyPatientOverride(patient)
-      if (session.user.roleCode === 'doctor' && current.doctorId !== session.user.id) {
+      if (isDoctorRole(session.user.roleCode) && current.doctorId !== session.user.id) {
         throw new ApiError('FORBIDDEN', '无权解锁该患者病历')
       }
       if (current.archiveStatus === 'archived') {
@@ -497,14 +871,21 @@ export const dataService = {
       if (reason.trim().length < 4) {
         throw new ApiError('REASON_REQUIRED', '请填写解锁原因')
       }
+      cancelOpenTasksForPatient(lsh)
       writePatientOverride(lsh, {
         submitStatus: 'unsubmitted',
         processStatus: '编辑中/未提交',
+        qcStatus: current.qcStatus === 'running' ? 'cancelled' : current.qcStatus,
         unlockReason: reason.trim(),
         unlockAt: new Date().toLocaleString('zh-CN', { hour12: false }),
         unlockBy: session.user.name,
       })
-      appendAudit('解锁病历', lsh, session.user.name, session.user.roleName)
+      appendAudit(
+        '解锁病历并取消未完成质控任务',
+        lsh,
+        session.user.name,
+        session.user.roleName,
+      )
       return applyPatientOverride(patient)
     })
   },
@@ -512,19 +893,28 @@ export const dataService = {
   async archivePatient(lsh: string): Promise<PatientVisit> {
     const session = requireSession()
     return simulate(() => {
-      if (session.user.roleCode === 'admin') {
+      if (isSystemAdmin(session.user.roleCode)) {
         throw new ApiError('FORBIDDEN', '系统管理员无病历归档权限')
       }
       const patient = patientVisits.find((item) => item.lsh === lsh)
       if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
       const current = applyPatientOverride(patient)
-      if (current.processStatus !== '待归档') {
-        throw new ApiError('STATE_INVALID', '仅待归档病历可签名归档')
+      if (current.qcStatus !== 'done' || current.score == null) {
+        throw new ApiError('STATE_INVALID', '病历完成质控后方可归档')
+      }
+      const activeRound = applyMessageOverrides(rectificationMessages).some(
+        (message) =>
+          message.lsh === lsh &&
+          ['待整改', '已整改待复核', '已申诉待复核'].includes(message.status),
+      )
+      if (activeRound) {
+        throw new ApiError('STATE_INVALID', '整改或复核中的病历不可归档')
       }
       writePatientOverride(lsh, {
         archiveStatus: 'archived',
         processStatus: '已归档',
-        archiveTime: new Date().toLocaleString('zh-CN', { hour12: false }),
+        archiveTime: nowText(),
+        archiveOperator: session.user.name,
       })
       appendAudit('电子签名并归档', lsh, session.user.name, session.user.roleName)
       return applyPatientOverride(patient)

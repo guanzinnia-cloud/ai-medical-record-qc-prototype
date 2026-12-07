@@ -3,6 +3,7 @@ import {
   BarChart3,
   BedDouble,
   ChevronRight,
+  ClipboardList,
   Clock3,
   FileText,
   LogOut,
@@ -16,6 +17,7 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { AuthSession, MenuItem } from '../types'
+import { dataService } from '../services/dataService'
 import { useAuth } from './AppProviders'
 
 const iconMap = {
@@ -26,6 +28,7 @@ const iconMap = {
   chart: BarChart3,
   stethoscope: Stethoscope,
   bed: BedDouble,
+  tasks: ClipboardList,
   clock: Clock3,
   shield: ShieldCheck,
   settings: Settings,
@@ -61,6 +64,15 @@ function resolveTab(session: AuthSession, pathname: string): WorkspaceTab {
       closable: true,
     }
   }
+  const qcRecordMatch = pathname.match(/^\/qc\/records\/([^/]+)/)
+  if (qcRecordMatch) {
+    return {
+      key: `qc-record:${qcRecordMatch[1]}`,
+      label: `病历 ${qcRecordMatch[1]}`,
+      path: pathname,
+      closable: true,
+    }
+  }
   const menu = resolveMenu(session, pathname)
   if (menu) {
     return {
@@ -83,6 +95,7 @@ export function Shell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [tabs, setTabs] = useState<WorkspaceTab[]>([])
+  const [messageBadge, setMessageBadge] = useState(0)
 
   const currentTab = useMemo(
     () => (session ? resolveTab(session, location.pathname) : null),
@@ -92,14 +105,17 @@ export function Shell() {
   useEffect(() => {
     if (!session || !currentTab) return
     setTabs((current) => {
-      const fixed = homeFor(session)
+      const fixedMenu = session.menus.find(
+        (menu) => menu.path === homeFor(session) || menu.key === (session.workbench === 'doctor' ? 'doctor-patients' : 'qc-overview'),
+      )
+      const fixed = fixedMenu?.path ?? homeFor(session)
       const base =
         current.length > 0
           ? current
           : [
               {
-                key: session.workbench === 'doctor' ? 'doctor-patients' : 'home',
-                label: session.workbench === 'doctor' ? '患者列表' : '工作台',
+                key: fixedMenu?.key ?? (session.workbench === 'doctor' ? 'doctor-patients' : 'qc-overview'),
+                label: fixedMenu?.label ?? (session.workbench === 'doctor' ? '患者列表' : '质控总览'),
                 path: fixed ?? currentTab.path,
                 closable: false,
               },
@@ -112,6 +128,31 @@ export function Shell() {
         : [...base, currentTab]
     })
   }, [session, currentTab])
+
+  useEffect(() => {
+    if (session?.workbench !== 'doctor') return
+    const refresh = () => {
+      dataService
+        .listMessages()
+        .then((messages) => {
+          const latestByLsh = new Map<string, (typeof messages)[number]>()
+          messages
+            .slice()
+            .sort((a, b) => b.roundNo - a.roundNo)
+            .forEach((message) => {
+              if (!latestByLsh.has(message.lsh)) latestByLsh.set(message.lsh, message)
+            })
+          setMessageBadge(
+            Array.from(latestByLsh.values()).filter((message) => message.status === '待整改')
+              .length,
+          )
+        })
+        .catch(() => undefined)
+    }
+    refresh()
+    window.addEventListener('qc:messages-changed', refresh)
+    return () => window.removeEventListener('qc:messages-changed', refresh)
+  }, [session])
 
   if (!session || !currentTab) return null
 
@@ -128,6 +169,7 @@ export function Shell() {
 
   const activeMenu = resolveMenu(session, location.pathname)
   const isEmbed = session.channel === 'embed'
+  const roleSuffix = session.user.roleName.split('·').pop() ?? session.user.roleName
 
   return (
     <div className="workbench">
@@ -142,11 +184,10 @@ export function Shell() {
           <span>{session.workbench === 'doctor' ? '医生工作台' : '质控管理工作台'}</span>
         </div>
         <div className="topbar-meta">
-          <span className="dept">{session.user.deptName}</span>
           <div className="user-chip">
             <span className="avatar">{session.user.name.slice(0, 1)}</span>
             <span>
-              {session.user.name} · {session.user.roleName}
+              {session.user.deptName} {session.user.name} · {roleSuffix}
             </span>
           </div>
           <button
@@ -179,17 +220,18 @@ export function Shell() {
                 >
                   <Icon size={16} />
                   <span>{menu.label}</span>
-                  {menu.badge ? <span className="menu-badge">{menu.badge}</span> : null}
-                  {active && !menu.badge ? (
+                  {(menu.key === 'doctor-messages' ? messageBadge : menu.badge) ? (
+                    <span className="menu-badge">
+                      {menu.key === 'doctor-messages' ? messageBadge : menu.badge}
+                    </span>
+                  ) : null}
+                  {active && !(menu.key === 'doctor-messages' ? messageBadge : menu.badge) ? (
                     <ChevronRight size={13} style={{ marginLeft: 'auto' }} />
                   ) : null}
                 </button>
               )
             })}
           </nav>
-          <div className="sidebar-footer">
-            {session.user.deptName} · {session.user.account}
-          </div>
         </aside>
 
         <main className="workspace">

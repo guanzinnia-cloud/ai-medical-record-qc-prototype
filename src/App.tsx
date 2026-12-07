@@ -18,9 +18,11 @@ import {
 } from './pages/DoctorPages'
 import {
   QcOverviewPage,
+  QcRecordPage,
   QcRecordsPage,
   QcRulesPage,
   QcScheduledPage,
+  QcTasksPage,
 } from './pages/QcPages'
 import { SystemPage } from './pages/SystemPage'
 import { isFeatureEnabled } from './features/featureFlags'
@@ -108,6 +110,22 @@ export default function App() {
                 element={
                   <RequirePermission permission="qc.records.view">
                     <QcRecordsPage type="inpatient" />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="records/:lsh"
+                element={
+                  <RequirePermission permission="qc.records.view">
+                    <QcRecordPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="tasks"
+                element={
+                  <RequirePermission permission="qc.scheduled.view">
+                    <QcTasksPage />
                   </RequirePermission>
                 }
               />

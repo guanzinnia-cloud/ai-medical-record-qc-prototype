@@ -1,4 +1,9 @@
-export type RoleCode = 'doctor' | 'qc_specialist' | 'management' | 'admin'
+export type RoleCode =
+  | 'doctor_inpatient'
+  | 'doctor_outpatient'
+  | 'qc_director'
+  | 'medical_record_qc'
+  | 'system_admin'
 export type Workbench = 'doctor' | 'management'
 export type AuthChannel = 'sso' | 'embed'
 export type VisitScope = 'outpatient' | 'inpatient'
@@ -109,6 +114,7 @@ export interface PatientVisit {
   reviewCount: number
   latestQcTime?: string
   archiveTime?: string
+  archiveOperator?: string
   historyAvailable: boolean
 }
 
@@ -128,20 +134,30 @@ export interface DocumentField {
     | 'HIS'
     | 'AI'
     | '语音'
-    | '本次病历'
-    | '检查结果'
-    | '检验结果'
+    | '本次记录'
     | '历史资料'
+    | '检验'
+    | '检查'
+    | '病理'
     | '医嘱'
     | '病案首页'
     | '规则依据'
   sources?: FieldSourceReference[]
 }
 
+export type DocumentTreeGroup = '本次记录' | '历史资料'
+export type DocumentCategory = '病案首页' | '病历文书' | '检验' | '检查' | '病理'
+export type DocumentContextKind = 'current' | 'history'
+
 export interface DocumentNode {
   id: string
   lsh: string
-  group: '本次病历' | '检查检验' | '历史病历' | '病案首页'
+  group: DocumentTreeGroup
+  category: DocumentCategory
+  contextKind: DocumentContextKind
+  visitKey: string
+  visitTime?: string
+  dept?: string
   module: string
   name: string
   nodeType: 'clinical_document' | 'report' | 'history_document' | 'medical_record_home'
@@ -149,12 +165,16 @@ export interface DocumentNode {
   addable: boolean
   requiresWriteback: boolean
   displayMode: 'editable' | 'readonly' | 'summary'
+  sourceSystem: 'EMR' | 'LIS' | 'PACS' | '病理系统' | 'HIS'
+  editMode: 'readonly' | 'deep_link' | 'embedded_edit'
+  writeSupported: boolean
   fields: DocumentField[]
 }
 
 export type IssueSeverity = 'high' | 'review'
 export type EvidenceStatus = 'available' | 'missing' | 'insufficient'
-export type EvidenceDirectory = '本次病历' | '检查检验' | '历史病历' | '病案首页' | '医嘱' | '规则依据'
+export type EvidenceDirectory = '本次记录' | '历史资料' | '规则依据'
+export type EvidenceCategory = '病历文书' | '检验' | '检查' | '病理' | '病案首页' | '规则依据'
 export type EvidenceRelation =
   | '当前文书'
   | '同次其他文书'
@@ -171,6 +191,7 @@ export type EvidenceRelation =
 export interface FieldSourceReference {
   id: string
   directory: EvidenceDirectory
+  category?: EvidenceCategory
   relation: EvidenceRelation
   sourceId?: string
   sourceName: string
@@ -182,6 +203,7 @@ export interface FieldSourceReference {
 export interface QcEvidence {
   id: string
   directory: EvidenceDirectory
+  category?: EvidenceCategory
   relation: EvidenceRelation
   type: string
   sourceName: string
@@ -228,12 +250,15 @@ export interface QcTask {
   name: string
   lsh: string
   patientName: string
+  dept?: string
+  doctorName?: string
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   triggerType: 'doctor' | 'realtime_batch' | 'scheduled'
   triggerTime: string
   score?: number
   highCount: number
   issueCount: number
+  cancelReason?: string
 }
 
 export type AiGenerationStatus =
@@ -276,16 +301,26 @@ export interface AiGenerationTask {
 export interface RectificationMessage {
   id: string
   roundId: string
+  roundNo: number
   lsh: string
   patientName: string
   note: string
   feedbackTime: string
+  doctorId: string
   doctorNo: string
   doctorName: string
-  status: '待整改' | '已申诉待复核' | '已整改待复核' | '审核通过'
+  status:
+    | '待整改'
+    | '已申诉待复核'
+    | '已整改待复核'
+    | '审核通过'
+    | '复核退回'
+  sourceRoundId?: string
+  issueIds?: string[]
   reviewTime?: string
   reviewer?: string
   reviewNote?: string
+  doctorSubmitTime?: string
   doctorNote?: string
   markedIssueIds?: string[]
 }
@@ -312,16 +347,64 @@ export interface QcRule {
   modifyMode: '可一键修改' | '仅建议' | '不可修改'
   mappingStatus: '已映射' | '未映射'
   enabled: boolean
+  priority?: 'P0' | 'P1' | 'P2'
+  issueType?: QcIssue['issueType']
+  parentRequirement?: string
+  promptId?: string
+  judgeCondition?: string
+  evidenceSources?: string[]
+  aiExplanationTemplate?: string
+  status?: string
 }
 
 export interface ScheduledTask {
   id: string
   name: string
   type: '门诊质控' | '住院质控'
-  plan: string
+  repeat: 'daily' | 'weekly' | 'monthly'
+  weekDays?: number[]
+  monthDay?: number
+  time: string
+  validityMode: 'long_term' | 'date_range'
+  startDate?: string
+  endDate?: string
+  scope: {
+    deptNames: string[]
+    doctorNames: string[]
+    qcRange: 'unqc' | 'all'
+  }
   enabled: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface ScheduledRunRecord {
+  id: string
+  lsh: string
+  patientName: string
+  dept: string
+  doctorName: string
+  status: QcTask['status']
+  score?: number
+  highCount: number
+  issueCount: number
+}
+
+export interface ScheduledRun {
+  id: string
+  scheduleId: string
+  scheduleName: string
+  runName: string
+  qcType: '门诊质控' | '住院质控'
+  scheduledAt: string
+  startedAt: string
+  finishedAt?: string
+  status: 'queued' | 'running' | 'success' | 'partial_failed' | 'failed' | 'cancelled'
+  totalCount: number
   successCount: number
   failedCount: number
+  scopeSummary: string
+  records: ScheduledRunRecord[]
 }
 
 export interface OverviewData {

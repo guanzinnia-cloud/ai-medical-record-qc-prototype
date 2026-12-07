@@ -3,7 +3,7 @@ import { readScenario } from '../mocks/scenarios'
 import type { AuthSession, EmbedParams } from '../types'
 import { ApiError, simulate } from './apiClient'
 
-const SESSION_KEY = 'qc_auth_session_v1'
+const SESSION_KEY = 'qc_auth_session_v2'
 
 function persistSession(session: AuthSession) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(session))
@@ -17,7 +17,17 @@ function parseSession(raw: string | null): AuthSession | null {
       localStorage.removeItem(SESSION_KEY)
       return null
     }
-    return session
+    const user = users.find((item) => item.id === session.user?.id)
+    if (!user || user.status !== 'active' || !user.roleCode || !user.workbench) {
+      return session
+    }
+    const refreshed = buildSession(user, session.channel)
+    return {
+      ...session,
+      user: refreshed.user,
+      permissions: refreshed.permissions,
+      menus: refreshed.menus,
+    }
   } catch {
     localStorage.removeItem(SESSION_KEY)
     return null

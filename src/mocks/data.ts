@@ -17,6 +17,7 @@ import type {
   RectificationMessage,
   RoleCode,
   RoleRow,
+  ScheduledRun,
   ScheduledTask,
   SystemUserRow,
   TemplateItem,
@@ -28,8 +29,8 @@ export const users: User[] = [
     id: 'doctor_li',
     name: '李舒然',
     account: 'D100238',
-    roleCode: 'doctor',
-    roleName: '住院医师',
+    roleCode: 'doctor_inpatient',
+    roleName: '科室·住院医师',
     deptCode: 'D-CARD',
     deptName: '心病科',
     status: 'active',
@@ -40,8 +41,8 @@ export const users: User[] = [
     id: 'doctor_sun',
     name: '孙嘉',
     account: 'D100315',
-    roleCode: 'doctor',
-    roleName: '门诊接诊医师',
+    roleCode: 'doctor_outpatient',
+    roleName: '科室·门诊接诊医师',
     deptCode: 'D-NEU',
     deptName: '脑病科',
     status: 'active',
@@ -52,8 +53,8 @@ export const users: User[] = [
     id: 'qc_wang',
     name: '王敏',
     account: 'Q200117',
-    roleCode: 'qc_specialist',
-    roleName: '主任',
+    roleCode: 'qc_director',
+    roleName: '质控办·主任',
     deptCode: 'D-QC',
     deptName: '质控办',
     status: 'active',
@@ -64,8 +65,8 @@ export const users: User[] = [
     id: 'mgmt_zhou',
     name: '周远',
     account: 'M300021',
-    roleCode: 'management',
-    roleName: '病历质检员',
+    roleCode: 'medical_record_qc',
+    roleName: '病案室·病历质检员',
     deptCode: 'D-MRR',
     deptName: '病案室',
     status: 'active',
@@ -76,8 +77,8 @@ export const users: User[] = [
     id: 'admin_chen',
     name: '陈立',
     account: 'A900016',
-    roleCode: 'admin',
-    roleName: '系统管理员',
+    roleCode: 'system_admin',
+    roleName: '信息科·系统管理员',
     deptCode: 'D-IT',
     deptName: '信息科',
     status: 'active',
@@ -100,8 +101,8 @@ export const users: User[] = [
     id: 'disabled_user',
     name: '刘洋',
     account: 'D100422',
-    roleCode: 'doctor',
-    roleName: '住院主治医师',
+    roleCode: 'doctor_inpatient',
+    roleName: '科室·住院医师',
     deptCode: 'D-RESP',
     deptName: '肺病科',
     status: 'disabled',
@@ -111,16 +112,23 @@ export const users: User[] = [
 ]
 
 export const rolePermissions: Record<RoleCode, PermissionCode[]> = {
-  doctor: [
+  doctor_inpatient: [
     'doctor.patients.view',
     'doctor.record.view',
     'doctor.record.edit',
     'doctor.qc.run',
     'doctor.messages.view',
     'doctor.tasks.view',
-    'doctor.templates.view',
   ],
-  qc_specialist: [
+  doctor_outpatient: [
+    'doctor.patients.view',
+    'doctor.record.view',
+    'doctor.record.edit',
+    'doctor.qc.run',
+    'doctor.messages.view',
+    'doctor.tasks.view',
+  ],
+  qc_director: [
     'qc.overview.view',
     'qc.overview.operate',
     'qc.records.view',
@@ -132,13 +140,13 @@ export const rolePermissions: Record<RoleCode, PermissionCode[]> = {
     'system.view',
     'system.edit',
   ],
-  management: [
+  medical_record_qc: [
     'qc.records.view',
     'qc.records.operate',
     'qc.scheduled.view',
     'qc.scheduled.operate',
   ],
-  admin: [
+  system_admin: [
     'qc.overview.view',
     'qc.records.view',
     'qc.scheduled.view',
@@ -158,11 +166,10 @@ export const doctorMenus: MenuItem[] = [
   },
   {
     key: 'doctor-messages',
-    label: '质控反馈消息',
+    label: '整改与反馈',
     path: '/doctor/messages',
     permission: 'doctor.messages.view',
     icon: 'message',
-    badge: 2,
   },
   {
     key: 'doctor-tasks',
@@ -170,13 +177,6 @@ export const doctorMenus: MenuItem[] = [
     path: '/doctor/tasks',
     permission: 'doctor.tasks.view',
     icon: 'activity',
-  },
-  {
-    key: 'doctor-templates',
-    label: '模板管理',
-    path: '/doctor/templates',
-    permission: 'doctor.templates.view',
-    icon: 'file',
   },
 ]
 
@@ -203,8 +203,15 @@ export const managementMenus: MenuItem[] = [
     icon: 'bed',
   },
   {
+    key: 'qc-tasks',
+    label: '质控任务',
+    path: '/qc/tasks',
+    permission: 'qc.scheduled.view',
+    icon: 'tasks',
+  },
+  {
     key: 'qc-scheduled',
-    label: '定时批量质控',
+    label: '定时质控设置',
     path: '/qc/scheduled-tasks',
     permission: 'qc.scheduled.view',
     icon: 'clock',
@@ -247,9 +254,9 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'pending',
     qcStatus: 'done',
     processStatus: '待处理',
-    score: 86,
+    score: 90,
     highCount: 2,
-    reviewCount: 3,
+    reviewCount: 0,
     latestQcTime: '2026-12-06 10:28:16',
     historyAvailable: true,
   },
@@ -270,11 +277,11 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'pending',
     qcStatus: 'done',
     processStatus: '编辑中/未提交',
-    score: 84,
+    score: 90,
     highCount: 1,
-    reviewCount: 2,
+    reviewCount: 1,
     latestQcTime: '2026-12-06 09:36:24',
-    historyAvailable: false,
+    historyAvailable: true,
   },
   {
     lsh: 'ZY20261205003',
@@ -297,9 +304,9 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'pending',
     qcStatus: 'done',
     processStatus: '已处理待整改',
-    score: 78,
-    highCount: 3,
-    reviewCount: 2,
+    score: 95,
+    highCount: 1,
+    reviewCount: 0,
     latestQcTime: '2026-12-05 16:40:11',
     historyAvailable: true,
   },
@@ -373,6 +380,7 @@ const seededPatientVisits: PatientVisit[] = [
     reviewCount: 0,
     latestQcTime: '2026-12-04 12:12:08',
     archiveTime: '2026-12-04 17:30:22',
+    archiveOperator: '王敏',
     historyAvailable: false,
   },
   {
@@ -522,7 +530,285 @@ const seededPatientVisits: PatientVisit[] = [
     reviewCount: 1,
     latestQcTime: '2026-11-30 16:38:42',
     archiveTime: '2026-12-01 09:10:08',
+    archiveOperator: '王敏',
     historyAvailable: false,
+  },
+  {
+    lsh: 'MZ20261206021',
+    hospitalCode: 'H001',
+    mrId: 'MR-880121',
+    name: '王芳',
+    sex: '女',
+    age: 41,
+    idCard: '320***********2181',
+    visitType: 'outpatient',
+    visitTime: '2026-12-06 08:36',
+    dept: '脾胃病科',
+    doctorId: 'doctor_sun',
+    doctorName: '孙嘉',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '待处理',
+    score: 88,
+    highCount: 1,
+    reviewCount: 1,
+    latestQcTime: '2026-12-06 09:18:22',
+    historyAvailable: true,
+  },
+  {
+    lsh: 'MZ20261206022',
+    hospitalCode: 'H001',
+    mrId: 'MR-880122',
+    name: '李娜',
+    sex: '女',
+    age: 36,
+    idCard: '330***********7245',
+    visitType: 'outpatient',
+    visitTime: '2026-12-06 09:24',
+    dept: '脾胃病科',
+    doctorId: 'doctor_sun',
+    doctorName: '孙嘉',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '已处理待整改',
+    score: 84,
+    highCount: 1,
+    reviewCount: 0,
+    latestQcTime: '2026-12-06 10:02:14',
+    historyAvailable: true,
+  },
+  {
+    lsh: 'MZ20261206023',
+    hospitalCode: 'H001',
+    mrId: 'MR-880123',
+    name: '张伟',
+    sex: '男',
+    age: 55,
+    idCard: '310***********5338',
+    visitType: 'outpatient',
+    visitTime: '2026-12-06 10:08',
+    dept: '心病科',
+    doctorId: 'doctor_sun',
+    doctorName: '孙嘉',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '已整改待复核',
+    score: 92,
+    highCount: 0,
+    reviewCount: 1,
+    latestQcTime: '2026-12-06 10:44:36',
+    historyAvailable: false,
+  },
+  {
+    lsh: 'MZ20261206024',
+    hospitalCode: 'H001',
+    mrId: 'MR-880124',
+    name: '刘洋',
+    sex: '男',
+    age: 47,
+    idCard: '320***********8840',
+    visitType: 'outpatient',
+    visitTime: '2026-12-06 11:14',
+    dept: '脑病科',
+    doctorId: 'doctor_sun',
+    doctorName: '孙嘉',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '已申诉待复核',
+    score: 91,
+    highCount: 1,
+    reviewCount: 0,
+    latestQcTime: '2026-12-06 12:06:08',
+    historyAvailable: true,
+  },
+  {
+    lsh: 'MZ20261206025',
+    hospitalCode: 'H001',
+    mrId: 'MR-880125',
+    name: '陈晨',
+    sex: '女',
+    age: 31,
+    idCard: '330***********3152',
+    visitType: 'outpatient',
+    visitTime: '2026-12-06 13:22',
+    dept: '肺病科',
+    doctorId: 'doctor_sun',
+    doctorName: '孙嘉',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '待归档',
+    score: 97,
+    highCount: 0,
+    reviewCount: 0,
+    latestQcTime: '2026-12-06 14:10:26',
+    historyAvailable: false,
+  },
+  {
+    lsh: 'MZ20261206026',
+    hospitalCode: 'H001',
+    mrId: 'MR-880126',
+    name: '周杰',
+    sex: '男',
+    age: 63,
+    idCard: '310***********4927',
+    visitType: 'outpatient',
+    visitTime: '2026-12-06 14:18',
+    dept: '内分泌科',
+    doctorId: 'doctor_sun',
+    doctorName: '孙嘉',
+    submitStatus: 'submitted',
+    archiveStatus: 'archived',
+    qcStatus: 'done',
+    processStatus: '已归档',
+    score: 95,
+    highCount: 0,
+    reviewCount: 1,
+    latestQcTime: '2026-12-06 15:02:10',
+    archiveTime: '2026-12-06 17:20:32',
+    archiveOperator: '王敏',
+    historyAvailable: true,
+  },
+  {
+    lsh: 'ZY20261206031',
+    hospitalCode: 'H001',
+    mrId: 'MR-880131',
+    name: '郑国',
+    sex: '男',
+    age: 69,
+    idCard: '310***********6204',
+    visitType: 'inpatient',
+    visitTime: '2026-12-06 07:42',
+    admissionNo: 'ZY20261206031',
+    admissionCount: 1,
+    isDischarged: false,
+    dept: '心病科',
+    bedNo: '09床',
+    doctorId: 'doctor_li',
+    doctorName: '李舒然',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '待处理',
+    score: 86,
+    highCount: 1,
+    reviewCount: 1,
+    latestQcTime: '2026-12-06 09:10:18',
+    historyAvailable: true,
+  },
+  {
+    lsh: 'ZY20261206032',
+    hospitalCode: 'H001',
+    mrId: 'MR-880132',
+    name: '王强',
+    sex: '男',
+    age: 57,
+    idCard: '320***********7731',
+    visitType: 'inpatient',
+    visitTime: '2026-12-06 08:16',
+    admissionNo: 'ZY20261206032',
+    admissionCount: 2,
+    isDischarged: true,
+    dept: '脑病科',
+    bedNo: '15床',
+    doctorId: 'doctor_li',
+    doctorName: '李舒然',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '已处理待整改',
+    score: 82,
+    highCount: 1,
+    reviewCount: 0,
+    latestQcTime: '2026-12-06 09:48:44',
+    historyAvailable: true,
+  },
+  {
+    lsh: 'ZY20261206033',
+    hospitalCode: 'H001',
+    mrId: 'MR-880133',
+    name: '孙丽',
+    sex: '女',
+    age: 45,
+    idCard: '330***********2146',
+    visitType: 'inpatient',
+    visitTime: '2026-12-06 09:30',
+    admissionNo: 'ZY20261206033',
+    admissionCount: 1,
+    isDischarged: true,
+    dept: '脾胃病科',
+    bedNo: '06床',
+    doctorId: 'doctor_li',
+    doctorName: '李舒然',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '已整改待复核',
+    score: 90,
+    highCount: 0,
+    reviewCount: 1,
+    latestQcTime: '2026-12-06 10:26:30',
+    historyAvailable: true,
+  },
+  {
+    lsh: 'ZY20261206034',
+    hospitalCode: 'H001',
+    mrId: 'MR-880134',
+    name: '赵敏',
+    sex: '女',
+    age: 52,
+    idCard: '310***********6859',
+    visitType: 'inpatient',
+    visitTime: '2026-12-06 10:12',
+    admissionNo: 'ZY20261206034',
+    admissionCount: 3,
+    isDischarged: true,
+    dept: '肺病科',
+    bedNo: '18床',
+    doctorId: 'doctor_li',
+    doctorName: '李舒然',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'done',
+    processStatus: '已申诉待复核',
+    score: 89,
+    highCount: 1,
+    reviewCount: 1,
+    latestQcTime: '2026-12-06 11:18:52',
+    historyAvailable: true,
+  },
+  {
+    lsh: 'ZY20261206035',
+    hospitalCode: 'H001',
+    mrId: 'MR-880135',
+    name: '吴磊',
+    sex: '男',
+    age: 60,
+    idCard: '320***********9412',
+    visitType: 'inpatient',
+    visitTime: '2026-12-06 11:50',
+    admissionNo: 'ZY20261206035',
+    admissionCount: 1,
+    isDischarged: true,
+    dept: '内分泌科',
+    bedNo: '22床',
+    doctorId: 'doctor_li',
+    doctorName: '李舒然',
+    submitStatus: 'submitted',
+    archiveStatus: 'archived',
+    qcStatus: 'done',
+    processStatus: '已归档',
+    score: 96,
+    highCount: 0,
+    reviewCount: 1,
+    latestQcTime: '2026-12-06 12:30:18',
+    archiveTime: '2026-12-06 18:02:44',
+    archiveOperator: '李质检',
+    historyAvailable: true,
   },
 ]
 
@@ -545,17 +831,47 @@ const demoPatientSurnames = [
   '林',
 ]
 const demoPatientGivenNames = ['建华', '淑芬', '志明', '雅琴']
-const demoDepartments = ['心病科', '脑病科', '脾胃病科', '肺病科', '内分泌科']
+const demoDoctorRoster: Record<
+  PatientVisit['visitType'],
+  Array<{ id: string; name: string; dept: string }>
+> = {
+  outpatient: [
+    { id: 'doctor_sun', name: '孙嘉', dept: '脑病科' },
+    { id: 'doctor_zhou', name: '周敏', dept: '脾胃病科' },
+    { id: 'doctor_gao', name: '高远', dept: '心病科' },
+    { id: 'doctor_lin', name: '林晓雯', dept: '肺病科' },
+    { id: 'doctor_chen', name: '陈思', dept: '内分泌科' },
+  ],
+  inpatient: [
+    { id: 'doctor_li', name: '李舒然', dept: '心病科' },
+    { id: 'doctor_gu', name: '顾海', dept: '脑病科' },
+    { id: 'doctor_xu', name: '徐静', dept: '肺病科' },
+    { id: 'doctor_wen', name: '周文', dept: '脾胃病科' },
+    { id: 'doctor_zhao', name: '赵敏', dept: '内分泌科' },
+  ],
+}
+
+function demoPatientName(index: number) {
+  return `${demoPatientSurnames[index % demoPatientSurnames.length]}${
+    demoPatientGivenNames[Math.floor(index / demoPatientSurnames.length)]
+  }`
+}
+
+function demoLsh(visitType: PatientVisit['visitType'], index: number) {
+  return `${visitType === 'outpatient' ? 'MZ' : 'ZY'}202611${String(
+    (visitType === 'outpatient' ? 10800 : 10700) + index,
+  ).padStart(5, '0')}`
+}
 
 function createDemoPatients(
-  doctorId: string,
-  doctorName: string,
   visitType: PatientVisit['visitType'],
   startSequence: number,
 ): PatientVisit[] {
+  const doctors = demoDoctorRoster[visitType]
   return Array.from({ length: 64 }, (_, index) => {
     const sequence = startSequence + index
     const isOutpatient = visitType === 'outpatient'
+    const doctor = doctors[index % doctors.length]
     const day = 22 - Math.floor(index / 4)
     const hour = 8 + (index % 8)
     const minute = (index * 7) % 60
@@ -564,6 +880,8 @@ function createDemoPatients(
       ? index % 2 === 0
         ? 'not_run'
         : 'cancelled'
+      : index % 17 === 0
+        ? 'not_run'
       : index % 9 === 0
         ? 'running'
         : index % 13 === 0
@@ -574,7 +892,7 @@ function createDemoPatients(
       ? '编辑中/未提交'
       : archiveStatus === 'archived'
         ? '已归档'
-        : qcStatus === 'running' || qcStatus === 'failed'
+        : qcStatus === 'running' || qcStatus === 'failed' || qcStatus === 'not_run'
           ? '已提交待质控'
           : index % 4 === 0
             ? '待归档'
@@ -587,9 +905,7 @@ function createDemoPatients(
       lsh: `${isOutpatient ? 'MZ' : 'ZY'}202611${String(sequence).padStart(5, '0')}`,
       hospitalCode: 'H001',
       mrId: `MR-${String(sequence).padStart(6, '0')}`,
-      name: `${demoPatientSurnames[index % demoPatientSurnames.length]}${
-        demoPatientGivenNames[Math.floor(index / demoPatientSurnames.length)]
-      }`,
+      name: demoPatientName(index),
       sex: index % 2 === 0 ? '男' : '女',
       age: 24 + ((index * 7) % 63),
       idCard: `310***********${String(1000 + index).slice(-4)}`,
@@ -600,10 +916,10 @@ function createDemoPatients(
       admissionNo: isOutpatient ? undefined : `ZY202611${String(sequence).padStart(5, '0')}`,
       admissionCount: isOutpatient ? undefined : 1 + (index % 3),
       isDischarged: isOutpatient ? undefined : index % 3 !== 0,
-      dept: demoDepartments[index % demoDepartments.length],
+      dept: doctor.dept,
       bedNo: isOutpatient ? undefined : `${String((index % 30) + 1).padStart(2, '0')}床`,
-      doctorId,
-      doctorName,
+      doctorId: doctor.id,
+      doctorName: doctor.name,
       submitStatus: submitted ? 'submitted' : 'unsubmitted',
       archiveStatus,
       qcStatus,
@@ -621,6 +937,7 @@ function createDemoPatients(
         archiveStatus === 'archived'
           ? `2026-12-${String(6 - Math.floor(index / 16)).padStart(2, '0')} 18:20:08`
           : undefined,
+      archiveOperator: archiveStatus === 'archived' ? '王敏' : undefined,
       historyAvailable: index % 3 !== 0,
     }
   })
@@ -628,9 +945,124 @@ function createDemoPatients(
 
 export const patientVisits: PatientVisit[] = [
   ...seededPatientVisits,
-  ...createDemoPatients('doctor_li', '李舒然', 'inpatient', 10700),
-  ...createDemoPatients('doctor_sun', '孙嘉', 'outpatient', 10800),
+  ...createDemoPatients('inpatient', 10700),
+  ...createDemoPatients('outpatient', 10800),
 ]
+
+const demoIssueTemplates: Array<
+  Pick<
+    QcIssue,
+    | 'severity'
+    | 'issueType'
+    | 'title'
+    | 'location'
+    | 'original'
+    | 'suggestion'
+    | 'aiExplanation'
+    | 'ruleBasis'
+    | 'targetFieldKey'
+    | 'targetFieldLabel'
+  >
+> = [
+  {
+    severity: 'high',
+    issueType: '关键错误',
+    title: '现病史缺少明确起病时间',
+    location: '本次记录—病历文书—现病史',
+    original: '患者近期出现腹胀纳差。',
+    suggestion: '补充首次症状出现的年月。',
+    aiExplanation: '现病史只描述“近期”，缺少可核对的病程起点。',
+    ruleBasis: '现病史应记录症状出现时间、诱因、经过和变化。',
+    targetFieldKey: 'present_illness',
+    targetFieldLabel: '现病史',
+  },
+  {
+    severity: 'review',
+    issueType: '逻辑一致性',
+    title: '主诉与现病史病程时间不一致',
+    location: '本次记录—病历文书—主诉',
+    original: '主诉记录反复 1 周，现病史记录 1 月。',
+    suggestion: '核对主诉和现病史的病程时间。',
+    aiExplanation: '主诉与现病史对症状持续时间的描述不一致。',
+    ruleBasis: '主诉与现病史中的病程时间应保持一致。',
+    targetFieldKey: 'chief_complaint',
+    targetFieldLabel: '主诉',
+  },
+  {
+    severity: 'review',
+    issueType: '中医辨证与用药核查',
+    title: '中医证型与治则需进一步核对',
+    location: '本次记录—病历文书—治则治法',
+    original: '证型与治则描述缺少对应关系说明。',
+    suggestion: '核对证型、治则和方药是否对应。',
+    aiExplanation: '中医诊断、证型和治则之间存在对应关系，需要人工确认。',
+    ruleBasis: '中医诊断、证型、治则治法与方药应相互对应。',
+    targetFieldKey: 'treatment_plan',
+    targetFieldLabel: '处理意见',
+  },
+  {
+    severity: 'high',
+    issueType: '诊断与检查关联',
+    title: '检查结果未在病历中引用',
+    location: '本次记录—病历文书—处理意见',
+    original: '已完成相关检查，未记录检查结果。',
+    suggestion: '补充检查结果及对诊疗方案的影响。',
+    aiExplanation: '本次存在检查记录，但病历未引用关键结果。',
+    ruleBasis: '完成检查后应在病历中记录结果及处理依据。',
+    targetFieldKey: 'treatment_plan',
+    targetFieldLabel: '处理意见',
+  },
+]
+
+function demoEligibleIssueIndices() {
+  return Array.from({ length: 64 }, (_, index) => index)
+    .filter(
+      (index) =>
+        index % 5 !== 0 &&
+        index % 9 !== 0 &&
+        index % 11 !== 0 &&
+        index % 13 !== 0,
+    )
+}
+
+function createDemoIssues(
+  visitType: PatientVisit['visitType'],
+  limit: number,
+): QcIssue[] {
+  return demoEligibleIssueIndices()
+    .slice(0, limit)
+    .map((index, issueIndex) => {
+      const lsh = demoLsh(visitType, index)
+      const template = demoIssueTemplates[issueIndex % demoIssueTemplates.length]
+      const isOutpatient = visitType === 'outpatient'
+      const docId = `${lsh}-doc-${isOutpatient ? 'outpatient-first' : 'admission'}`
+      return {
+        id: `demo-issue-${visitType}-${issueIndex + 1}`,
+        lsh,
+        docId,
+        docName: isOutpatient ? '门诊初诊记录' : '入院记录',
+        ...template,
+        evidenceStatus: 'available',
+        evidence: [
+          {
+            id: `demo-evidence-${visitType}-${issueIndex + 1}`,
+            directory: '本次记录',
+            category: '病历文书',
+            relation: '当前文书',
+            type: isOutpatient ? '门诊初诊记录' : '入院记录',
+            sourceName: template.targetFieldLabel ?? '病历内容',
+            text: template.original,
+            status: 'available',
+          },
+        ],
+        modifiable: template.targetFieldKey !== 'treatment_plan',
+        ruleCode: `${isOutpatient ? 'MZ' : 'ZY'}-DEMO-${String(
+          issueIndex + 1,
+        ).padStart(3, '0')}`,
+        status: 'open',
+      } satisfies QcIssue
+    })
+}
 
 const baseDocFields = (lsh: string): DocumentField[] => [
   {
@@ -751,22 +1183,273 @@ const outpatientDocFields = (lsh: string): DocumentField[] => [
   },
 ]
 
+type DocumentSeed = Omit<
+  DocumentNode,
+  | 'category'
+  | 'contextKind'
+  | 'visitKey'
+  | 'visitTime'
+  | 'dept'
+  | 'sourceSystem'
+  | 'editMode'
+  | 'writeSupported'
+> &
+  Partial<
+    Pick<
+      DocumentNode,
+      | 'category'
+      | 'contextKind'
+      | 'visitKey'
+      | 'visitTime'
+      | 'dept'
+      | 'sourceSystem'
+      | 'editMode'
+      | 'writeSupported'
+    >
+  >
+
+const documentCategoryOrder = ['病案首页', '病历文书', '检验', '检查', '病理'] as const
+const documentModuleOrder = [
+  '入院文书',
+  '病程记录',
+  '出院文书',
+  '门诊文书',
+  '门诊手术',
+  '门诊麻醉',
+] as const
+const documentNameOrder = [
+  '入院病历（大病历）',
+  '入院记录',
+  '首次病程记录',
+  '日常病程记录',
+  '上级医师查房记录',
+  '会诊记录',
+  '术前讨论/术前小结',
+  '手术记录',
+  '阶段小结',
+  '出院记录',
+  '转科记录',
+  '门急诊记录',
+  '门诊初诊记录',
+  '门诊复诊记录',
+  '门诊手术记录',
+  '门诊麻醉记录',
+] as const
+
+function documentOrderIndex(order: readonly string[], value: string, fallback: number) {
+  const index = order.indexOf(value)
+  return index === -1 ? fallback : index
+}
+
+function inferDocumentCategory(seed: DocumentSeed): DocumentNode['category'] {
+  if (seed.nodeType === 'medical_record_home' || seed.module.includes('病案首页')) {
+    return '病案首页'
+  }
+  if (seed.module.includes('病理') || seed.name.includes('病理')) return '病理'
+  if (seed.module.includes('检验') || seed.name.includes('检验') || seed.name.includes('血常规')) {
+    return '检验'
+  }
+  if (
+    seed.module.includes('检查') ||
+    seed.name.includes('检查') ||
+    seed.name.includes('CT') ||
+    seed.name.includes('超声') ||
+    seed.name.includes('心电图')
+  ) {
+    return '检查'
+  }
+  return '病历文书'
+}
+
+function finalizeDocument(seed: DocumentSeed): DocumentNode {
+  const category = seed.category ?? inferDocumentCategory(seed)
+  const contextKind = seed.contextKind ?? (seed.group === '历史资料' ? 'history' : 'current')
+  const sourceSystem =
+    seed.sourceSystem ??
+    (category === '检验'
+      ? 'LIS'
+      : category === '检查'
+        ? 'PACS'
+        : category === '病理'
+          ? '病理系统'
+          : 'EMR')
+  return {
+    ...seed,
+    category,
+    contextKind,
+    visitKey: seed.visitKey ?? seed.lsh,
+    sourceSystem,
+    editMode: seed.editMode ?? (seed.editable ? 'embedded_edit' : 'readonly'),
+    writeSupported: seed.writeSupported ?? seed.requiresWriteback,
+  }
+}
+
+function sortDocumentNodes(docs: DocumentNode[]): DocumentNode[] {
+  const order = new Map(documentCategoryOrder.map((category, index) => [category, index]))
+  const sortWithinCategory = (a: DocumentNode, b: DocumentNode) =>
+    (order.get(a.category) ?? 99) - (order.get(b.category) ?? 99) ||
+    documentOrderIndex(documentModuleOrder, a.module, 99) -
+      documentOrderIndex(documentModuleOrder, b.module, 99) ||
+    documentOrderIndex(documentNameOrder, a.name, 99) -
+      documentOrderIndex(documentNameOrder, b.name, 99) ||
+    a.name.localeCompare(b.name, 'zh-CN')
+  const current = docs
+    .filter((doc) => doc.contextKind === 'current')
+    .sort(sortWithinCategory)
+  const history = docs
+    .filter((doc) => doc.contextKind === 'history')
+    .sort(
+      (a, b) =>
+        (b.visitTime ?? '').localeCompare(a.visitTime ?? '') ||
+        sortWithinCategory(a, b),
+    )
+  return [...current, ...history]
+}
+
+function historyVisitDocuments(args: {
+  lsh: string
+  visitTime: string
+  dept: string
+  diagnosis: string
+  visitType: 'outpatient' | 'inpatient'
+}): DocumentSeed[] {
+  const { lsh, visitTime, dept, diagnosis, visitType } = args
+  const historyBase = (id: string, name: string, module: string, fields: DocumentField[]): DocumentSeed => ({
+    id,
+    lsh,
+    group: '历史资料',
+    visitKey: lsh,
+    visitTime,
+    dept,
+    module,
+    name,
+    nodeType: 'history_document',
+    editable: false,
+    addable: false,
+    requiresWriteback: false,
+    displayMode: 'readonly',
+    fields,
+  })
+  const home: DocumentSeed[] =
+    visitType === 'inpatient'
+      ? [
+          {
+            id: `${lsh}-home`,
+            lsh,
+            group: '历史资料',
+            visitKey: lsh,
+            visitTime,
+            dept,
+            module: '病案首页',
+            name: '病案首页',
+            nodeType: 'medical_record_home',
+            editable: false,
+            addable: false,
+            requiresWriteback: false,
+            displayMode: 'readonly',
+            fields: [
+              { key: 'main_diagnosis', label: '主要诊断', value: diagnosis },
+              { key: 'outcome', label: '离院方式', value: '医嘱离院' },
+            ],
+          },
+        ]
+      : []
+  const clinicalDocuments: DocumentSeed[] =
+    visitType === 'outpatient'
+      ? [
+          historyBase(`${lsh}-doc-outpatient-visit`, '门急诊记录', '门诊文书', [
+            { key: 'history_chief', label: '主诉', value: '胃脘胀满反复，进食后加重。', multiline: true },
+            {
+              key: 'history_present',
+              label: '现病史',
+              value: '患者既往因胃脘胀满多次门诊就诊，间断服药治疗。',
+              multiline: true,
+            },
+            { key: 'history_diagnosis', label: '诊断', value: diagnosis, multiline: true },
+          ]),
+          historyBase(`${lsh}-doc-outpatient-first`, '门诊初诊记录', '门诊文书', [
+            { key: 'history_chief', label: '主诉', value: '胃脘胀满反复 1 月。', multiline: true },
+            { key: 'history_diagnosis', label: '初步诊断', value: diagnosis, multiline: true },
+          ]),
+          historyBase(`${lsh}-doc-outpatient-followup`, '门诊复诊记录', '门诊文书', [
+            { key: 'history_course', label: '复诊情况', value: '服药后症状较前缓解，继续门诊随访。', multiline: true },
+            { key: 'history_plan', label: '处理意见', value: '继续健脾和胃中药治疗，2 周后复诊。', multiline: true },
+          ]),
+          historyBase(`${lsh}-doc-outpatient-surgery`, '门诊手术记录', '门诊手术', [
+            { key: 'surgery_name', label: '手术名称', value: '本次就诊未进行门诊手术。' },
+            { key: 'surgery_note', label: '手术经过', value: '无。', multiline: true },
+          ]),
+          historyBase(`${lsh}-doc-outpatient-anesthesia`, '门诊麻醉记录', '门诊麻醉', [
+            { key: 'anesthesia_type', label: '麻醉方式', value: '本次就诊未进行门诊麻醉。' },
+            { key: 'anesthesia_note', label: '麻醉经过', value: '无。', multiline: true },
+          ]),
+        ]
+      : [
+          historyBase(`${lsh}-doc-big-record`, '入院病历（大病历）', '入院文书', [
+            { key: 'history_chief', label: '主诉', value: '胸闷心悸反复 1 年余。', multiline: true },
+            {
+              key: 'history_present',
+              label: '现病史',
+              value: '患者既往因胸闷心悸多次就诊，本次入院前症状反复。',
+              multiline: true,
+            },
+            { key: 'history_diagnosis', label: '入院诊断', value: diagnosis, multiline: true },
+          ]),
+          historyBase(`${lsh}-doc-admission`, '入院记录', '入院文书', [
+            { key: 'history_chief', label: '主诉', value: '胸闷心悸反复 1 年余。', multiline: true },
+            { key: 'history_diagnosis', label: '出院诊断', value: diagnosis, multiline: true },
+          ]),
+          historyBase(`${lsh}-doc-daily-course`, '日常病程记录', '病程记录', [
+            {
+              key: 'history_course',
+              label: '病程记录',
+              value: '住院期间予中西医结合治疗，症状较前缓解。',
+              multiline: true,
+            },
+          ]),
+        ]
+  return [
+    ...home,
+    ...clinicalDocuments,
+    historyBase(`${lsh}-report-lab`, '历史检验报告', '检验报告', [
+      { key: 'item', label: '报告项目', value: '血常规、肝肾功能' },
+      { key: 'report_time', label: '报告时间', value: visitTime },
+      { key: 'result', label: '检验结果', value: '未见明显异常。', multiline: true },
+    ]),
+    historyBase(`${lsh}-report-exam`, '历史检查报告', '检查报告', [
+      { key: 'item', label: '检查项目', value: '心脏超声' },
+      { key: 'report_time', label: '报告时间', value: visitTime },
+      {
+        key: 'conclusion',
+        label: '检查结论',
+        value: '左室舒张功能减低，建议结合临床。',
+        multiline: true,
+      },
+    ]),
+    historyBase(`${lsh}-report-pathology`, '历史病理报告', '病理报告', [
+      { key: 'item', label: '标本部位', value: '胃黏膜组织' },
+      { key: 'report_time', label: '报告时间', value: visitTime },
+      { key: 'diagnosis', label: '病理诊断', value: '慢性炎症，未见肿瘤性病变。', multiline: true },
+    ]),
+  ]
+}
+
 export function getDocumentNodes(
   lsh: string,
   historyAvailable: boolean,
   visitType: 'outpatient' | 'inpatient' = 'inpatient',
 ): DocumentNode[] {
   if (visitType === 'outpatient') {
-    const docs: DocumentNode[] = [
+    const docs: DocumentSeed[] = [
       {
         id: `${lsh}-doc-outpatient-visit`,
         lsh,
-        group: '本次病历',
+        group: '本次记录',
         module: '门诊文书',
         name: '门急诊记录',
         nodeType: 'clinical_document',
         editable: true,
-        addable: true,
+        addable: false,
         requiresWriteback: true,
         displayMode: 'editable',
         fields: outpatientDocFields(lsh),
@@ -774,12 +1457,12 @@ export function getDocumentNodes(
       {
         id: `${lsh}-doc-outpatient-first`,
         lsh,
-        group: '本次病历',
+        group: '本次记录',
         module: '门诊文书',
         name: '门诊初诊记录',
         nodeType: 'clinical_document',
         editable: true,
-        addable: true,
+        addable: false,
         requiresWriteback: true,
         displayMode: 'editable',
         fields: outpatientDocFields(lsh),
@@ -787,12 +1470,12 @@ export function getDocumentNodes(
       {
         id: `${lsh}-doc-outpatient-followup`,
         lsh,
-        group: '本次病历',
+        group: '本次记录',
         module: '门诊文书',
         name: '门诊复诊记录',
         nodeType: 'clinical_document',
         editable: true,
-        addable: true,
+        addable: false,
         requiresWriteback: true,
         displayMode: 'editable',
         fields: [
@@ -819,12 +1502,12 @@ export function getDocumentNodes(
       {
         id: `${lsh}-doc-outpatient-surgery`,
         lsh,
-        group: '本次病历',
+        group: '本次记录',
         module: '门诊手术',
         name: '门诊手术记录',
         nodeType: 'clinical_document',
         editable: true,
-        addable: true,
+        addable: false,
         requiresWriteback: true,
         displayMode: 'editable',
         fields: [
@@ -841,12 +1524,12 @@ export function getDocumentNodes(
       {
         id: `${lsh}-doc-outpatient-anesthesia`,
         lsh,
-        group: '本次病历',
+        group: '本次记录',
         module: '门诊麻醉',
         name: '门诊麻醉记录',
         nodeType: 'clinical_document',
         editable: true,
-        addable: true,
+        addable: false,
         requiresWriteback: true,
         displayMode: 'editable',
         fields: [
@@ -863,9 +1546,9 @@ export function getDocumentNodes(
       {
         id: `${lsh}-report-lab`,
         lsh,
-        group: '检查检验',
-        module: '检验报告',
-        name: '检验报告',
+        group: '本次记录',
+        module: '门诊检验',
+        name: '门诊检验报告',
         nodeType: 'report',
         editable: false,
         addable: false,
@@ -885,9 +1568,9 @@ export function getDocumentNodes(
       {
         id: `${lsh}-report-exam`,
         lsh,
-        group: '检查检验',
-        module: '检查报告',
-        name: '检查/病理报告',
+        group: '本次记录',
+        module: '门诊检查',
+        name: '门诊检查报告',
         nodeType: 'report',
         editable: false,
         addable: false,
@@ -904,20 +1587,105 @@ export function getDocumentNodes(
           },
         ],
       },
+      {
+        id: `${lsh}-report-pathology`,
+        lsh,
+        group: '本次记录',
+        module: '门诊病理',
+        name: '门诊病理报告',
+        nodeType: 'report',
+        editable: false,
+        addable: false,
+        requiresWriteback: false,
+        displayMode: 'readonly',
+        fields: [
+          { key: 'item', label: '标本部位', value: '胃窦黏膜组织' },
+          { key: 'report_time', label: '报告时间', value: '2026-12-06 15:12' },
+          {
+            key: 'diagnosis',
+            label: '病理诊断',
+            value: '慢性轻度萎缩性胃炎，活动性；建议结合幽门螺杆菌检测。',
+            multiline: true,
+          },
+        ],
+      },
     ]
-    return docs
+    if (historyAvailable) {
+      docs.push(
+        ...historyVisitDocuments({
+          lsh: 'MZH20250816001',
+          visitTime: '2025-08-16 10:20',
+          dept: '脾胃病科',
+          diagnosis: '胃痞（脾胃虚弱证）；慢性胃炎。',
+          visitType: 'outpatient',
+        }),
+        ...historyVisitDocuments({
+          lsh: 'MZH20240308002',
+          visitTime: '2024-03-08 15:40',
+          dept: '脾胃病科',
+          diagnosis: '胃痞（脾胃虚弱证）；反流性食管炎。',
+          visitType: 'outpatient',
+        }),
+      )
+    }
+    return sortDocumentNodes(docs.map(finalizeDocument))
   }
 
-  const docs: DocumentNode[] = [
+  const docs: DocumentSeed[] = [
+    {
+      id: `${lsh}-home`,
+      lsh,
+      group: '本次记录',
+      module: '病案首页',
+      name: '病案首页',
+      nodeType: 'medical_record_home',
+      editable: true,
+      addable: false,
+      requiresWriteback: true,
+      displayMode: 'editable',
+      fields: [
+        { key: 'main_diagnosis', label: '主要诊断', value: '冠状动脉粥样硬化性心脏病' },
+        { key: 'tcm_diagnosis', label: '中医诊断', value: '心悸（气阴两虚证）' },
+        { key: 'operation', label: '手术操作', value: '无' },
+        { key: 'outcome', label: '离院方式', value: '医嘱离院' },
+      ],
+    },
+    {
+      id: `${lsh}-doc-big-record`,
+      lsh,
+      group: '本次记录',
+      module: '入院文书',
+      name: '入院病历（大病历）',
+      nodeType: 'clinical_document',
+      editable: true,
+      addable: false,
+      requiresWriteback: true,
+      displayMode: 'editable',
+      fields: [
+        ...baseDocFields(lsh),
+        {
+          key: 'personal_history',
+          label: '个人史',
+          value: '生于原籍，久居本地，否认疫区接触史，否认吸烟饮酒史。',
+          multiline: true,
+        },
+        {
+          key: 'family_history',
+          label: '家族史',
+          value: '父亲有高血压病史，母亲体健。',
+          multiline: true,
+        },
+      ],
+    },
     {
       id: `${lsh}-doc-admission`,
       lsh,
-      group: '本次病历',
+      group: '本次记录',
       module: '入院文书',
       name: '入院记录',
       nodeType: 'clinical_document',
       editable: true,
-      addable: true,
+      addable: false,
       requiresWriteback: true,
       displayMode: 'editable',
       fields: baseDocFields(lsh),
@@ -925,12 +1693,12 @@ export function getDocumentNodes(
     {
       id: `${lsh}-doc-first-course`,
       lsh,
-      group: '本次病历',
+      group: '本次记录',
       module: '病程记录',
       name: '首次病程记录',
       nodeType: 'clinical_document',
       editable: true,
-      addable: true,
+      addable: false,
       requiresWriteback: true,
       displayMode: 'editable',
       fields: [
@@ -957,12 +1725,12 @@ export function getDocumentNodes(
     {
       id: `${lsh}-doc-daily-course`,
       lsh,
-      group: '本次病历',
+      group: '本次记录',
       module: '病程记录',
       name: '日常病程记录',
       nodeType: 'clinical_document',
       editable: true,
-      addable: true,
+      addable: false,
       requiresWriteback: true,
       displayMode: 'editable',
       fields: [
@@ -989,12 +1757,12 @@ export function getDocumentNodes(
     {
       id: `${lsh}-doc-senior-round`,
       lsh,
-      group: '本次病历',
+      group: '本次记录',
       module: '病程记录',
       name: '上级医师查房记录',
       nodeType: 'clinical_document',
       editable: true,
-      addable: true,
+      addable: false,
       requiresWriteback: true,
       displayMode: 'editable',
       fields: [
@@ -1013,14 +1781,40 @@ export function getDocumentNodes(
       ],
     },
     {
+      id: `${lsh}-doc-consult`,
+      lsh,
+      group: '本次记录',
+      module: '病程记录',
+      name: '会诊记录',
+      nodeType: 'clinical_document',
+      editable: true,
+      addable: false,
+      requiresWriteback: true,
+      displayMode: 'editable',
+      fields: [
+        {
+          key: 'consult_reason',
+          label: '会诊原因',
+          value: '胸闷心悸伴心电图异常，请心内科会诊协助诊治。',
+          multiline: true,
+        },
+        {
+          key: 'consult_opinion',
+          label: '会诊意见',
+          value: '完善心脏超声及心肌损伤标志物检查，继续冠心病二级预防治疗。',
+          multiline: true,
+        },
+      ],
+    },
+    {
       id: `${lsh}-doc-stage-summary`,
       lsh,
-      group: '本次病历',
+      group: '本次记录',
       module: '病程记录',
       name: '阶段小结',
       nodeType: 'clinical_document',
       editable: true,
-      addable: true,
+      addable: false,
       requiresWriteback: true,
       displayMode: 'editable',
       fields: [
@@ -1039,9 +1833,95 @@ export function getDocumentNodes(
       ],
     },
     {
+      id: `${lsh}-doc-preop-discussion`,
+      lsh,
+      group: '本次记录',
+      module: '病程记录',
+      name: '术前讨论/术前小结',
+      nodeType: 'clinical_document',
+      editable: true,
+      addable: false,
+      requiresWriteback: true,
+      displayMode: 'editable',
+      fields: [
+        {
+          key: 'preop_diagnosis',
+          label: '术前诊断',
+          value: '心悸（气阴两虚证）；冠状动脉粥样硬化性心脏病。',
+          multiline: true,
+        },
+        {
+          key: 'preop_plan',
+          label: '拟行手术',
+          value: '冠状动脉造影及必要时支架植入术。',
+          multiline: true,
+        },
+        {
+          key: 'preop_risk',
+          label: '手术风险与讨论意见',
+          value: '存在出血、造影剂过敏及血管并发症风险，已向患者及家属说明。',
+          multiline: true,
+        },
+      ],
+    },
+    {
+      id: `${lsh}-doc-surgery`,
+      lsh,
+      group: '本次记录',
+      module: '病程记录',
+      name: '手术记录',
+      nodeType: 'clinical_document',
+      editable: true,
+      addable: false,
+      requiresWriteback: true,
+      displayMode: 'editable',
+      fields: [
+        { key: 'surgery_name', label: '手术名称', value: '冠状动脉造影术' },
+        { key: 'surgery_time', label: '手术时间', value: '2026-12-04 09:10' },
+        {
+          key: 'surgery_procedure',
+          label: '手术经过',
+          value: '经桡动脉穿刺，置入造影导管，完成左右冠状动脉造影，术中生命体征平稳。',
+          multiline: true,
+        },
+        {
+          key: 'surgery_finding',
+          label: '术中所见',
+          value: '前降支中段狭窄约 50%，余血管未见明显狭窄。',
+          multiline: true,
+        },
+      ],
+    },
+    {
+      id: `${lsh}-doc-transfer`,
+      lsh,
+      group: '本次记录',
+      module: '病程记录',
+      name: '转科记录',
+      nodeType: 'clinical_document',
+      editable: true,
+      addable: false,
+      requiresWriteback: true,
+      displayMode: 'editable',
+      fields: [
+        {
+          key: 'transfer_reason',
+          label: '转科原因',
+          value: '患者冠心病诊断明确，转入心病科进一步专科治疗。',
+          multiline: true,
+        },
+        {
+          key: 'transfer_summary',
+          label: '转科小结',
+          value: '患者胸闷心悸较前缓解，生命体征平稳，转入心病科继续治疗。',
+          multiline: true,
+        },
+      ],
+    },
+    {
       id: `${lsh}-doc-discharge`,
       lsh,
-      group: '本次病历',
+      group: '本次记录',
       module: '出院文书',
       name: '出院记录',
       nodeType: 'clinical_document',
@@ -1073,8 +1953,8 @@ export function getDocumentNodes(
     {
       id: `${lsh}-report-lab`,
       lsh,
-      group: '检查检验',
-      module: '检验报告',
+      group: '本次记录',
+      module: '住院检验',
       name: '血常规报告',
       nodeType: 'report',
       editable: false,
@@ -1095,8 +1975,8 @@ export function getDocumentNodes(
     {
       id: `${lsh}-report-exam`,
       lsh,
-      group: '检查检验',
-      module: '检查报告',
+      group: '本次记录',
+      module: '住院检查',
       name: '胸部 CT 报告',
       nodeType: 'report',
       editable: false,
@@ -1123,8 +2003,8 @@ export function getDocumentNodes(
     {
       id: `${lsh}-report-pathology`,
       lsh,
-      group: '检查检验',
-      module: '病理报告',
+      group: '本次记录',
+      module: '住院病理',
       name: '病理检查报告',
       nodeType: 'report',
       editable: false,
@@ -1145,55 +2025,25 @@ export function getDocumentNodes(
   ]
 
   if (historyAvailable) {
-    docs.push({
-      id: `${lsh}-history-2025`,
-      lsh,
-      group: '历史病历',
-      module: '2025-11-08 住院',
-      name: '入院记录',
-      nodeType: 'history_document',
-      editable: false,
-      addable: false,
-      requiresWriteback: false,
-      displayMode: 'readonly',
-      fields: [
-        { key: 'history_visit', label: '就诊时间', value: '2025-11-08' },
-        {
-          key: 'history_chief',
-          label: '主诉',
-          value: '胸闷心悸反复 1 年余。',
-          multiline: true,
-        },
-        {
-          key: 'history_diagnosis',
-          label: '出院诊断',
-          value: '心悸（气阴两虚证）；冠状动脉粥样硬化性心脏病。',
-          multiline: true,
-        },
-      ],
-    })
+    docs.push(
+      ...historyVisitDocuments({
+        lsh: 'ZY20251108002',
+        visitTime: '2025-11-08 09:20',
+        dept: '心病科',
+        diagnosis: '心悸（气阴两虚证）；冠状动脉粥样硬化性心脏病。',
+        visitType: 'inpatient',
+      }),
+      ...historyVisitDocuments({
+        lsh: 'ZY20240612007',
+        visitTime: '2024-06-12 14:40',
+        dept: '脾胃病科',
+        diagnosis: '胃痞（脾胃虚弱证）；慢性胃炎。',
+        visitType: 'inpatient',
+      }),
+    )
   }
 
-  docs.push({
-    id: `${lsh}-home`,
-    lsh,
-    group: '病案首页',
-    module: '病案首页',
-    name: '病案首页',
-    nodeType: 'medical_record_home',
-    editable: true,
-    addable: false,
-    requiresWriteback: true,
-    displayMode: 'editable',
-    fields: [
-      { key: 'main_diagnosis', label: '主要诊断', value: '冠状动脉粥样硬化性心脏病' },
-      { key: 'tcm_diagnosis', label: '中医诊断', value: '心悸（气阴两虚证）' },
-      { key: 'operation', label: '手术操作', value: '无' },
-      { key: 'outcome', label: '离院方式', value: '医嘱离院' },
-    ],
-  })
-
-  return docs
+  return sortDocumentNodes(docs.map(finalizeDocument))
 }
 
 export const qcIssues: QcIssue[] = [
@@ -1206,7 +2056,7 @@ export const qcIssues: QcIssue[] = [
     severity: 'high',
     issueType: '关键错误',
     title: '现病史缺少明确起病时间',
-    location: '本次病历—入院记录—现病史',
+    location: '本次记录—入院记录—现病史',
     original: '患者 2 年前无明显诱因出现胸闷、心悸，活动后明显。',
     suggestion: '补充首次症状出现的年月，例如“2024 年 10 月”。',
     aiExplanation: '现病史仅描述“2 年前”，缺少明确的起病年月，无法判断本次病程起点。',
@@ -1219,7 +2069,8 @@ export const qcIssues: QcIssue[] = [
     evidence: [
       {
         id: 'ev-001',
-        directory: '本次病历',
+        directory: '本次记录',
+        category: '病历文书',
         relation: '当前文书',
         type: '入院记录',
         sourceName: '现病史',
@@ -1241,7 +2092,7 @@ export const qcIssues: QcIssue[] = [
     severity: 'high',
     issueType: '中医辨证与用药核查',
     title: '中医证型与治则表述需核对',
-    location: '本次病历—入院记录—治则治法',
+    location: '本次记录—入院记录—治则治法',
     original: '益气养阴，宁心安神。',
     suggestion: '请核对证型“气阴两虚证”与治则是否一致，并确认方药配伍。',
     aiExplanation: '证型、治则与中药医嘱之间存在对应关系，需要医生核对三者是否一致。',
@@ -1252,7 +2103,8 @@ export const qcIssues: QcIssue[] = [
     evidence: [
       {
         id: 'ev-002',
-        directory: '本次病历',
+        directory: '本次记录',
+        category: '病历文书',
         relation: '当前文书',
         type: '入院记录',
         sourceName: '中医四诊',
@@ -1261,7 +2113,8 @@ export const qcIssues: QcIssue[] = [
       },
       {
         id: 'ev-003',
-        directory: '医嘱',
+        directory: '规则依据',
+        category: '规则依据',
         relation: '医嘱',
         type: '医疗医嘱',
         sourceName: '中药医嘱',
@@ -1275,133 +2128,6 @@ export const qcIssues: QcIssue[] = [
     status: 'open',
   },
   {
-    id: 'issue-003',
-    lsh: 'ZY20261206001',
-    roundId: 'round-001',
-    docId: 'ZY20261206001-doc-daily-course',
-    docName: '日常病程记录',
-    severity: 'review',
-    issueType: '已做检查未记录',
-    title: '胸部 CT 结果未在病程中完整记录',
-    location: '本次病历—日常病程记录—检查结果',
-    original: '胸部 CT 提示双肺纹理增粗。',
-    suggestion: '可补充心影稍大及建议结合临床的结论，并记录后续处理。',
-    aiExplanation: '检查报告存在“心影稍大”的结论，但当前病程只记录了双肺纹理增粗。',
-    ruleBasis: '已完成的检查结果应在病程中记录关键结论和后续处理。',
-    targetFieldKey: 'lab_review',
-    targetFieldLabel: '检查结果',
-    evidenceStatus: 'insufficient',
-    evidence: [
-      {
-        id: 'ev-004',
-        directory: '检查检验',
-        relation: '检查报告',
-        type: '检查报告',
-        sourceName: '胸部 CT 报告',
-        text: '双肺纹理增粗；心影稍大，建议结合临床。',
-        status: 'available',
-      },
-      {
-        id: 'ev-005',
-        directory: '本次病历',
-        relation: '当前记录',
-        type: '病程记录',
-        sourceName: '日常病程记录',
-        text: '胸部 CT 提示双肺纹理增粗。',
-        status: 'insufficient',
-      },
-    ],
-    modifiable: true,
-    proposedValue:
-      '血常规未见明显异常；胸部 CT 提示双肺纹理增粗，心影稍大，建议结合临床；已请心内科会诊评估。',
-    ruleCode: 'XLS-0361',
-    status: 'open',
-  },
-  {
-    id: 'issue-004',
-    lsh: 'ZY20261206001',
-    roundId: 'round-001',
-    docId: 'ZY20261206001-doc-discharge',
-    docName: '出院记录',
-    severity: 'review',
-    issueType: '诊断与检查关联',
-    title: '诊断与关键检查关联需复核',
-    location: '本次病历—出院记录—入院诊断',
-    original: '冠状动脉粥样硬化性心脏病。',
-    suggestion: '建议关注心脏超声及心肌损伤标志物结果是否已纳入诊疗经过。',
-    aiExplanation: '出院诊断涉及冠心病，但当前文书未体现心脏超声和心肌损伤标志物结果。',
-    ruleBasis: '关键诊断应有关联检查结果支持，并在诊疗经过中体现。',
-    targetFieldKey: 'admission_diagnosis',
-    targetFieldLabel: '入院诊断',
-    evidenceStatus: 'available',
-    evidence: [
-      {
-        id: 'ev-006',
-        directory: '本次病历',
-        relation: '当前文书',
-        type: '出院记录',
-        sourceName: '入院诊断',
-        text: '冠状动脉粥样硬化性心脏病。',
-        status: 'available',
-      },
-      {
-        id: 'ev-007',
-        directory: '检查检验',
-        relation: '检查报告',
-        type: '检查报告',
-        sourceName: '检查完成情况',
-        text: '已完善胸部 CT；心脏超声及心肌损伤标志物结果未在文书体现。',
-        status: 'missing',
-      },
-    ],
-    modifiable: true,
-    proposedValue:
-      '患者诉胸闷较前缓解，仍有活动后气短，夜间可平卧。查体：血压 138/82 mmHg，心率 76 次/分。较前次血压 150/90 mmHg 下降，考虑与降压治疗及休息后复测有关。',
-    ruleCode: 'XLS-0362',
-    status: 'open',
-  },
-  {
-    id: 'issue-005',
-    lsh: 'ZY20261206001',
-    roundId: 'round-001',
-    docId: 'ZY20261206001-doc-daily-course',
-    docName: '日常病程记录',
-    severity: 'high',
-    issueType: '前后不一致',
-    title: '血压记录前后不一致',
-    location: '本次病历—日常病程记录—病情变化',
-    original: '血压 138/82 mmHg。',
-    suggestion: '请核对两次血压记录，确认以哪次测量为准并补充说明。',
-    aiExplanation: '首次病程记录血压为 150/90 mmHg，当前病程记录为 138/82 mmHg，缺少变化说明。',
-    ruleBasis: '同一诊疗事实在病程中前后记录应一致，发生变化时应说明依据。',
-    targetFieldKey: 'condition_change',
-    targetFieldLabel: '病情变化',
-    evidenceStatus: 'available',
-    evidence: [
-      {
-        id: 'ev-008',
-        directory: '本次病历',
-        relation: '首次记录',
-        type: '首次病程记录',
-        sourceName: '生命体征',
-        text: '血压 150/90 mmHg。',
-        status: 'available',
-      },
-      {
-        id: 'ev-009',
-        directory: '本次病历',
-        relation: '当前记录',
-        type: '日常病程记录',
-        sourceName: '病情变化',
-        text: '血压 138/82 mmHg。',
-        status: 'available',
-      },
-    ],
-    modifiable: false,
-    ruleCode: 'HOSP-001',
-    status: 'open',
-  },
-  {
     id: 'issue-006',
     lsh: 'ZY20261205003',
     roundId: 'round-002',
@@ -1410,7 +2136,7 @@ export const qcIssues: QcIssue[] = [
     severity: 'high',
     issueType: '复制异常',
     title: '病程记录疑似复制上日内容且日期未更新',
-    location: '本次病历—日常病程记录—病情变化',
+    location: '本次记录—日常病程记录—病情变化',
     original: '患者今日诉头晕较前缓解，血压 150/88 mmHg。',
     suggestion: '请核对记录日期及血压来源，删除与本次就诊不一致的复制内容。',
     aiExplanation: '病程内容与本次护理记录不一致，且日期表述疑似沿用前次记录。',
@@ -1421,7 +2147,8 @@ export const qcIssues: QcIssue[] = [
     evidence: [
       {
         id: 'ev-010',
-        directory: '本次病历',
+        directory: '本次记录',
+        category: '病历文书',
         relation: '当前记录',
         type: '日常病程记录',
         sourceName: '病情变化',
@@ -1430,7 +2157,8 @@ export const qcIssues: QcIssue[] = [
       },
       {
         id: 'ev-011',
-        directory: '本次病历',
+        directory: '本次记录',
+        category: '病历文书',
         relation: '同次其他文书',
         type: '生命体征记录',
         sourceName: '护理记录',
@@ -1451,7 +2179,7 @@ export const qcIssues: QcIssue[] = [
     severity: 'review',
     issueType: '逻辑一致性',
     title: '出院诊断与诊疗经过关联需复核',
-    location: '本次病历—出院记录—诊疗经过',
+    location: '本次记录—出院记录—诊疗经过',
     original: '住院期间予降糖、改善循环治疗，血糖较前稳定。',
     suggestion: '请核对诊疗经过是否完整覆盖出院诊断及关键检查结果。',
     aiExplanation: '诊疗经过提到血糖稳定，但未引用糖化血红蛋白等关键检查结果。',
@@ -1462,7 +2190,8 @@ export const qcIssues: QcIssue[] = [
     evidence: [
       {
         id: 'ev-012',
-        directory: '本次病历',
+        directory: '本次记录',
+        category: '病历文书',
         relation: '当前文书',
         type: '出院记录',
         sourceName: '诊疗经过',
@@ -1471,7 +2200,8 @@ export const qcIssues: QcIssue[] = [
       },
       {
         id: 'ev-013',
-        directory: '检查检验',
+        directory: '本次记录',
+        category: '检验',
         relation: '检验报告',
         type: '检验报告',
         sourceName: '糖化血红蛋白',
@@ -1492,7 +2222,7 @@ export const qcIssues: QcIssue[] = [
     severity: 'high',
     issueType: '关键错误',
     title: '主诉缺少加重时间',
-    location: '本次病历—门诊初诊记录—主诉',
+    location: '本次记录—门诊初诊记录—主诉',
     original: '胃脘胀满反复 1 月。',
     suggestion: '补充本次症状加重时间，与现病史保持一致。',
     aiExplanation: '现病史描述近 3 天症状加重，但主诉仅记录“反复 1 月”，缺少本次加重时间。',
@@ -1504,7 +2234,8 @@ export const qcIssues: QcIssue[] = [
     evidence: [
       {
         id: 'ev-014',
-        directory: '本次病历',
+        directory: '本次记录',
+        category: '病历文书',
         relation: '当前文书',
         type: '门诊初诊记录',
         sourceName: '现病史',
@@ -1518,40 +2249,6 @@ export const qcIssues: QcIssue[] = [
     status: 'open',
   },
   {
-    id: 'issue-009',
-    lsh: 'MZ20261206002',
-    roundId: 'round-004',
-    docId: 'MZ20261206002-doc-outpatient-visit',
-    docName: '门急诊记录',
-    severity: 'review',
-    issueType: '已做检查未记录',
-    title: '幽门螺杆菌检测结果未写入处理意见',
-    location: '本次病历—门急诊记录—处理意见',
-    original: '健脾和胃、理气消痞；予中药汤剂口服，注意饮食规律，1 周后复诊。',
-    suggestion: '补充幽门螺杆菌检测结果及是否需要根除治疗的后续安排。',
-    aiExplanation: '检验报告提示幽门螺杆菌阳性，但当前处理意见未体现对该结果的处置。',
-    ruleBasis: '已完成的检查检验结果应在门诊处理意见中体现。',
-    targetFieldKey: 'treatment_plan',
-    targetFieldLabel: '处理意见',
-    proposedValue:
-      '健脾和胃、理气消痞；予中药汤剂口服。幽门螺杆菌检测阳性，建议消化专科评估后行规范根除治疗，注意饮食规律，1 周后复诊。',
-    evidenceStatus: 'available',
-    evidence: [
-      {
-        id: 'ev-015',
-        directory: '检查检验',
-        relation: '检验报告',
-        type: '检验报告',
-        sourceName: '幽门螺杆菌检测',
-        text: '幽门螺杆菌快速尿素酶试验阳性。',
-        status: 'available',
-      },
-    ],
-    modifiable: true,
-    ruleCode: 'MZ-0011',
-    status: 'open',
-  },
-  {
     id: 'issue-010',
     lsh: 'MZ20261206002',
     roundId: 'round-004',
@@ -1559,25 +2256,26 @@ export const qcIssues: QcIssue[] = [
     docName: '门诊复诊记录',
     severity: 'review',
     issueType: '逻辑一致性',
-    title: '复诊记录未体现本次检验结果',
-    location: '本次病历—门诊复诊记录—处理意见',
-    original: '继续健脾和胃中药治疗，2 周后复诊。',
-    suggestion: '补充幽门螺杆菌阳性结果及根除治疗安排。',
-    aiExplanation: '复诊处理意见未引用本次幽门螺杆菌阳性结果，诊疗计划与检查结果缺少关联。',
-    ruleBasis: '复诊记录应结合本次检查检验结果调整诊疗计划。',
+    title: '复诊症状变化与处理依据描述不一致',
+    location: '本次记录—门诊复诊记录—处理意见',
+    original: '胃脘胀满较前缓解，仍纳差；继续原方治疗，2 周后复诊。',
+    suggestion: '请核对复诊症状变化与处理意见是否一致，并补充继续原方的诊疗依据。',
+    aiExplanation: '复诊记录描述症状较前缓解但仍纳差，处理意见直接沿用原方，未说明调整或沿用依据。',
+    ruleBasis: '复诊记录的本次症状变化、诊断与处理意见应保持逻辑一致。',
     targetFieldKey: 'followup_plan',
     targetFieldLabel: '处理意见',
     proposedValue:
-      '继续健脾和胃中药治疗；结合幽门螺杆菌阳性结果，转消化专科评估根除治疗，2 周后复诊。',
+      '胃脘胀满较前缓解，仍纳差；结合本次症状变化，继续健脾和胃中药治疗，酌情调整方药，2 周后复诊。',
     evidenceStatus: 'available',
     evidence: [
       {
         id: 'ev-016',
-        directory: '检查检验',
-        relation: '检验报告',
-        type: '检验报告',
-        sourceName: '幽门螺杆菌检测',
-        text: '幽门螺杆菌快速尿素酶试验阳性。',
+        directory: '本次记录',
+        category: '病历文书',
+        relation: '当前文书',
+        type: '门诊复诊记录',
+        sourceName: '本次症状变化',
+        text: '胃脘胀满较前缓解，仍纳差。',
         status: 'available',
       },
     ],
@@ -1585,7 +2283,336 @@ export const qcIssues: QcIssue[] = [
     ruleCode: 'MZ-0013',
     status: 'open',
   },
+  {
+    id: 'issue-021',
+    lsh: 'MZ20261206022',
+    roundId: 'round-021',
+    docId: 'MZ20261206022-doc-outpatient-first',
+    docName: '门诊初诊记录',
+    severity: 'high',
+    issueType: '关键错误',
+    title: '门诊现病史缺少伴随症状',
+    location: '本次记录—门诊初诊记录—现病史',
+    original: '胃脘胀满 1 月，进食后加重。',
+    suggestion: '补充嗳气、反酸、纳差等伴随症状。',
+    aiExplanation: '现病史对主要症状描述不完整，缺少与鉴别诊断相关的伴随症状。',
+    ruleBasis: '门诊现病史应完整记录主要症状及伴随表现。',
+    targetFieldKey: 'present_illness',
+    targetFieldLabel: '现病史',
+    proposedValue: '胃脘胀满 1 月，进食后加重，伴嗳气、反酸、纳差。',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-021',
+        directory: '本次记录',
+        category: '病历文书',
+        relation: '当前文书',
+        type: '门诊初诊记录',
+        sourceName: '现病史',
+        text: '胃脘胀满 1 月，进食后加重。',
+        status: 'available',
+      },
+    ],
+    modifiable: true,
+    marked: true,
+    ruleCode: 'MZ-0021',
+    status: 'open',
+  },
+  {
+    id: 'issue-022',
+    lsh: 'MZ20261206023',
+    roundId: 'round-022',
+    docId: 'MZ20261206023-doc-outpatient-followup',
+    docName: '门诊复诊记录',
+    severity: 'review',
+    issueType: '逻辑一致性',
+    title: '复诊处理意见未引用本次检查结果',
+    location: '本次记录—门诊复诊记录—处理意见',
+    original: '继续原方案治疗，2 周后复诊。',
+    suggestion: '补充本次心电图检查结果对处理意见的支持依据。',
+    aiExplanation: '本次新增心电图检查，但处理意见未说明检查结果及是否需要调整方案。',
+    ruleBasis: '复诊处理意见应与本次检查结果相互对应。',
+    targetFieldKey: 'followup_plan',
+    targetFieldLabel: '处理意见',
+    proposedValue: '结合本次心电图结果，继续原方案治疗，2 周后复诊。',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-022',
+        directory: '本次记录',
+        category: '检查',
+        relation: '检查报告',
+        type: '心电图报告',
+        sourceName: '心电图',
+        text: '窦性心律，部分导联 ST 段轻度改变。',
+        status: 'available',
+      },
+    ],
+    modifiable: true,
+    ruleCode: 'MZ-0022',
+    status: 'open',
+  },
+  {
+    id: 'issue-023',
+    lsh: 'MZ20261206024',
+    roundId: 'round-023',
+    docId: 'MZ20261206024-doc-outpatient-first',
+    docName: '门诊初诊记录',
+    severity: 'high',
+    issueType: '中医辨证与用药核查',
+    title: '中医证型与方药需核对',
+    location: '本次记录—门诊初诊记录—中医诊断',
+    original: '肝阳上亢证，予天麻钩藤饮加减。',
+    suggestion: '请核对舌脉与证型是否一致。',
+    aiExplanation: '记录舌淡苔白、脉细弱，与肝阳上亢证表现不完全一致。',
+    ruleBasis: '中医证型应结合四诊信息综合判断，并与方药相符。',
+    targetFieldKey: 'tcm_diagnosis',
+    targetFieldLabel: '中医诊断',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-023',
+        directory: '本次记录',
+        category: '病历文书',
+        relation: '当前文书',
+        type: '门诊初诊记录',
+        sourceName: '中医四诊',
+        text: '舌淡、苔薄白，脉细弱。',
+        status: 'available',
+      },
+    ],
+    modifiable: false,
+    marked: true,
+    ruleCode: 'MZ-0023',
+    status: 'open',
+  },
+  {
+    id: 'issue-024',
+    lsh: 'ZY20261206032',
+    roundId: 'round-024',
+    docId: 'ZY20261206032-doc-daily-course',
+    docName: '日常病程记录',
+    severity: 'high',
+    issueType: '复制异常',
+    title: '病程记录存在既往住院内容',
+    location: '本次记录—日常病程记录—病情变化',
+    original: '患者今日诉头晕较前缓解，继续前次住院治疗方案。',
+    suggestion: '删除既往住院描述，按本次病情重新记录。',
+    aiExplanation: '记录中出现“前次住院治疗方案”，与本次入院病程不符。',
+    ruleBasis: '病程记录应反映本次住院实际诊疗过程。',
+    targetFieldKey: 'condition_change',
+    targetFieldLabel: '病情变化',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-024',
+        directory: '本次记录',
+        category: '病历文书',
+        relation: '当前文书',
+        type: '日常病程记录',
+        sourceName: '病情变化',
+        text: '患者今日诉头晕较前缓解，继续前次住院治疗方案。',
+        status: 'available',
+      },
+    ],
+    modifiable: false,
+    marked: true,
+    ruleCode: 'HOSP-0024',
+    status: 'open',
+  },
+  {
+    id: 'issue-025',
+    lsh: 'ZY20261206033',
+    roundId: 'round-025',
+    docId: 'ZY20261206033-doc-discharge',
+    docName: '出院记录',
+    severity: 'review',
+    issueType: '逻辑一致性',
+    title: '出院医嘱与出院诊断不一致',
+    location: '本次记录—出院记录—出院医嘱',
+    original: '低盐低脂饮食，1 周后门诊复诊。',
+    suggestion: '补充脾胃病相关饮食及复诊要求。',
+    aiExplanation: '出院诊断以脾胃病为主，出院医嘱未体现相应饮食与随访要求。',
+    ruleBasis: '出院医嘱应与出院诊断和治疗结果对应。',
+    targetFieldKey: 'discharge_advice',
+    targetFieldLabel: '出院医嘱',
+    proposedValue: '清淡易消化饮食，规律服药，1 周后脾胃病科门诊复诊。',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-025',
+        directory: '本次记录',
+        category: '病历文书',
+        relation: '当前文书',
+        type: '出院记录',
+        sourceName: '出院诊断',
+        text: '胃痞（脾胃虚弱证）；慢性胃炎。',
+        status: 'available',
+      },
+    ],
+    modifiable: true,
+    marked: true,
+    ruleCode: 'HOSP-0025',
+    status: 'open',
+  },
+  {
+    id: 'issue-026',
+    lsh: 'ZY20261206034',
+    roundId: 'round-026',
+    docId: 'ZY20261206034-doc-admission',
+    docName: '入院记录',
+    severity: 'high',
+    issueType: '诊断与检查关联',
+    title: '肺部诊断缺少影像依据',
+    location: '本次记录—入院记录—初步诊断',
+    original: '社区获得性肺炎。',
+    suggestion: '补充胸部 CT 影像依据与炎症指标。',
+    aiExplanation: '入院诊断包含肺炎，但当前记录未引用支持诊断的胸部影像和炎症指标。',
+    ruleBasis: '诊断应具有相应检查结果支持。',
+    targetFieldKey: 'tcm_diagnosis',
+    targetFieldLabel: '初步诊断',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-026',
+        directory: '本次记录',
+        category: '检查',
+        relation: '检查报告',
+        type: '胸部 CT',
+        sourceName: '胸部 CT 报告',
+        text: '右下肺斑片影，考虑感染性病变。',
+        status: 'available',
+      },
+    ],
+    modifiable: false,
+    marked: true,
+    ruleCode: 'HOSP-0026',
+    status: 'open',
+  },
+  {
+    id: 'issue-027',
+    lsh: 'MZ20261206021',
+    docId: 'MZ20261206021-doc-outpatient-first',
+    docName: '门诊初诊记录',
+    severity: 'high',
+    issueType: '关键错误',
+    title: '门诊主诉与现病史时间不一致',
+    location: '本次记录—门诊初诊记录—主诉',
+    original: '胃脘胀满 2 周。',
+    suggestion: '请核对主诉与现病史的病程时间。',
+    aiExplanation: '主诉记录为 2 周，现病史记录为 1 月，二者时间不一致。',
+    ruleBasis: '主诉与现病史对症状持续时间的描述应一致。',
+    targetFieldKey: 'chief_complaint',
+    targetFieldLabel: '主诉',
+    proposedValue: '胃脘胀满 1 月。',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-027',
+        directory: '本次记录',
+        category: '病历文书',
+        relation: '当前文书',
+        type: '门诊初诊记录',
+        sourceName: '现病史',
+        text: '患者 1 月前出现胃脘胀满。',
+        status: 'available',
+      },
+    ],
+    modifiable: true,
+    ruleCode: 'MZ-0027',
+    status: 'open',
+  },
+  {
+    id: 'issue-028',
+    lsh: 'ZY20261206031',
+    docId: 'ZY20261206031-doc-daily-course',
+    docName: '日常病程记录',
+    severity: 'review',
+    issueType: '逻辑一致性',
+    title: '病程记录未反映最新生命体征',
+    location: '本次记录—日常病程记录—病情变化',
+    original: '患者一般情况可，继续当前治疗。',
+    suggestion: '补充本次血压、心率及症状变化。',
+    aiExplanation: '本次护理记录存在异常血压，但病程记录未反映。',
+    ruleBasis: '病程记录应反映本次生命体征及病情变化。',
+    targetFieldKey: 'condition_change',
+    targetFieldLabel: '病情变化',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-028',
+        directory: '本次记录',
+        category: '病历文书',
+        relation: '同次其他文书',
+        type: '生命体征记录',
+        sourceName: '护理记录',
+        text: '血压 158/96 mmHg，心率 88 次/分。',
+        status: 'available',
+      },
+    ],
+    modifiable: false,
+    ruleCode: 'HOSP-0028',
+    status: 'open',
+  },
+  ...createDemoIssues('outpatient', 28),
+  ...createDemoIssues('inpatient', 28),
 ]
+
+function createDemoMessages(
+  visitType: PatientVisit['visitType'],
+  limit: number,
+): RectificationMessage[] {
+  const doctors = demoDoctorRoster[visitType]
+  const statuses: RectificationMessage['status'][] = [
+    '待整改',
+    '已整改待复核',
+    '已申诉待复核',
+  ]
+  return demoEligibleIssueIndices()
+    .slice(0, limit)
+    .map((index, messageIndex) => {
+      const doctor = doctors[index % doctors.length]
+      const status = statuses[messageIndex % statuses.length]
+      return {
+        id: `demo-msg-${visitType}-${messageIndex + 1}`,
+        roundId: `demo-round-${visitType}-${messageIndex + 1}`,
+        roundNo: 1,
+        lsh: demoLsh(visitType, index),
+        patientName: demoPatientName(index),
+        note:
+          messageIndex % 2 === 0
+            ? '请核对现病史时间、检查结果引用及诊疗依据。'
+            : '请补充本次病情变化及处理意见的对应依据。',
+        feedbackTime: `2026-12-${String(6 - Math.floor(messageIndex / 8)).padStart(
+          2,
+          '0',
+        )} ${String(9 + (messageIndex % 8)).padStart(2, '0')}:${String(
+          (messageIndex * 7) % 60,
+        ).padStart(2, '0')}:12`,
+        doctorId: doctor.id,
+        doctorNo: `D${String(200300 + messageIndex).padStart(6, '0')}`,
+        doctorName: doctor.name,
+        status,
+        doctorSubmitTime:
+          status === '待整改'
+            ? undefined
+            : `2026-12-${String(6 - Math.floor(messageIndex / 8)).padStart(
+                2,
+                '0',
+              )} ${String(13 + (messageIndex % 5)).padStart(2, '0')}:${String(
+                (messageIndex * 11) % 60,
+              ).padStart(2, '0')}:36`,
+        doctorNote:
+          status === '待整改'
+            ? undefined
+            : status === '已申诉待复核'
+              ? '已核对相关记录，对该问题提出申诉。'
+              : '已补充相关记录并完成本轮整改。',
+        issueIds: [`demo-issue-${visitType}-${messageIndex + 1}`],
+        markedIssueIds: [`demo-issue-${visitType}-${messageIndex + 1}`],
+      } satisfies RectificationMessage
+    })
+}
 
 export const qcTasks: QcTask[] = [
   {
@@ -1593,18 +2620,22 @@ export const qcTasks: QcTask[] = [
     name: '周明远-20261206-102816',
     lsh: 'ZY20261206001',
     patientName: '周明远',
+    dept: '心病科',
+    doctorName: '李舒然',
     status: 'done',
     triggerType: 'doctor',
     triggerTime: '2026-12-06 10:28:16',
-    score: 86,
+    score: 90,
     highCount: 2,
-    issueCount: 5,
+    issueCount: 2,
   },
   {
     id: 'task-002',
     name: '林晓-20261206-092210',
     lsh: 'MZ20261205004',
     patientName: '林晓',
+    dept: '心病科',
+    doctorName: '孙嘉',
     status: 'running',
     triggerType: 'doctor',
     triggerTime: '2026-12-06 09:22:10',
@@ -1616,6 +2647,8 @@ export const qcTasks: QcTask[] = [
     name: '12月5日门诊批次质控',
     lsh: 'MZ20261205004',
     patientName: '林晓',
+    dept: '心病科',
+    doctorName: '孙嘉',
     status: 'queued',
     triggerType: 'realtime_batch',
     triggerTime: '2026-12-05 17:10:04',
@@ -1627,6 +2660,8 @@ export const qcTasks: QcTask[] = [
     name: '沈丽华-20261203-150636',
     lsh: 'MZ20261203008',
     patientName: '沈丽华',
+    dept: '心病科',
+    doctorName: '孙嘉',
     status: 'failed',
     triggerType: 'doctor',
     triggerTime: '2026-12-03 15:06:36',
@@ -1638,21 +2673,78 @@ export const qcTasks: QcTask[] = [
     name: '顾建国-20261205-164011',
     lsh: 'ZY20261205003',
     patientName: '顾建国',
+    dept: '脑病科',
+    doctorName: '李舒然',
     status: 'done',
     triggerType: 'doctor',
     triggerTime: '2026-12-05 16:40:11',
-    score: 78,
-    highCount: 3,
-    issueCount: 5,
+    score: 95,
+    highCount: 1,
+    issueCount: 1,
   },
   {
     id: 'task-006',
     name: '门诊夜间批量质控',
     lsh: 'MZ20261204006',
     patientName: '吴佳宁',
+    dept: '脾胃病科',
+    doctorName: '孙嘉',
     status: 'cancelled',
     triggerType: 'scheduled',
     triggerTime: '2026-12-04 22:00:00',
+    highCount: 0,
+    issueCount: 0,
+  },
+  {
+    id: 'task-007',
+    name: '2026-12-06 住院批次质控',
+    lsh: 'ZY20261205003',
+    patientName: '顾建国',
+    dept: '脑病科',
+    doctorName: '李舒然',
+    status: 'done',
+    triggerType: 'realtime_batch',
+    triggerTime: '2026-12-06 11:05:12',
+    score: 95,
+    highCount: 1,
+    issueCount: 1,
+  },
+  {
+    id: 'task-008',
+    name: '2026-12-06 住院批次质控',
+    lsh: 'ZY20261206001',
+    patientName: '周明远',
+    dept: '心病科',
+    doctorName: '李舒然',
+    status: 'running',
+    triggerType: 'realtime_batch',
+    triggerTime: '2026-12-06 10:56:31',
+    highCount: 0,
+    issueCount: 0,
+  },
+  {
+    id: 'task-009',
+    name: '2026-12-06 门诊批次质控',
+    lsh: 'MZ20261203008',
+    patientName: '沈丽华',
+    dept: '心病科',
+    doctorName: '孙嘉',
+    status: 'failed',
+    triggerType: 'realtime_batch',
+    triggerTime: '2026-12-06 08:30:00',
+    highCount: 0,
+    issueCount: 0,
+  },
+  {
+    id: 'task-010',
+    name: '2026-12-05 门诊批次质控',
+    lsh: 'MZ20261204006',
+    patientName: '吴佳宁',
+    dept: '脾胃病科',
+    doctorName: '孙嘉',
+    status: 'cancelled',
+    triggerType: 'realtime_batch',
+    triggerTime: '2026-12-05 20:15:08',
     highCount: 0,
     issueCount: 0,
   },
@@ -1662,35 +2754,44 @@ export const rectificationMessages: RectificationMessage[] = [
   {
     id: 'msg-001',
     roundId: 'round-001',
+    roundNo: 1,
     lsh: 'ZY20261206001',
     patientName: '周明远',
     note: '请核对现病史起病时间及中医证型与治则的一致性。',
     feedbackTime: '2026-12-06 10:42:18',
+    doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
     status: '待整改',
-    markedIssueIds: ['issue-001', 'issue-002', 'issue-005'],
+    issueIds: ['issue-001', 'issue-002'],
+    markedIssueIds: ['issue-001', 'issue-002'],
   },
   {
     id: 'msg-002',
     roundId: 'round-002',
+    roundNo: 1,
     lsh: 'ZY20261205003',
     patientName: '顾建国',
     note: '请核对病程记录中检查结果引用及血压记录。',
     feedbackTime: '2026-12-05 16:55:02',
+    doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
     status: '已整改待复核',
+    doctorSubmitTime: '2026-12-05 18:20:10',
     doctorNote: '已核对检查结果引用，并补充血压变化说明。',
+    issueIds: ['issue-006'],
     markedIssueIds: ['issue-006'],
   },
   {
     id: 'msg-003',
     roundId: 'round-003',
+    roundNo: 1,
     lsh: 'ZY20261203007',
     patientName: '赵海生',
     note: '已提交整改，等待质控复核。',
     feedbackTime: '2026-12-04 09:12:20',
+    doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
     status: '审核通过',
@@ -1698,20 +2799,124 @@ export const rectificationMessages: RectificationMessage[] = [
     reviewer: '王敏',
     reviewNote: '整改内容已核对，本轮通过。',
     doctorNote: '已补充检查结果引用并核对血压记录。',
+    issueIds: ['issue-007'],
     markedIssueIds: ['issue-007'],
   },
   {
     id: 'msg-004',
     roundId: 'round-004',
+    roundNo: 1,
     lsh: 'MZ20261206002',
     patientName: '徐慧',
-    note: '请核对门诊主诉、幽门螺杆菌检测结果及复诊处理意见。',
+    note: '请核对门诊主诉及复诊记录中症状变化与处理依据。',
     feedbackTime: '2026-12-06 10:18:36',
+    doctorId: 'doctor_sun',
     doctorNo: 'D100315',
     doctorName: '孙嘉',
     status: '待整改',
-    markedIssueIds: ['issue-008', 'issue-009'],
+    issueIds: ['issue-008', 'issue-010'],
+    markedIssueIds: ['issue-008', 'issue-010'],
   },
+  {
+    id: 'msg-021',
+    roundId: 'round-021',
+    roundNo: 1,
+    lsh: 'MZ20261206022',
+    patientName: '李娜',
+    note: '请补充现病史伴随症状，并核对本次处理依据。',
+    feedbackTime: '2026-12-06 10:12:08',
+    doctorId: 'doctor_sun',
+    doctorNo: 'D100315',
+    doctorName: '孙嘉',
+    status: '待整改',
+    issueIds: ['issue-021'],
+    markedIssueIds: ['issue-021'],
+  },
+  {
+    id: 'msg-022',
+    roundId: 'round-022',
+    roundNo: 1,
+    lsh: 'MZ20261206023',
+    patientName: '张伟',
+    note: '请结合本次心电图结果补充复诊处理依据。',
+    feedbackTime: '2026-12-06 10:52:14',
+    doctorId: 'doctor_sun',
+    doctorNo: 'D100315',
+    doctorName: '孙嘉',
+    status: '已整改待复核',
+    doctorSubmitTime: '2026-12-06 12:10:28',
+    doctorNote: '已补充心电图结果及处理依据。',
+    issueIds: ['issue-022'],
+    markedIssueIds: ['issue-022'],
+  },
+  {
+    id: 'msg-023',
+    roundId: 'round-023',
+    roundNo: 1,
+    lsh: 'MZ20261206024',
+    patientName: '刘洋',
+    note: '请核对中医证型与方药的一致性。',
+    feedbackTime: '2026-12-06 12:18:42',
+    doctorId: 'doctor_sun',
+    doctorNo: 'D100315',
+    doctorName: '孙嘉',
+    status: '已申诉待复核',
+    doctorSubmitTime: '2026-12-06 13:02:16',
+    doctorNote: '已核对四诊信息，对该证型判断提出申诉。',
+    issueIds: ['issue-023'],
+    markedIssueIds: ['issue-023'],
+  },
+  {
+    id: 'msg-024',
+    roundId: 'round-024',
+    roundNo: 1,
+    lsh: 'ZY20261206032',
+    patientName: '王强',
+    note: '请删除既往住院描述，按本次病情重写病程记录。',
+    feedbackTime: '2026-12-06 10:02:36',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '待整改',
+    issueIds: ['issue-024'],
+    markedIssueIds: ['issue-024'],
+  },
+  {
+    id: 'msg-025',
+    roundId: 'round-025',
+    roundNo: 1,
+    lsh: 'ZY20261206033',
+    patientName: '孙丽',
+    note: '请核对出院诊断与出院医嘱的对应关系。',
+    feedbackTime: '2026-12-06 10:38:20',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '已整改待复核',
+    doctorSubmitTime: '2026-12-06 11:42:08',
+    doctorNote: '已补充脾胃病饮食和复诊要求。',
+    issueIds: ['issue-025'],
+    markedIssueIds: ['issue-025'],
+  },
+  {
+    id: 'msg-026',
+    roundId: 'round-026',
+    roundNo: 1,
+    lsh: 'ZY20261206034',
+    patientName: '赵敏',
+    note: '请补充肺部感染诊断的影像与炎症指标依据。',
+    feedbackTime: '2026-12-06 11:28:52',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '已申诉待复核',
+    doctorSubmitTime: '2026-12-06 12:46:18',
+    doctorNote: '已在检查结果中引用胸部 CT，申诉误报。',
+    issueIds: ['issue-026'],
+    markedIssueIds: ['issue-026'],
+  },
+  ...createDemoMessages('outpatient', 9),
+  ...createDemoMessages('inpatient', 9),
 ]
 
 export const templates: TemplateItem[] = [
@@ -1784,6 +2989,14 @@ export const rules: QcRule[] = [
     modifyMode: '可一键修改',
     mappingStatus: '已映射',
     enabled: true,
+    priority: 'P0',
+    issueType: '关键错误',
+    parentRequirement: 'QC-02',
+    promptId: 'P-02',
+    judgeCondition: '现病史缺少明确起病时间',
+    evidenceSources: ['本次记录'],
+    aiExplanationTemplate: '现病史仅描述相对时间，缺少明确起病年月，无法判断本次病程起点。',
+    status: '已确认',
   },
   {
     id: 'rule-002',
@@ -1796,8 +3009,16 @@ export const rules: QcRule[] = [
     executor: 'M',
     severity: '需复核',
     modifyMode: '仅建议',
-    mappingStatus: '已映射',
-    enabled: true,
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '已做检查未记录',
+    parentRequirement: 'QC-10',
+    promptId: 'P-03',
+    judgeCondition: '有医嘱且报告已完成，但目标文书未记录对应检查结论或处理',
+    evidenceSources: ['医嘱', '检查', '检验', '病理', '目标文书'],
+    aiExplanationTemplate: '报告已回报且存在对应医嘱，但目标文书未见该检查的关键结论或后续处理。',
+    status: '待确认',
   },
   {
     id: 'rule-003',
@@ -1810,8 +3031,16 @@ export const rules: QcRule[] = [
     executor: 'H',
     severity: '需复核',
     modifyMode: '仅建议',
-    mappingStatus: '已映射',
-    enabled: true,
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '诊断与检查关联',
+    parentRequirement: 'QC-11',
+    promptId: 'P-09',
+    judgeCondition: '诊断所需关键检查未完成或完成情况未在诊疗记录中体现',
+    evidenceSources: ['本次记录', '检查结果', '检验结果', '医嘱', '规则依据'],
+    aiExplanationTemplate: '当前诊断涉及关键检查，但已完成情况或结果未在诊疗记录中形成完整关联。',
+    status: '待确认',
   },
   {
     id: 'rule-004',
@@ -1826,6 +3055,14 @@ export const rules: QcRule[] = [
     modifyMode: '仅建议',
     mappingStatus: '已映射',
     enabled: true,
+    priority: 'P0',
+    issueType: '中医辨证与用药核查',
+    parentRequirement: 'QC-13',
+    promptId: 'P-05',
+    judgeCondition: '中医证型、治则治法与方药需保持一致',
+    evidenceSources: ['本次记录', '医嘱', '规则依据'],
+    aiExplanationTemplate: '证型、治则与中药医嘱之间存在对应关系，需要医生核对三者是否一致。',
+    status: '已确认',
   },
   {
     id: 'rule-005',
@@ -1840,6 +3077,14 @@ export const rules: QcRule[] = [
     modifyMode: '仅建议',
     mappingStatus: '已映射',
     enabled: true,
+    priority: 'P0',
+    issueType: '中医辨证与用药核查',
+    parentRequirement: 'QC-13',
+    promptId: 'P-05',
+    judgeCondition: '中药方药与治则治法需保持一致',
+    evidenceSources: ['本次记录', '医嘱', '规则依据'],
+    aiExplanationTemplate: '方药组成与当前治则治法需要医生核对，避免证治不符。',
+    status: '已确认',
   },
   {
     id: 'rule-006',
@@ -1852,8 +3097,16 @@ export const rules: QcRule[] = [
     executor: 'H',
     severity: '高危',
     modifyMode: '仅建议',
-    mappingStatus: '已映射',
-    enabled: true,
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '前后不一致',
+    parentRequirement: 'QC-12',
+    promptId: 'P-04',
+    judgeCondition: '本次就诊文书、原始资料或历史资料出现明确事实矛盾',
+    evidenceSources: ['本次记录', '检查结果', '检验结果', '历史资料', '医嘱', '病案首页', '规则依据'],
+    aiExplanationTemplate: '同一诊疗事实在不同记录中存在明确矛盾，需按证据对照请医生核对最终内容。',
+    status: '待确认',
   },
   {
     id: 'rule-007',
@@ -1868,6 +3121,14 @@ export const rules: QcRule[] = [
     modifyMode: '仅建议',
     mappingStatus: '未映射',
     enabled: false,
+    priority: 'P0',
+    issueType: '逻辑一致性',
+    parentRequirement: 'QC-04',
+    promptId: 'P-02',
+    judgeCondition: '医嘱与检查报告关联字段缺失或对象不一致',
+    evidenceSources: ['医嘱', '检查', '病案首页'],
+    aiExplanationTemplate: '医嘱与检查报告存在关联缺口，需要补齐映射后判断是否形成问题。',
+    status: '待确认',
   },
   {
     id: 'rule-008',
@@ -1882,6 +3143,14 @@ export const rules: QcRule[] = [
     modifyMode: '仅建议',
     mappingStatus: '已映射',
     enabled: true,
+    priority: 'P0',
+    issueType: '复制异常',
+    parentRequirement: 'QC-03',
+    promptId: 'P-02',
+    judgeCondition: '病程记录内容重复且日期或生命体征与本次记录不一致',
+    evidenceSources: ['本次记录', '历史资料'],
+    aiExplanationTemplate: '病程内容与本次护理记录或日期不一致，疑似沿用既往记录。',
+    status: '已确认',
   },
   {
     id: 'rule-009',
@@ -1896,36 +3165,352 @@ export const rules: QcRule[] = [
     modifyMode: '仅建议',
     mappingStatus: '已映射',
     enabled: true,
+    priority: 'P0',
+    issueType: '逻辑一致性',
+    parentRequirement: 'QC-04',
+    promptId: 'P-02',
+    judgeCondition: '出院诊断与诊疗经过、关键检查结果需相互对应',
+    evidenceSources: ['本次记录', '检查结果', '检验结果', '病案首页'],
+    aiExplanationTemplate: '诊疗经过与出院诊断或关键检查结果之间缺少对应关系。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-qc10-01',
+    source: '院内规则',
+    ruleCode: 'QC10-A25-01',
+    dimension: '有医嘱、有报告，目标文书未记录',
+    module: '日常病程记录',
+    score: '固定 3 分',
+    recordType: '住院病历',
+    executor: 'H',
+    severity: '需复核',
+    modifyMode: '仅建议',
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '已做检查未记录',
+    parentRequirement: 'QC-10',
+    promptId: 'P-03',
+    judgeCondition: '医嘱状态为已执行或已完成，报告状态为已完成，目标文书未见对应关键结论或处理',
+    evidenceSources: ['医嘱', '检查', '检验', '病理', '目标文书', '规则依据'],
+    aiExplanationTemplate: '该检查已有医嘱并完成报告，但目标文书中未找到与报告关键结论对应的记录。',
+    status: '待确认',
+  },
+  {
+    id: 'rule-qc10-02',
+    source: '院内规则',
+    ruleCode: 'QC10-A25-02',
+    dimension: '有医嘱、无报告',
+    module: '医嘱单',
+    score: '固定 3 分',
+    recordType: '住院病历',
+    executor: 'H',
+    severity: '需复核',
+    modifyMode: '仅建议',
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '已做检查未记录',
+    parentRequirement: 'QC-10',
+    promptId: 'P-03',
+    judgeCondition: '医嘱已执行或已收费，但在对应报告视图未找到完成报告，且无取消或替代记录',
+    evidenceSources: ['医嘱', '检查', '检验', '病理', '目标文书'],
+    aiExplanationTemplate: '检查医嘱已进入执行链，但未找到对应完成报告，需核对检查执行与回报情况。',
+    status: '待确认',
+  },
+  {
+    id: 'rule-qc10-03',
+    source: '院内规则',
+    ruleCode: 'QC10-A25-03',
+    dimension: '有报告、无医嘱或医嘱与报告对象不一致',
+    module: '医嘱单',
+    score: '固定 2 分',
+    recordType: '住院病历',
+    executor: 'H',
+    severity: '需复核',
+    modifyMode: '仅建议',
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '已做检查未记录',
+    parentRequirement: 'QC-10',
+    promptId: 'P-03',
+    judgeCondition: '报告已完成，但无对应医嘱，或医嘱项目与报告对象、部位、时间不一致',
+    evidenceSources: ['医嘱', '检查', '检验', '病理', '规则依据'],
+    aiExplanationTemplate: '报告与医嘱的项目、对象或时间无法对应，需核对检查来源和医嘱闭环。',
+    status: '待确认',
+  },
+  {
+    id: 'rule-qc10-04',
+    source: '院内规则',
+    ruleCode: 'QC10-A25-04',
+    dimension: '报告文本代替病情记录',
+    module: '日常病程记录',
+    score: '固定 3 分',
+    recordType: '住院病历',
+    executor: 'M',
+    severity: '需复核',
+    modifyMode: '仅建议',
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '已做检查未记录',
+    parentRequirement: 'QC-10',
+    promptId: 'P-03',
+    judgeCondition: '病程仅粘贴报告原文，缺少病情变化、临床分析或处理计划',
+    evidenceSources: ['本次记录', '检查结果', '检验结果', '病理结果'],
+    aiExplanationTemplate: '目标文书出现报告文本，但未形成病情变化、分析判断和后续处理记录。',
+    status: '待确认',
+  },
+  {
+    id: 'rule-qc10-05',
+    source: '院内规则',
+    ruleCode: 'QC10-A25-05',
+    dimension: '门诊阳性结果未写入',
+    module: '门诊病历',
+    score: '固定 3 分',
+    recordType: '门诊病历',
+    executor: 'M',
+    severity: '需复核',
+    modifyMode: '仅建议',
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '已做检查未记录',
+    parentRequirement: 'QC-10',
+    promptId: 'P-03',
+    judgeCondition: '门诊检查检验报告存在阳性或异常结果，但门诊病历处理意见未记录该结果及处置',
+    evidenceSources: ['本次记录', '检查结果', '检验结果', '病理结果'],
+    aiExplanationTemplate: '门诊报告存在阳性或异常结果，但当前病历未体现对该结果的记录和处置。',
+    status: '待确认',
+  },
+  {
+    id: 'rule-qc10-06',
+    source: '院内规则',
+    ruleCode: 'QC10-A25-06',
+    dimension: '医嘱单结构与执行链缺项',
+    module: '医嘱单',
+    score: '固定 2 分',
+    recordType: '住院病历',
+    executor: 'R',
+    severity: '需复核',
+    modifyMode: '仅建议',
+    mappingStatus: '未映射',
+    enabled: false,
+    priority: 'P1',
+    issueType: '已做检查未记录',
+    parentRequirement: 'QC-10',
+    promptId: 'P-03',
+    judgeCondition: '长期或临时医嘱单缺少开立、执行、停止、取消标注或执行链字段',
+    evidenceSources: ['医嘱', '规则依据'],
+    aiExplanationTemplate: '医嘱单结构或执行链存在缺项，需核对开立、执行和停止信息是否完整。',
+    status: '待确认',
   },
 ]
 
 export const scheduledTasks: ScheduledTask[] = [
   {
     id: 'schedule-001',
-    name: '住院病历每日质控',
+    name: '住院病历每日AI质控',
     type: '住院质控',
-    plan: '每天 09:00（长期有效）',
+    repeat: 'daily',
+    time: '09:00',
+    validityMode: 'long_term',
+    scope: {
+      deptNames: [],
+      doctorNames: [],
+      qcRange: 'unqc',
+    },
     enabled: true,
-    successCount: 36,
-    failedCount: 1,
+    createdAt: '2026-11-20 09:00:00',
+    updatedAt: '2026-12-06 09:00:00',
   },
   {
     id: 'schedule-002',
-    name: '门诊病历每周质控',
+    name: '门诊病历每周AI质控',
     type: '门诊质控',
-    plan: '每周三、日 18:00（长期有效）',
+    repeat: 'weekly',
+    weekDays: [3, 7],
+    time: '18:00',
+    validityMode: 'long_term',
+    scope: {
+      deptNames: ['脾胃病科', '心病科'],
+      doctorNames: [],
+      qcRange: 'all',
+    },
     enabled: true,
-    successCount: 84,
-    failedCount: 2,
+    createdAt: '2026-11-22 18:00:00',
+    updatedAt: '2026-12-06 18:00:00',
   },
   {
     id: 'schedule-003',
-    name: '出院病历月度复核',
+    name: '住院病历月度AI质控',
     type: '住院质控',
-    plan: '每月 1 日 08:30（2026-11-01 至 2027-12-31）',
+    repeat: 'monthly',
+    monthDay: 1,
+    time: '08:30',
+    validityMode: 'date_range',
+    startDate: '2026-11-01',
+    endDate: '2027-12-31',
+    scope: {
+      deptNames: ['心病科', '肺病科', '内分泌科'],
+      doctorNames: [],
+      qcRange: 'unqc',
+    },
     enabled: false,
-    successCount: 12,
+    createdAt: '2026-10-28 10:20:00',
+    updatedAt: '2026-12-01 08:30:00',
+  },
+]
+
+export const scheduledRuns: ScheduledRun[] = [
+  {
+    id: 'scheduled-run-001',
+    scheduleId: 'schedule-001',
+    scheduleName: '住院病历每日AI质控',
+    runName: '住院病历每日AI质控 · 2026-12-06 09:00',
+    qcType: '住院质控',
+    scheduledAt: '2026-12-06 09:00',
+    startedAt: '2026-12-06 09:00:02',
+    finishedAt: '2026-12-06 09:01:14',
+    status: 'partial_failed',
+    totalCount: 4,
+    successCount: 3,
+    failedCount: 1,
+    scopeSummary: '全部科室 · 全部医师 · 仅未质控',
+    records: [
+      {
+        id: 'scheduled-record-001',
+        lsh: 'ZY20261206001',
+        patientName: '周明远',
+        dept: '心病科',
+        doctorName: '李舒然',
+        status: 'done',
+        score: 90,
+        highCount: 2,
+        issueCount: 2,
+      },
+      {
+        id: 'scheduled-record-002',
+        lsh: 'ZY20261205003',
+        patientName: '顾建国',
+        dept: '脾胃病科',
+        doctorName: '李舒然',
+        status: 'done',
+        score: 95,
+        highCount: 1,
+        issueCount: 1,
+      },
+      {
+        id: 'scheduled-record-003',
+        lsh: 'ZY20261204005',
+        patientName: '陈志强',
+        dept: '肺病科',
+        doctorName: '李舒然',
+        status: 'done',
+        score: 94,
+        highCount: 0,
+        issueCount: 1,
+      },
+      {
+        id: 'scheduled-record-004',
+        lsh: 'ZY20261203007',
+        patientName: '赵海生',
+        dept: '内分泌科',
+        doctorName: '李舒然',
+        status: 'failed',
+        highCount: 0,
+        issueCount: 0,
+      },
+    ],
+  },
+  {
+    id: 'scheduled-run-002',
+    scheduleId: 'schedule-002',
+    scheduleName: '门诊病历每周AI质控',
+    runName: '门诊病历每周AI质控 · 2026-12-06 18:00',
+    qcType: '门诊质控',
+    scheduledAt: '2026-12-06 18:00',
+    startedAt: '2026-12-06 18:00:01',
+    finishedAt: '2026-12-06 18:00:43',
+    status: 'success',
+    totalCount: 3,
+    successCount: 3,
     failedCount: 0,
+    scopeSummary: '脾胃病科、心病科 · 全部医师 · 全部已提交未归档',
+    records: [
+      {
+        id: 'scheduled-record-005',
+        lsh: 'MZ20261206002',
+        patientName: '徐慧',
+        dept: '脾胃病科',
+        doctorName: '孙嘉',
+        status: 'done',
+        score: 93,
+        highCount: 1,
+        issueCount: 2,
+      },
+      {
+        id: 'scheduled-record-006',
+        lsh: 'MZ20261206021',
+        patientName: '王芳',
+        dept: '脾胃病科',
+        doctorName: '孙嘉',
+        status: 'done',
+        score: 97,
+        highCount: 0,
+        issueCount: 1,
+      },
+      {
+        id: 'scheduled-record-007',
+        lsh: 'MZ20261205004',
+        patientName: '林晓',
+        dept: '心病科',
+        doctorName: '孙嘉',
+        status: 'done',
+        score: 100,
+        highCount: 0,
+        issueCount: 0,
+      },
+    ],
+  },
+  {
+    id: 'scheduled-run-003',
+    scheduleId: 'schedule-001',
+    scheduleName: '住院病历每日AI质控',
+    runName: '住院病历每日AI质控 · 2026-12-07 09:00',
+    qcType: '住院质控',
+    scheduledAt: '2026-12-07 09:00',
+    startedAt: '2026-12-07 09:00:01',
+    finishedAt: '2026-12-07 09:00:52',
+    status: 'running',
+    totalCount: 2,
+    successCount: 1,
+    failedCount: 0,
+    scopeSummary: '全部科室 · 全部医师 · 仅未质控',
+    records: [
+      {
+        id: 'scheduled-record-008',
+        lsh: 'ZY20261206031',
+        patientName: '郑国',
+        dept: '内分泌科',
+        doctorName: '李舒然',
+        status: 'done',
+        score: 86,
+        highCount: 1,
+        issueCount: 1,
+      },
+      {
+        id: 'scheduled-record-009',
+        lsh: 'ZY20261206032',
+        patientName: '周敏',
+        dept: '肺病科',
+        doctorName: '李舒然',
+        status: 'running',
+        highCount: 0,
+        issueCount: 0,
+      },
+    ],
   },
 ]
 
@@ -1942,12 +3527,12 @@ export const overviewData: OverviewData = {
   ],
   topRules: [
     { name: '现病史缺起病时间', count: 18 },
-    { name: '检查结果未记录', count: 15 },
-    { name: '中医证型与治则不一致', count: 12 },
-    { name: '关键数值前后不一致', count: 9 },
-    { name: '诊断与关键检查不匹配', count: 8 },
-    { name: '复制内容日期未更新', count: 7 },
-    { name: '医嘱与报告关联缺失', count: 6 },
+    { name: '中医证型与治则不一致', count: 15 },
+    { name: '主诉与现病史不一致', count: 12 },
+    { name: '病程复制内容日期未更新', count: 9 },
+    { name: '出院诊断与诊疗经过不一致', count: 8 },
+    { name: '中医方药与治则不一致', count: 7 },
+    { name: '中医四诊与证型不一致', count: 6 },
     { name: '出院记录诊疗经过不完整', count: 5 },
     { name: '过敏史记录缺失', count: 4 },
     { name: '签名时间异常', count: 3 },
@@ -1957,9 +3542,6 @@ export const overviewData: OverviewData = {
     { name: '复制异常', count: 14 },
     { name: '逻辑一致性', count: 18 },
     { name: '中医辨证与用药核查', count: 12 },
-    { name: '已做检查未记录', count: 15 },
-    { name: '诊断与检查关联', count: 8 },
-    { name: '前后不一致', count: 9 },
   ],
   departments: [
     { dept: '心病科', reviewed: 32, issues: 18, high: 4, score: 91.2 },
@@ -1985,7 +3567,7 @@ export const auditLogs: AuditLogRow[] = [
     id: 'log-001',
     time: '2026-12-06 10:28:16',
     operator: '李舒然',
-    role: '医生',
+    role: '科室·住院医师',
     module: 'AI质控',
     action: '发起质控',
     object: 'ZY20261206001',
@@ -1996,7 +3578,7 @@ export const auditLogs: AuditLogRow[] = [
     id: 'log-002',
     time: '2026-12-06 10:42:18',
     operator: '王敏',
-    role: '质控办主任',
+    role: '质控办·主任',
     module: '整改',
     action: '打回整改',
     object: 'round-001',
@@ -2007,7 +3589,7 @@ export const auditLogs: AuditLogRow[] = [
     id: 'log-003',
     time: '2026-12-06 09:14:07',
     operator: '周远',
-    role: '病历质检员',
+    role: '病案室·病历质检员',
     module: '住院质控',
     action: '发起批量质控',
     object: '2026-12-06 住院批次',
@@ -2018,7 +3600,7 @@ export const auditLogs: AuditLogRow[] = [
     id: 'log-004',
     time: '2026-12-06 08:55:20',
     operator: '陈立',
-    role: '信息科系统管理员',
+    role: '信息科·系统管理员',
     module: '用户管理',
     action: '绑定角色',
     object: 'doctor_li',
@@ -2068,34 +3650,42 @@ export const loginLogs: LoginLogRow[] = [
 
 export const roleRows: RoleRow[] = [
   {
-    code: 'doctor',
-    name: '医生',
+    code: 'doctor_inpatient',
+    name: '科室·住院医师',
     scope: '医生工作台',
-    description: '负责本人患者病历书写、主动质控、整改与提交签名。',
-    userCount: 268,
+    description: '查看本人住院患者，负责病历书写、主动质控、整改与提交签名。',
+    userCount: 196,
     status: '启用',
   },
   {
-    code: 'qc_specialist',
-    name: '质控办主任',
+    code: 'doctor_outpatient',
+    name: '科室·门诊接诊医师',
+    scope: '医生工作台',
+    description: '查看本人门诊患者，负责病历书写、主动质控、整改与提交签名。',
+    userCount: 72,
+    status: '启用',
+  },
+  {
+    code: 'qc_director',
+    name: '质控办·主任',
     scope: '质控管理工作台',
     description: '负责质控总览、门诊/住院质控、批量任务、规则配置和系统管理。',
     userCount: 12,
     status: '启用',
   },
   {
-    code: 'management',
-    name: '病历质检员',
+    code: 'medical_record_qc',
+    name: '病案室·病历质检员',
     scope: '质控管理工作台',
     description: '负责门诊/住院病历质控和定时批量任务，不访问总览、规则与系统管理。',
     userCount: 6,
     status: '启用',
   },
   {
-    code: 'admin',
-    name: '信息科系统管理员',
+    code: 'system_admin',
+    name: '信息科·系统管理员',
     scope: '系统管理工作台',
-    description: '维护用户角色、菜单权限、字典、字段控制与日志查询。',
+    description: '同步院方用户与科室主数据，维护角色绑定、菜单权限、字典、字段控制与日志查询。',
     userCount: 3,
     status: '启用',
   },
@@ -2109,7 +3699,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/doctor/patients',
     viewKey: 'doctor.patients.view',
     operateKey: 'doctor.record.edit',
-    roles: { doctor: 'operate' },
+    roles: { doctor_inpatient: 'operate', doctor_outpatient: 'operate' },
   },
   {
     id: 'perm-record',
@@ -2118,7 +3708,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/doctor/records/:lsh',
     viewKey: 'doctor.record.view',
     operateKey: 'doctor.qc.run',
-    roles: { doctor: 'operate' },
+    roles: { doctor_inpatient: 'operate', doctor_outpatient: 'operate' },
   },
   {
     id: 'perm-messages',
@@ -2126,7 +3716,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     menu: '质控反馈消息',
     path: '/doctor/messages',
     viewKey: 'doctor.messages.view',
-    roles: { doctor: 'view' },
+    roles: { doctor_inpatient: 'view', doctor_outpatient: 'view' },
   },
   {
     id: 'perm-tasks',
@@ -2134,7 +3724,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     menu: '质控任务',
     path: '/doctor/tasks',
     viewKey: 'doctor.tasks.view',
-    roles: { doctor: 'view' },
+    roles: { doctor_inpatient: 'view', doctor_outpatient: 'view' },
   },
   {
     id: 'perm-overview',
@@ -2143,7 +3733,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/qc/overview',
     viewKey: 'qc.overview.view',
     operateKey: 'qc.overview.operate',
-    roles: { qc_specialist: 'operate', admin: 'view' },
+    roles: { qc_director: 'operate', system_admin: 'view' },
   },
   {
     id: 'perm-outpatient',
@@ -2152,7 +3742,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/qc/outpatient',
     viewKey: 'qc.records.view',
     operateKey: 'qc.records.operate',
-    roles: { qc_specialist: 'operate', management: 'operate', admin: 'view' },
+    roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
   },
   {
     id: 'perm-inpatient',
@@ -2161,7 +3751,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/qc/inpatient',
     viewKey: 'qc.records.view',
     operateKey: 'qc.records.operate',
-    roles: { qc_specialist: 'operate', management: 'operate', admin: 'view' },
+    roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
   },
   {
     id: 'perm-scheduled',
@@ -2170,7 +3760,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/qc/scheduled-tasks',
     viewKey: 'qc.scheduled.view',
     operateKey: 'qc.scheduled.operate',
-    roles: { qc_specialist: 'operate', management: 'operate', admin: 'view' },
+    roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
   },
   {
     id: 'perm-rules',
@@ -2179,7 +3769,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/qc/rules',
     viewKey: 'qc.rules.view',
     operateKey: 'qc.rules.operate',
-    roles: { qc_specialist: 'operate', admin: 'view' },
+    roles: { qc_director: 'operate', system_admin: 'view' },
   },
   {
     id: 'perm-system',
@@ -2188,7 +3778,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/qc/system/users',
     viewKey: 'system.view',
     operateKey: 'system.edit',
-    roles: { qc_specialist: 'operate', admin: 'operate' },
+    roles: { qc_director: 'operate', system_admin: 'operate' },
   },
 ]
 
@@ -2257,7 +3847,7 @@ export const fieldControls: FieldControlRow[] = [
     id: 'field-006',
     module: '日常病程记录',
     field: '检查结果',
-    source: '检查结果',
+    source: '检查',
     visible: true,
     editable: true,
     required: false,
@@ -2273,9 +3863,9 @@ export const fieldControls: FieldControlRow[] = [
   },
   {
     id: 'field-008',
-    module: '检查检验',
+    module: '住院检验',
     field: '检验结果',
-    source: '检验结果',
+    source: '检验',
     visible: true,
     editable: false,
     required: false,
@@ -2289,7 +3879,7 @@ export function buildSession(user: User, channel: AuthSession['channel']): AuthS
   }
   const permissions = rolePermissions[roleCode]
   const menus =
-    roleCode === 'doctor'
+    roleCode === 'doctor_inpatient' || roleCode === 'doctor_outpatient'
       ? doctorMenus
       : managementMenus.filter((menu) => permissions.includes(menu.permission))
   const now = new Date()

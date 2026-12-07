@@ -14,12 +14,12 @@ export function StatusTag({ value }: { value: string }) {
       return 'green'
     }
     if (
-      ['高危', '失败', '质控失败', '拒绝', '停用', '未映射', '已取消'].includes(value)
+      ['高危', '失败', '质控失败', '复核退回', '拒绝', '停用', '未映射', '已取消'].includes(value)
     ) {
       return 'red'
     }
     if (
-      ['需复核', '待处理', '待整改', '已处理待整改', '已申诉待复核', '已整改待复核', '运行中', '排队中', '质控中', '待归档'].includes(
+      ['需复核', '待处理', '待整改', '已处理待整改', '整改中', '已申诉待复核', '已整改待复核', '运行中', '排队中', '质控中', '待归档', '部分失败'].includes(
         value,
       )
     ) {
@@ -160,18 +160,20 @@ export function Modal({
   children,
   onClose,
   footer,
+  className = '',
 }: {
   open: boolean
   title: string
   children: ReactNode
   onClose: () => void
   footer?: ReactNode
+  className?: string
 }) {
   if (!open) return null
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <div
-        className="modal"
+        className={`modal ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-label={title}
