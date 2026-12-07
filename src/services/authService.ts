@@ -1,0 +1,107 @@
+import { buildSession, users } from '../mocks/data'
+import { readScenario } from '../mocks/scenarios'
+import type { AuthSession, EmbedParams } from '../types'
+import { ApiError, simulate } from './apiClient'
+
+const SESSION_KEY = 'qc_auth_session_v1'
+
+function persistSession(session: AuthSession) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+}
+
+function parseSession(raw: string | null): AuthSession | null {
+  if (!raw) return null
+  try {
+    const session = JSON.parse(raw) as AuthSession
+    if (!session?.expiresAt || new Date(session.expiresAt).getTime() <= Date.now()) {
+      localStorage.removeItem(SESSION_KEY)
+      return null
+    }
+    return session
+  } catch {
+    localStorage.removeItem(SESSION_KEY)
+    return null
+  }
+}
+
+export const authService = {
+  getSession(): AuthSession | null {
+    return parseSession(localStorage.getItem(SESSION_KEY))
+  },
+
+  async loginWithIdToken(identity: string, etoken: string): Promise<AuthSession> {
+    return simulate(
+      () => {
+        const normalized = identity.trim()
+        const user = users.find(
+          (item) => item.id === normalized || item.account === normalized,
+        )
+        if (!user) {
+          throw new ApiError('IDENTITY_NOT_FOUND', '身份标识不存在，请核对后重试')
+        }
+        if (!etoken.trim() || etoken === 'invalid') {
+          throw new ApiError('ETOKEN_INVALID', '访问令牌无效或已过期，请重新获取')
+        }
+        if (user.status !== 'active') {
+          throw new ApiError('ACCOUNT_DISABLED', '账号已停用，请联系系统管理员')
+        }
+        if (!user.roleCode || !user.workbench) {
+          throw new ApiError('NO_ROLE', '当前账号无有效业务角色，请联系系统管理员')
+        }
+        const session = buildSession(user, 'sso')
+        persistSession(session)
+        return session
+      },
+      { failMode: 'auth' },
+    )
+  },
+
+  async completeSso(ticket: string | null): Promise<AuthSession> {
+    if (!ticket || ticket === 'invalid') {
+      throw new ApiError('SSO_TICKET_INVALID', '认证票据无效，请重新登录')
+    }
+    const scenario = readScenario()
+    const user = users.find((item) => item.id === scenario.identityId) ?? users[0]
+    const session = buildSession(user, 'sso')
+    persistSession(session)
+    return session
+  },
+
+  async embedLogin(params: EmbedParams): Promise<AuthSession> {
+    return simulate(
+      () => {
+        const identity = params.id || params.name
+        if (!identity || !params.etoken || params.etoken === 'invalid') {
+          throw new ApiError('EMBED_INVALID', '入口参数校验失败，请从医院系统重新进入')
+        }
+        const user = users.find(
+          (item) => item.id === identity || item.account === identity || item.name === identity,
+        )
+        if (!user) {
+          throw new ApiError('EMBED_INVALID', '身份标识不存在，请从医院系统重新进入')
+        }
+        if (user.workbench !== 'doctor') {
+          throw new ApiError('ROLE_MISMATCH', '当前账号与嵌入入口不匹配')
+        }
+        const session = buildSession(user, 'embed')
+        persistSession(session)
+        return session
+      },
+      { failMode: 'auth' },
+    )
+  },
+
+  touchSession(session: AuthSession) {
+    const next = { ...session, lastActiveAt: new Date().toISOString() }
+    persistSession(next)
+    return next
+  },
+
+  logout() {
+    localStorage.removeItem(SESSION_KEY)
+  },
+
+  clearSession() {
+    localStorage.removeItem(SESSION_KEY)
+  },
+}
