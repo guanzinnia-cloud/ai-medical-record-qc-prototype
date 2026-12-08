@@ -1,6 +1,7 @@
 import type { PatientVisit, RectificationMessage } from '../types'
 
 export type DoctorMainStatus = '未提交' | '已提交' | '待整改' | '待复核' | '已归档'
+export type ManagementProcessStatus = '待处理' | '待归档'
 
 export type DoctorStatusLabel =
   | '未提交'
@@ -45,6 +46,59 @@ export function resolveDoctorMainStatus(
 
 export function rectificationStatusLabel(status: RectificationMessage['status']): string {
   return status
+}
+
+export function managementProcessStatus(patient: PatientVisit): ManagementProcessStatus {
+  return patient.qcStatus === 'done' ? '待归档' : '待处理'
+}
+
+export function canRerunManagementQc(
+  patient: PatientVisit,
+  latestRound?: RectificationMessage | null,
+): boolean {
+  if (
+    patient.submitStatus !== 'submitted' ||
+    patient.archiveStatus === 'archived' ||
+    patient.qcStatus === 'queued' ||
+    patient.qcStatus === 'running'
+  ) {
+    return false
+  }
+  return !(
+    latestRound &&
+    ['待整改', '已整改待复核', '已申诉待复核', '复核通过'].includes(latestRound.status)
+  )
+}
+
+export function canRunDoctorQc(
+  patient: PatientVisit,
+  latestRound?: RectificationMessage | null,
+): boolean {
+  if (patient.submitStatus !== 'submitted' || patient.archiveStatus === 'archived') {
+    return false
+  }
+  if (patient.qcStatus === 'queued' || patient.qcStatus === 'running') return false
+  return !(
+    latestRound &&
+    ['待整改', '已整改待复核', '已申诉待复核', '复核通过'].includes(latestRound.status)
+  )
+}
+
+export function canArchiveManagementRecord(
+  patient: PatientVisit,
+  latestRound?: RectificationMessage | null,
+): boolean {
+  if (
+    patient.submitStatus !== 'submitted' ||
+    patient.archiveStatus === 'archived' ||
+    patient.qcStatus !== 'done'
+  ) {
+    return false
+  }
+  return !(
+    latestRound &&
+    ['待整改', '已整改待复核', '已申诉待复核'].includes(latestRound.status)
+  )
 }
 
 export function rectificationRoundIntro(

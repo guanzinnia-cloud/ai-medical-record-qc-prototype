@@ -38,7 +38,9 @@ import { formatDateTime } from './dateTime'
 
 interface PatientOverride {
   submitStatus?: PatientVisit['submitStatus']
+  submitTime?: string
   archiveStatus?: PatientVisit['archiveStatus']
+  archiveSource?: PatientVisit['archiveSource']
   processStatus?: PatientVisit['processStatus']
   qcStatus?: PatientVisit['qcStatus']
   score?: number
@@ -75,6 +77,9 @@ function writePatientOverride(lsh: string, patch: PatientOverride) {
 
 function applyPatientOverride(patient: PatientVisit): PatientVisit {
   const merged = { ...patient, ...(readPatientOverrides()[patient.lsh] ?? {}) }
+  if (merged.submitStatus === 'submitted' && !merged.submitTime) {
+    merged.submitTime = merged.visitTime
+  }
   if (
     merged.archiveStatus === 'archived' &&
     (merged.submitStatus !== 'submitted' || merged.qcStatus !== 'done')
@@ -403,6 +408,24 @@ export const dataService = {
         if (current.qcStatus === 'queued' || current.qcStatus === 'running') {
           throw new ApiError('STATE_INVALID', '质控任务排队中或运行中')
         }
+        const latestRound = applyMessageOverrides(rectificationMessages)
+          .filter((message) => message.lsh === lsh)
+          .sort(
+            (a, b) =>
+              a.roundNo - b.roundNo || a.feedbackTime.localeCompare(b.feedbackTime),
+          )
+          .at(-1)
+        if (
+          latestRound &&
+          ['待整改', '已整改待复核', '已申诉待复核', '复核通过'].includes(
+            latestRound.status,
+          )
+        ) {
+          throw new ApiError(
+            'STATE_INVALID',
+            '该病历正在整改/复核中或已完成复核，不能发起质控',
+          )
+        }
         const issues = applyIssueOverrides(
           qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
         )
@@ -417,6 +440,7 @@ export const dataService = {
           latestQcTime,
           highCount: high,
           reviewCount: review,
+          archiveSource: 'direct',
           processStatus:
             current.submitStatus === 'submitted' &&
             !['已处理待整改', '已整改待复核', '已申诉待复核'].includes(current.processStatus)
@@ -701,8 +725,10 @@ export const dataService = {
         writeMessageOverride(next.id, next)
         writePatientOverride(message.lsh, { processStatus: '已处理待整改' })
       } else {
-        // 是否待归档由最新整改轮次状态派生，不额外写入冗余主状态。
-        writePatientOverride(message.lsh, { processStatus: '待处理' })
+        writePatientOverride(message.lsh, {
+          processStatus: '待处理',
+          archiveSource: 'review_passed',
+        })
       }
       appendAudit(
         action === '复核通过' ? '整改复核通过' : '退回整改',
@@ -892,8 +918,10 @@ export const dataService = {
       }
       writePatientOverride(lsh, {
         submitStatus: 'submitted',
+        submitTime: nowText(),
         processStatus: '已提交待质控',
         qcStatus: 'not_run',
+        archiveSource: undefined,
       })
       appendAudit('电子签名并提交病历', lsh, session.user.name, '医生')
       return applyPatientOverride(patient)
@@ -979,12 +1007,12 @@ export const dataService = {
             a.roundNo - b.roundNo || a.feedbackTime.localeCompare(b.feedbackTime),
         )
         .at(-1)
-      if (latestRound?.status !== '复核通过') {
-        throw new ApiError('STATE_INVALID', '整改复核通过后方可归档')
-      }
       writePatientOverride(lsh, {
         archiveStatus: 'archived',
         processStatus: '已归档',
+        archiveSource:
+          current.archiveSource ??
+          (latestRound?.status === '复核通过' ? 'review_passed' : 'direct'),
         archiveTime: nowText(),
         archiveOperator: session.user.name,
       })

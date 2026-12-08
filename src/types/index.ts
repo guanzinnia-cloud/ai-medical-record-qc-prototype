@@ -111,7 +111,9 @@ export interface PatientVisit {
   doctorId: string
   doctorName: string
   submitStatus: SubmitStatus
+  submitTime?: string
   archiveStatus: ArchiveStatus
+  archiveSource?: 'direct' | 'review_passed'
   qcStatus: QcStatus
   processStatus: ProcessStatus
   score?: number

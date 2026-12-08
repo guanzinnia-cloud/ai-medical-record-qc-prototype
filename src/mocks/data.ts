@@ -952,7 +952,13 @@ function createDemoPatients(
       doctorId: doctor.id,
       doctorName: doctor.name,
       submitStatus: submitted ? 'submitted' : 'unsubmitted',
+      submitTime: submitted
+        ? `2026-11-${String(day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:${String(
+            minute,
+          ).padStart(2, '0')}`
+        : undefined,
       archiveStatus,
+      archiveSource: archiveStatus === 'archived' ? 'direct' : undefined,
       qcStatus,
       processStatus,
       score: hasScore ? 72 + ((index * 11) % 25) : undefined,
@@ -2671,32 +2677,43 @@ function normalizeQcData(
   })
   const issues = [...existingIssues]
   const normalizedPatients = patients.map((patient) => {
-    if (patient.qcStatus !== 'done' || patient.score === undefined) return patient
-    const existing = issuesByLsh.get(patient.lsh) ?? []
+    const normalizedPatient = {
+      ...patient,
+      ...(patient.submitStatus === 'submitted' && !patient.submitTime
+        ? { submitTime: patient.visitTime }
+        : {}),
+      ...(patient.archiveStatus === 'archived' && !patient.archiveSource
+        ? { archiveSource: 'direct' as const }
+        : {}),
+    }
+    if (normalizedPatient.qcStatus !== 'done' || normalizedPatient.score === undefined) {
+      return normalizedPatient
+    }
+    const existing = issuesByLsh.get(normalizedPatient.lsh) ?? []
     if (existing.length > 0) {
       return {
-        ...patient,
+        ...normalizedPatient,
         highCount: existing.filter((issue) => issue.severity === 'high').length,
         reviewCount: existing.filter((issue) => issue.severity === 'review').length,
       }
     }
     const generated = [
-      ...Array.from({ length: patient.highCount }, (_, index) =>
-        createFallbackIssue(patient, 'high', index),
+      ...Array.from({ length: normalizedPatient.highCount }, (_, index) =>
+        createFallbackIssue(normalizedPatient, 'high', index),
       ),
-      ...Array.from({ length: patient.reviewCount }, (_, index) =>
-        createFallbackIssue(patient, 'review', index),
+      ...Array.from({ length: normalizedPatient.reviewCount }, (_, index) =>
+        createFallbackIssue(normalizedPatient, 'review', index),
       ),
     ]
     issues.push(...generated)
     if (generated.length === 0) {
       return {
-        ...patient,
-        score: patient.score < 100 ? 100 : patient.score,
+        ...normalizedPatient,
+        score: normalizedPatient.score < 100 ? 100 : normalizedPatient.score,
       }
     }
     return {
-      ...patient,
+      ...normalizedPatient,
       highCount: generated.filter((issue) => issue.severity === 'high').length,
       reviewCount: generated.filter((issue) => issue.severity === 'review').length,
     }

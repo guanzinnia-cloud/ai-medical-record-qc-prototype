@@ -45,6 +45,7 @@ import {
 } from '../components/ui'
 import { dataService } from '../services/dataService'
 import {
+  canRunDoctorQc,
   doctorStatusLabel,
   rectificationRoundIntro,
   rectificationStatusLabel,
@@ -386,7 +387,7 @@ export function DoctorPatientsPage() {
       ? initial
       : 'visitTime'
   })
-  const [rowSelection, setRowSelection] = useState({})
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({})
   const [batchMode, setBatchMode] = useState<'submit' | 'qc' | null>(null)
   const [pagination, setPagination] = useState(() => ({
     pageIndex: Math.max(0, (Number(searchParams.get('page')) || 1) - 1),
@@ -434,10 +435,6 @@ export function DoctorPatientsPage() {
     )
   }, [filterSignature])
 
-  useEffect(() => {
-    setRowSelection({})
-  }, [pagination.pageIndex, pagination.pageSize])
-
   const latestRoundByLsh = useMemo(() => {
     const byLsh = new Map<string, RectificationMessage>()
     messages
@@ -448,6 +445,33 @@ export function DoctorPatientsPage() {
       })
     return byLsh
   }, [messages])
+
+  const isEligibleForBatch = (patient: PatientVisit) => {
+    if (patient.archiveStatus === 'archived' || batchMode === null) return false
+    const status = resolveDoctorMainStatus(patient, latestRoundByLsh.get(patient.lsh))
+    if (batchMode === 'submit') return status === '未提交'
+    return (
+      status === '已提交' &&
+      canRunDoctorQc(patient, latestRoundByLsh.get(patient.lsh))
+    )
+  }
+
+  useEffect(() => {
+    if (batchMode === null) return
+    setRowSelection((current) => {
+      const next: Record<string, boolean> = {}
+      let changed = false
+      for (const lsh of Object.keys(current)) {
+        const patient = patients.find((item) => item.lsh === lsh)
+        if (patient && isEligibleForBatch(patient)) {
+          next[lsh] = current[lsh]
+        } else {
+          changed = true
+        }
+      }
+      return changed ? next : current
+    })
+  }, [batchMode, patients, latestRoundByLsh])
 
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -691,18 +715,8 @@ export function DoctorPatientsPage() {
     columns,
     state: { rowSelection, pagination },
     enableRowSelection: (row) => {
-      if (archiveTab !== 'active' || row.original.archiveStatus === 'archived') return false
-      if (!batchMode) return false
-      const status = resolveDoctorMainStatus(
-        row.original,
-        latestRoundByLsh.get(row.original.lsh),
-      )
-      if (batchMode === 'submit') return status === '未提交'
-      return (
-        (status === '未提交' || status === '已提交') &&
-        row.original.qcStatus !== 'queued' &&
-        row.original.qcStatus !== 'running'
-      )
+      if (archiveTab !== 'active') return false
+      return isEligibleForBatch(row.original)
     },
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
@@ -714,6 +728,28 @@ export function DoctorPatientsPage() {
 
   const selected = table.getSelectedRowModel().rows
   const selectedPatients = selected.map((row) => row.original)
+  const batchSubmitPatients = selectedPatients.filter((patient) => {
+    return (
+      resolveDoctorMainStatus(patient, latestRoundByLsh.get(patient.lsh)) ===
+      '未提交'
+    )
+  })
+  const batchQcPatients = selectedPatients.filter((patient) => {
+    const status = resolveDoctorMainStatus(
+      patient,
+      latestRoundByLsh.get(patient.lsh),
+    )
+    return (
+      status === '已提交' &&
+      canRunDoctorQc(patient, latestRoundByLsh.get(patient.lsh))
+    )
+  })
+  const batchTargets =
+    batchMode === 'submit'
+      ? batchSubmitPatients
+      : batchMode === 'qc'
+        ? batchQcPatients
+        : []
   const activePatientCount = patients.filter(
     (patient) => patient.archiveStatus !== 'archived',
   ).length
@@ -723,11 +759,11 @@ export function DoctorPatientsPage() {
   const batchHint =
     batchMode === null
       ? '请选择批量操作后，再勾选符合条件的病历。'
-      : selectedPatients.length === 0
+      : batchTargets.length === 0
         ? batchMode === 'submit'
           ? '请勾选未提交病历。'
-          : '请勾选未在排队或质控中、且未在整改或复核中的病历。'
-        : `已选 ${selectedPatients.length} 份符合条件的病历。`
+          : '请勾选已提交、未在排队或质控中、且未在整改或复核中的病历。'
+        : `已选 ${batchTargets.length} 份符合条件的病历。`
 
   return (
     <div className="page-stack patient-list-page">
@@ -866,7 +902,7 @@ export function DoctorPatientsPage() {
                 className={`btn sm batch-submit-btn ${batchMode === 'submit' ? 'is-active' : ''}`}
                 type="button"
                 title={
-                  batchMode === 'submit' && selectedPatients.length === 0
+                  batchMode === 'submit' && batchTargets.length === 0
                     ? '再次点击退出批量提交'
                     : undefined
                 }
@@ -876,7 +912,7 @@ export function DoctorPatientsPage() {
                     setRowSelection({})
                     return
                   }
-                  if (selectedPatients.length > 0) {
+                  if (batchSubmitPatients.length > 0) {
                     setBatchSubmitOpen(true)
                     return
                   }
@@ -885,15 +921,15 @@ export function DoctorPatientsPage() {
               >
                 <FileSignature size={13} />
                 批量提交
-                {batchMode === 'submit' && selectedPatients.length > 0
-                  ? `（${selectedPatients.length}）`
+                {batchMode === 'submit' && batchSubmitPatients.length > 0
+                  ? `（${batchSubmitPatients.length}）`
                   : ''}
               </button>
               <button
                 className={`btn sm batch-qc-btn ${batchMode === 'qc' ? 'is-active' : ''}`}
                 type="button"
                 title={
-                  batchMode === 'qc' && selectedPatients.length === 0
+                  batchMode === 'qc' && batchTargets.length === 0
                     ? '再次点击退出批量AI质控'
                     : undefined
                 }
@@ -903,7 +939,7 @@ export function DoctorPatientsPage() {
                     setRowSelection({})
                     return
                   }
-                  if (selectedPatients.length > 0) {
+                  if (batchQcPatients.length > 0) {
                     setBatchQcOpen(true)
                     return
                   }
@@ -912,8 +948,8 @@ export function DoctorPatientsPage() {
               >
                 <Sparkles size={13} />
                 批量AI质控
-                {batchMode === 'qc' && selectedPatients.length > 0
-                  ? `（${selectedPatients.length}）`
+                {batchMode === 'qc' && batchQcPatients.length > 0
+                  ? `（${batchQcPatients.length}）`
                   : ''}
               </button>
             </div>
@@ -1028,10 +1064,10 @@ export function DoctorPatientsPage() {
         onCancel={() => setBatchSubmitOpen(false)}
         onConfirm={async () => {
           try {
-            for (const patient of selectedPatients) {
+            for (const patient of batchSubmitPatients) {
               await dataService.submitPatient(patient.lsh)
             }
-            push(`已完成 ${selectedPatients.length} 份病历的电子签名并提交`)
+            push(`已完成 ${batchSubmitPatients.length} 份病历的电子签名并提交`)
             setBatchSubmitOpen(false)
             setRowSelection({})
             setBatchMode(null)
@@ -1041,7 +1077,7 @@ export function DoctorPatientsPage() {
           }
         }}
       >
-        已选择 {selectedPatients.length} 份未提交病历，将使用本人电子签名提交。
+        已选择 {batchSubmitPatients.length} 份未提交病历，将使用本人电子签名提交。
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -1051,10 +1087,10 @@ export function DoctorPatientsPage() {
         onCancel={() => setBatchQcOpen(false)}
         onConfirm={async () => {
           try {
-            for (const patient of selectedPatients) {
+            for (const patient of batchQcPatients) {
               await dataService.runQc(patient.lsh)
             }
-            push(`已完成 ${selectedPatients.length} 份病历的AI质控`)
+            push(`已完成 ${batchQcPatients.length} 份病历的AI质控`)
             setBatchQcOpen(false)
             setRowSelection({})
             setBatchMode(null)
@@ -1064,7 +1100,7 @@ export function DoctorPatientsPage() {
           }
         }}
       >
-        已选择 {selectedPatients.length} 份已提交病历，将逐份刷新本次就诊数据并执行质控。
+        已选择 {batchQcPatients.length} 份符合条件病历，将逐份刷新本次就诊数据并执行质控。
       </ConfirmDialog>
 
       <Modal
@@ -2439,7 +2475,7 @@ export function DoctorRecordPage() {
                       <div style={{ marginTop: 4 }}>{relatedRound.doctorNote ?? '未填写'}</div>
                       {relatedRound.reviewTime ? (
                         <div className="muted-text" style={{ marginTop: 6 }}>
-                          复核人：{relatedRound.reviewer ?? '-'} · {relatedRound.reviewTime}
+                          审核人：{relatedRound.reviewer ?? '-'} · {relatedRound.reviewTime}
                           {relatedRound.reviewNote ? ` · ${relatedRound.reviewNote}` : ''}
                         </div>
                       ) : null}
@@ -3271,6 +3307,7 @@ export function DoctorRecordPage() {
 }
 
 export function DoctorMessagesPage() {
+  const { session } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const tableWrapRef = useRef<HTMLDivElement>(null)
@@ -3279,6 +3316,8 @@ export function DoctorMessagesPage() {
   const [error, setError] = useState('')
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
   const [status, setStatus] = useState(searchParams.get('status') ?? 'all')
+  const doctorColumnLabel =
+    session?.user.visitScope === 'outpatient' ? '接诊医师' : '经治医师'
 
   useEffect(() => {
     dataService
@@ -3411,11 +3450,11 @@ export function DoctorMessagesPage() {
                   <th>质控反馈说明</th>
                   <th>质控反馈时间</th>
                   <th>整改轮次</th>
-                  <th>经治医师</th>
+                  <th>{doctorColumnLabel}</th>
                   <th>整改状态</th>
                   <th>最新提交时间</th>
                   <th>最新复核时间</th>
-                  <th>复核人</th>
+                  <th>审核人</th>
                   <th>最新复核意见</th>
                   <th>操作</th>
                 </tr>

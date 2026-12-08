@@ -22,6 +22,7 @@
 
 .qc-records-panel > .sub-tabs,
 .qc-records-panel > .filter-row,
+.qc-records-panel > .patient-selection-bar,
 .qc-records-panel > .pagination {
   flex: 0 0 auto;
 }
@@ -66,6 +67,18 @@
 
 .filter-date-range .input {
   width: 128px;
+}
+
+.filter-score-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.filter-score-range .input {
+  width: 74px;
 }
 
 .status-inline {
