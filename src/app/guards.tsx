@@ -22,11 +22,14 @@ export function RequirePermission({
   permission,
   children,
 }: {
-  permission: PermissionCode
+  permission: PermissionCode | PermissionCode[]
   children?: ReactNode
 }) {
   const { can } = useAuth()
-  if (!can(permission)) {
+  const allowed = Array.isArray(permission)
+    ? permission.some((item) => can(item))
+    : can(permission)
+  if (!allowed) {
     return <Navigate to="/no-permission?reason=permission" replace />
   }
   return children ? <>{children}</> : <Outlet />

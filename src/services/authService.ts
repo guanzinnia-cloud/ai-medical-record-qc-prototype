@@ -47,10 +47,10 @@ export const authService = {
           (item) => item.id === normalized || item.account === normalized,
         )
         if (!user) {
-          throw new ApiError('IDENTITY_NOT_FOUND', '身份标识不存在，请核对后重试')
+          throw new ApiError('IDENTITY_NOT_FOUND', '账号ID不存在，请核对后重试')
         }
         if (!etoken.trim() || etoken === 'invalid') {
-          throw new ApiError('ETOKEN_INVALID', '访问令牌无效或已过期，请重新获取')
+          throw new ApiError('ETOKEN_INVALID', '密码错误，请重新输入')
         }
         if (user.status !== 'active') {
           throw new ApiError('ACCOUNT_DISABLED', '账号已停用，请联系系统管理员')
@@ -88,7 +88,7 @@ export const authService = {
           (item) => item.id === identity || item.account === identity || item.name === identity,
         )
         if (!user) {
-          throw new ApiError('EMBED_INVALID', '身份标识不存在，请从医院系统重新进入')
+          throw new ApiError('EMBED_INVALID', '账号信息不存在，请从医院系统重新进入')
         }
         if (user.workbench !== 'doctor') {
           throw new ApiError('ROLE_MISMATCH', '当前账号与嵌入入口不匹配')

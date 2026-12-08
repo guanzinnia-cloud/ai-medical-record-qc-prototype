@@ -8,6 +8,8 @@ import type {
   LoginLogRow,
   MenuItem,
   MenuPermissionRow,
+  OrgCampusRow,
+  OrgDepartmentRow,
   OverviewData,
   PatientVisit,
   PermissionCode,
@@ -30,7 +32,7 @@ export const users: User[] = [
     name: '李舒然',
     account: 'D100238',
     roleCode: 'doctor_inpatient',
-    roleName: '科室·住院医师',
+    roleName: '住院医师',
     deptCode: 'D-CARD',
     deptName: '心病科',
     status: 'active',
@@ -42,7 +44,7 @@ export const users: User[] = [
     name: '孙嘉',
     account: 'D100315',
     roleCode: 'doctor_outpatient',
-    roleName: '科室·门诊接诊医师',
+    roleName: '门诊接诊医师',
     deptCode: 'D-NEU',
     deptName: '脑病科',
     status: 'active',
@@ -54,7 +56,7 @@ export const users: User[] = [
     name: '王敏',
     account: 'Q200117',
     roleCode: 'qc_director',
-    roleName: '质控办·主任',
+    roleName: '质控主任',
     deptCode: 'D-QC',
     deptName: '质控办',
     status: 'active',
@@ -66,7 +68,7 @@ export const users: User[] = [
     name: '周远',
     account: 'M300021',
     roleCode: 'medical_record_qc',
-    roleName: '病案室·病历质检员',
+    roleName: '病历质检员',
     deptCode: 'D-MRR',
     deptName: '病案室',
     status: 'active',
@@ -78,7 +80,7 @@ export const users: User[] = [
     name: '陈立',
     account: 'A900016',
     roleCode: 'system_admin',
-    roleName: '信息科·系统管理员',
+    roleName: '系统管理员',
     deptCode: 'D-IT',
     deptName: '信息科',
     status: 'active',
@@ -102,7 +104,7 @@ export const users: User[] = [
     name: '刘洋',
     account: 'D100422',
     roleCode: 'doctor_inpatient',
-    roleName: '科室·住院医师',
+    roleName: '住院医师',
     deptCode: 'D-RESP',
     deptName: '肺病科',
     status: 'disabled',
@@ -131,29 +133,54 @@ export const rolePermissions: Record<RoleCode, PermissionCode[]> = {
   qc_director: [
     'qc.overview.view',
     'qc.overview.operate',
-    'qc.records.view',
-    'qc.records.operate',
+    'qc.outpatient.view',
+    'qc.outpatient.operate',
+    'qc.inpatient.view',
+    'qc.inpatient.operate',
     'qc.scheduled.view',
     'qc.scheduled.operate',
+    'qc.tasks.view',
+    'qc.tasks.operate',
     'qc.rules.view',
     'qc.rules.operate',
     'system.view',
     'system.edit',
   ],
   medical_record_qc: [
-    'qc.records.view',
-    'qc.records.operate',
+    'qc.outpatient.view',
+    'qc.outpatient.operate',
+    'qc.inpatient.view',
+    'qc.inpatient.operate',
     'qc.scheduled.view',
     'qc.scheduled.operate',
+    'qc.tasks.view',
+    'qc.tasks.operate',
   ],
   system_admin: [
     'qc.overview.view',
-    'qc.records.view',
+    'qc.outpatient.view',
+    'qc.inpatient.view',
     'qc.scheduled.view',
+    'qc.tasks.view',
     'qc.rules.view',
     'system.view',
     'system.edit',
   ],
+}
+
+export const ROLE_PERMISSION_OVERRIDE_KEY = 'qc_mock_role_permissions_v2'
+
+export function getRolePermissions(roleCode: RoleCode): PermissionCode[] {
+  try {
+    const overrides = JSON.parse(
+      localStorage.getItem(ROLE_PERMISSION_OVERRIDE_KEY) ?? '{}',
+    ) as Partial<Record<RoleCode, PermissionCode[]>>
+    return Array.isArray(overrides[roleCode])
+      ? overrides[roleCode]
+      : (rolePermissions[roleCode] ?? [])
+  } catch {
+    return rolePermissions[roleCode] ?? []
+  }
 }
 
 export const doctorMenus: MenuItem[] = [
@@ -189,32 +216,32 @@ export const managementMenus: MenuItem[] = [
     icon: 'chart',
   },
   {
-    key: 'qc-outpatient',
-    label: '门诊病历质控',
-    path: '/qc/outpatient',
-    permission: 'qc.records.view',
-    icon: 'stethoscope',
-  },
-  {
-    key: 'qc-inpatient',
-    label: '住院病历质控',
-    path: '/qc/inpatient',
-    permission: 'qc.records.view',
-    icon: 'bed',
-  },
-  {
-    key: 'qc-tasks',
-    label: '质控任务',
-    path: '/qc/tasks',
-    permission: 'qc.scheduled.view',
-    icon: 'tasks',
-  },
-  {
     key: 'qc-scheduled',
     label: '定时批量质控',
     path: '/qc/scheduled-tasks',
     permission: 'qc.scheduled.view',
     icon: 'clock',
+  },
+  {
+    key: 'qc-outpatient',
+    label: '门诊质控处理',
+    path: '/qc/outpatient',
+    permission: 'qc.outpatient.view',
+    icon: 'stethoscope',
+  },
+  {
+    key: 'qc-inpatient',
+    label: '住院质控处理',
+    path: '/qc/inpatient',
+    permission: 'qc.inpatient.view',
+    icon: 'bed',
+  },
+  {
+    key: 'qc-tasks',
+    label: '自主质控任务',
+    path: '/qc/tasks',
+    permission: 'qc.tasks.view',
+    icon: 'tasks',
   },
   {
     key: 'qc-rules',
@@ -352,8 +379,8 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'pending',
     qcStatus: 'done',
     processStatus: '待处理',
-    score: 94,
-    highCount: 0,
+    score: 88,
+    highCount: 3,
     reviewCount: 1,
     latestQcTime: '2026-12-04 15:20:33',
     historyAvailable: true,
@@ -451,11 +478,10 @@ const seededPatientVisits: PatientVisit[] = [
     doctorName: '李舒然',
     submitStatus: 'unsubmitted',
     archiveStatus: 'pending',
-    qcStatus: 'cancelled',
+    qcStatus: 'not_run',
     processStatus: '编辑中/未提交',
     highCount: 0,
     reviewCount: 0,
-    latestQcTime: '2026-12-02 16:25:10',
     historyAvailable: true,
   },
   {
@@ -502,8 +528,8 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'pending',
     qcStatus: 'done',
     processStatus: '待处理',
-    score: 91,
-    highCount: 0,
+    score: 89,
+    highCount: 2,
     reviewCount: 2,
     latestQcTime: '2026-12-01 15:40:00',
     historyAvailable: true,
@@ -665,8 +691,8 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'archived',
     qcStatus: 'done',
     processStatus: '已归档',
-    score: 95,
-    highCount: 0,
+    score: 94,
+    highCount: 1,
     reviewCount: 1,
     latestQcTime: '2026-12-06 15:02:10',
     archiveTime: '2026-12-06 17:20:32',
@@ -748,8 +774,8 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'pending',
     qcStatus: 'done',
     processStatus: '已整改待复核',
-    score: 90,
-    highCount: 0,
+    score: 89,
+    highCount: 1,
     reviewCount: 1,
     latestQcTime: '2026-12-06 10:26:30',
     historyAvailable: true,
@@ -802,8 +828,8 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'archived',
     qcStatus: 'done',
     processStatus: '已归档',
-    score: 96,
-    highCount: 0,
+    score: 93,
+    highCount: 1,
     reviewCount: 1,
     latestQcTime: '2026-12-06 12:30:18',
     archiveTime: '2026-12-06 18:02:44',
@@ -901,7 +927,7 @@ function createDemoPatients(
     const hour = 8 + (index % 8)
     const minute = (index * 7) % 60
     const submitted = index % 5 !== 0
-    const qcStatus: PatientVisit['qcStatus'] = !submitted
+    let qcStatus: PatientVisit['qcStatus'] = !submitted
       ? index % 2 === 0
         ? 'not_run'
         : 'cancelled'
@@ -914,6 +940,11 @@ function createDemoPatients(
         : index % 13 === 0
           ? 'failed'
           : 'done'
+    if (visitType === 'inpatient' && doctor.id === 'doctor_li') {
+      if (index === 20) qcStatus = 'queued'
+      if (index === 25) qcStatus = 'running'
+      if (index === 30) qcStatus = 'failed'
+    }
     const archiveStatus: PatientVisit['archiveStatus'] =
       submitted && qcStatus === 'done' && index % 11 === 0 ? 'archived' : 'pending'
     const processStatus: PatientVisit['processStatus'] = !submitted
@@ -1062,42 +1093,53 @@ function demoEligibleIssueIndices() {
     )
 }
 
+function demoIssueIds(visitType: PatientVisit['visitType'], index: number) {
+  const count = (index % 3) + 1
+  return Array.from(
+    { length: count },
+    (_, issueIndex) => `demo-issue-${visitType}-${index}-${issueIndex + 1}`,
+  )
+}
+
 function createDemoIssues(
   visitType: PatientVisit['visitType'],
   limit: number,
 ): QcIssue[] {
   return demoEligibleIssueIndices()
     .slice(0, limit)
-    .map((index, issueIndex) => {
+    .flatMap((index, issueIndex) => {
       const lsh = demoLsh(visitType, index)
-      const template = demoIssueTemplates[issueIndex % demoIssueTemplates.length]
       const isOutpatient = visitType === 'outpatient'
       const docId = `${lsh}-doc-${isOutpatient ? 'outpatient-first' : 'admission'}`
-      return {
-        id: `demo-issue-${visitType}-${issueIndex + 1}`,
-        lsh,
-        docId,
-        docName: isOutpatient ? '门诊初诊记录' : '入院记录',
-        ...template,
-        evidenceStatus: 'available',
-        evidence: [
-          {
-            id: `demo-evidence-${visitType}-${issueIndex + 1}`,
-            directory: '本次记录',
-            category: '病历文书',
-            relation: '当前文书',
-            type: isOutpatient ? '门诊初诊记录' : '入院记录',
-            sourceName: template.targetFieldLabel ?? '病历内容',
-            text: template.original,
-            status: 'available',
-          },
-        ],
-        modifiable: template.targetFieldKey !== 'treatment_plan',
-        ruleCode: `${isOutpatient ? 'MZ' : 'ZY'}-DEMO-${String(
-          issueIndex + 1,
-        ).padStart(3, '0')}`,
-        status: 'open',
-      } satisfies QcIssue
+      return demoIssueIds(visitType, index).map((issueId, issueOffset) => {
+        const template =
+          demoIssueTemplates[(issueIndex + issueOffset) % demoIssueTemplates.length]
+        return {
+          id: issueId,
+          lsh,
+          docId,
+          docName: isOutpatient ? '门诊初诊记录' : '入院记录',
+          ...template,
+          evidenceStatus: 'available',
+          evidence: [
+            {
+              id: `${issueId}-evidence`,
+              directory: '本次记录',
+              category: '病历文书',
+              relation: '当前文书',
+              type: isOutpatient ? '门诊初诊记录' : '入院记录',
+              sourceName: template.targetFieldLabel ?? '病历内容',
+              text: template.original,
+              status: 'available',
+            },
+          ],
+          modifiable: template.targetFieldKey !== 'treatment_plan',
+          ruleCode: `${isOutpatient ? 'MZ' : 'ZY'}-DEMO-${String(
+            issueIndex + 1,
+          ).padStart(3, '0')}-${issueOffset + 1}`,
+          status: 'open',
+        } satisfies QcIssue
+      })
     })
 }
 
@@ -2628,7 +2670,7 @@ const baseQcIssues: QcIssue[] = [
   ...createDemoIssues('inpatient', 28),
 ]
 
-function createFallbackIssue(
+export function createFallbackIssue(
   patient: PatientVisit,
   severity: QcIssue['severity'],
   index: number,
@@ -2691,10 +2733,23 @@ function normalizeQcData(
     }
     const existing = issuesByLsh.get(normalizedPatient.lsh) ?? []
     if (existing.length > 0) {
+      const existingHigh = existing.filter((issue) => issue.severity === 'high').length
+      const existingReview = existing.filter((issue) => issue.severity === 'review').length
+      const missingHigh = Math.max(0, normalizedPatient.highCount - existingHigh)
+      const missingReview = Math.max(0, normalizedPatient.reviewCount - existingReview)
+      const supplemental = [
+        ...Array.from({ length: missingHigh }, (_, index) =>
+          createFallbackIssue(normalizedPatient, 'high', existing.length + index),
+        ),
+        ...Array.from({ length: missingReview }, (_, index) =>
+          createFallbackIssue(normalizedPatient, 'review', existing.length + missingHigh + index),
+        ),
+      ]
+      issues.push(...supplemental)
       return {
         ...normalizedPatient,
-        highCount: existing.filter((issue) => issue.severity === 'high').length,
-        reviewCount: existing.filter((issue) => issue.severity === 'review').length,
+        highCount: existingHigh + missingHigh,
+        reviewCount: existingReview + missingReview,
       }
     }
     const generated = [
@@ -2707,9 +2762,26 @@ function normalizeQcData(
     ]
     issues.push(...generated)
     if (generated.length === 0) {
+      const seed = Array.from(normalizedPatient.lsh).reduce(
+        (sum, char) => sum + char.charCodeAt(0),
+        0,
+      )
+      const severity: QcIssue['severity'] = seed % 2 === 0 ? 'high' : 'review'
+      const fallbackIssues = Array.from({ length: (seed % 3) + 1 }, (_, index) =>
+        createFallbackIssue(normalizedPatient, severity, index),
+      )
+      issues.push(...fallbackIssues)
+      const highCount = fallbackIssues.filter(
+        (issue) => issue.severity === 'high',
+      ).length
+      const reviewCount = fallbackIssues.filter(
+        (issue) => issue.severity === 'review',
+      ).length
       return {
         ...normalizedPatient,
-        score: normalizedPatient.score < 100 ? 100 : normalizedPatient.score,
+        score: Math.max(60, Math.min(99, 100 - highCount * 5 - reviewCount * 2)),
+        highCount,
+        reviewCount,
       }
     }
     return {
@@ -2740,6 +2812,7 @@ function createDemoMessages(
     .map((index, messageIndex) => {
       const doctor = doctors[index % doctors.length]
       const status = statuses[messageIndex % statuses.length]
+      const issueIds = demoIssueIds(visitType, index)
       return {
         id: `demo-msg-${visitType}-${messageIndex + 1}`,
         roundId: `demo-round-${visitType}-${messageIndex + 1}`,
@@ -2775,8 +2848,8 @@ function createDemoMessages(
             : status === '已申诉待复核'
               ? '已核对相关记录，对该问题提出申诉。'
               : '已补充相关记录并完成本轮整改。',
-        issueIds: [`demo-issue-${visitType}-${messageIndex + 1}`],
-        markedIssueIds: [`demo-issue-${visitType}-${messageIndex + 1}`],
+        issueIds,
+        markedIssueIds: issueIds,
       } satisfies RectificationMessage
     })
 }
@@ -2811,7 +2884,7 @@ export const qcTasks: QcTask[] = [
   },
   {
     id: 'task-003',
-    name: '12月5日门诊批次质控',
+    name: '林晓-20261205171004',
     lsh: 'MZ20261205004',
     patientName: '林晓',
     dept: '心病科',
@@ -2864,7 +2937,7 @@ export const qcTasks: QcTask[] = [
   },
   {
     id: 'task-007',
-    name: '2026-12-06 住院批次质控',
+    name: '顾建国-20261206110512',
     lsh: 'ZY20261205003',
     patientName: '顾建国',
     dept: '脑病科',
@@ -2878,7 +2951,7 @@ export const qcTasks: QcTask[] = [
   },
   {
     id: 'task-008',
-    name: '2026-12-06 住院批次质控',
+    name: '周明远-20261206105631',
     lsh: 'ZY20261206001',
     patientName: '周明远',
     dept: '心病科',
@@ -2891,7 +2964,7 @@ export const qcTasks: QcTask[] = [
   },
   {
     id: 'task-009',
-    name: '2026-12-06 门诊批次质控',
+    name: '沈丽华-20261206083000',
     lsh: 'MZ20261203008',
     patientName: '沈丽华',
     dept: '心病科',
@@ -2904,7 +2977,7 @@ export const qcTasks: QcTask[] = [
   },
   {
     id: 'task-010',
-    name: '2026-12-05 门诊批次质控',
+    name: '吴佳宁-20261205201508',
     lsh: 'MZ20261204006',
     patientName: '吴佳宁',
     dept: '脾胃病科',
@@ -2914,6 +2987,60 @@ export const qcTasks: QcTask[] = [
     triggerTime: '2026-12-05 20:15:08',
     highCount: 0,
     issueCount: 0,
+  },
+  {
+    id: 'task-011',
+    name: '陈淑芬-20261208-091205',
+    lsh: 'ZY20261110720',
+    patientName: '陈淑芬',
+    dept: '心病科',
+    doctorName: '李舒然',
+    status: 'queued',
+    triggerType: 'doctor',
+    triggerTime: '2026-12-08 09:12:05',
+    highCount: 0,
+    issueCount: 0,
+  },
+  {
+    id: 'task-012',
+    name: '吴淑芬-20261208-085830',
+    lsh: 'ZY20261110725',
+    patientName: '吴淑芬',
+    dept: '心病科',
+    doctorName: '李舒然',
+    status: 'running',
+    triggerType: 'doctor',
+    triggerTime: '2026-12-08 08:58:30',
+    highCount: 0,
+    issueCount: 0,
+  },
+  {
+    id: 'task-013',
+    name: '高淑芬-20261207-164248',
+    lsh: 'ZY20261110730',
+    patientName: '高淑芬',
+    dept: '心病科',
+    doctorName: '李舒然',
+    status: 'failed',
+    triggerType: 'doctor',
+    triggerTime: '2026-12-07 16:42:48',
+    highCount: 0,
+    issueCount: 0,
+    cancelReason: 'AI质控服务响应超时',
+  },
+  {
+    id: 'task-014',
+    name: '赵志明-20261207-143010',
+    lsh: 'ZY20261110735',
+    patientName: '赵志明',
+    dept: '心病科',
+    doctorName: '李舒然',
+    status: 'cancelled',
+    triggerType: 'doctor',
+    triggerTime: '2026-12-07 14:30:10',
+    highCount: 0,
+    issueCount: 0,
+    cancelReason: '医生取消质控任务',
   },
 ]
 
@@ -3030,6 +3157,10 @@ export const rectificationMessages: RectificationMessage[] = [
     status: '已申诉待复核',
     doctorSubmitTime: '2026-12-06 13:02:16',
     doctorNote: '已核对四诊信息，对该证型判断提出申诉。',
+    reviewResult: '退回整改',
+    reviewTime: '2026-12-06 14:36:40',
+    reviewer: '王敏',
+    reviewNote: '申诉依据不足，请补充四诊信息及证型判断依据。',
     issueIds: ['issue-023'],
     markedIssueIds: ['issue-023'],
   },
@@ -3044,7 +3175,13 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
-    status: '待整改',
+    status: '已整改待复核',
+    doctorSubmitTime: '2026-12-06 11:18:42',
+    doctorNote: '已删除既往住院描述，按本次病情重写病程记录。',
+    reviewResult: '退回整改',
+    reviewTime: '2026-12-06 13:26:08',
+    reviewer: '王敏',
+    reviewNote: '病程记录已调整，但现病史仍需补充本次起病时间。',
     issueIds: ['issue-024'],
     markedIssueIds: ['issue-024'],
   },
@@ -3062,6 +3199,10 @@ export const rectificationMessages: RectificationMessage[] = [
     status: '已整改待复核',
     doctorSubmitTime: '2026-12-06 11:42:08',
     doctorNote: '已补充脾胃病饮食和复诊要求。',
+    reviewResult: '退回整改',
+    reviewTime: '2026-12-06 12:08:32',
+    reviewer: '王敏',
+    reviewNote: '饮食和复诊要求已补充，请同时核对出院诊断与出院医嘱的对应关系。',
     issueIds: ['issue-025'],
     markedIssueIds: ['issue-025'],
   },
@@ -3079,6 +3220,142 @@ export const rectificationMessages: RectificationMessage[] = [
     status: '已申诉待复核',
     doctorSubmitTime: '2026-12-06 12:46:18',
     doctorNote: '已在检查结果中引用胸部 CT，申诉误报。',
+    reviewResult: '退回整改',
+    reviewTime: '2026-12-06 13:40:12',
+    reviewer: '王敏',
+    reviewNote: '胸部 CT 已引用，但炎症指标与抗感染治疗依据仍需补充。',
+    issueIds: ['issue-026'],
+    markedIssueIds: ['issue-026'],
+  },
+  {
+    id: 'msg-027',
+    roundId: 'round-027',
+    roundNo: 1,
+    lsh: 'MZ20261206021',
+    patientName: '王芳',
+    note: '请核对门诊主诉与现病史的病程时间。',
+    feedbackTime: '2026-12-06 09:26:18',
+    doctorId: 'doctor_sun',
+    doctorNo: 'D100315',
+    doctorName: '孙嘉',
+    status: '复核通过',
+    doctorSubmitTime: '2026-12-06 10:08:42',
+    doctorNote: '已核对主诉与现病史时间，并统一为 1 月。',
+    reviewTime: '2026-12-06 10:32:06',
+    reviewer: '王敏',
+    reviewNote: '整改内容已核对，本轮通过。',
+    issueIds: ['issue-027'],
+    markedIssueIds: ['issue-027'],
+  },
+  {
+    id: 'msg-028',
+    roundId: 'round-028',
+    roundNo: 2,
+    lsh: 'ZY20261206032',
+    patientName: '王强',
+    note: '',
+    feedbackTime: '2026-12-06 13:26:08',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '待整改',
+    sourceRoundId: 'round-024',
+    issueIds: ['issue-024'],
+    markedIssueIds: ['issue-024'],
+  },
+  {
+    id: 'msg-029',
+    roundId: 'round-029',
+    roundNo: 2,
+    lsh: 'ZY20261206033',
+    patientName: '孙丽',
+    note: '',
+    feedbackTime: '2026-12-06 12:08:32',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '已整改待复核',
+    doctorSubmitTime: '2026-12-06 14:05:16',
+    doctorNote: '已补充脾胃病饮食和复诊要求，并核对出院诊断。',
+    sourceRoundId: 'round-025',
+    issueIds: ['issue-025'],
+    markedIssueIds: ['issue-025'],
+  },
+  {
+    id: 'msg-030',
+    roundId: 'round-030',
+    roundNo: 2,
+    lsh: 'MZ20261206024',
+    patientName: '刘洋',
+    note: '',
+    feedbackTime: '2026-12-06 14:36:40',
+    doctorId: 'doctor_sun',
+    doctorNo: 'D100315',
+    doctorName: '孙嘉',
+    status: '已整改待复核',
+    doctorSubmitTime: '2026-12-06 15:12:08',
+    doctorNote: '已补充四诊信息，并完善证型判断依据。',
+    reviewResult: '退回整改',
+    reviewTime: '2026-12-06 16:02:30',
+    reviewer: '王敏',
+    reviewNote: '证型依据已补充，但方药与治则的对应关系仍需说明。',
+    sourceRoundId: 'round-023',
+    issueIds: ['issue-023'],
+    markedIssueIds: ['issue-023'],
+  },
+  {
+    id: 'msg-031',
+    roundId: 'round-031',
+    roundNo: 3,
+    lsh: 'MZ20261206024',
+    patientName: '刘洋',
+    note: '',
+    feedbackTime: '2026-12-06 16:02:30',
+    doctorId: 'doctor_sun',
+    doctorNo: 'D100315',
+    doctorName: '孙嘉',
+    status: '待整改',
+    sourceRoundId: 'round-030',
+    issueIds: ['issue-023'],
+    markedIssueIds: ['issue-023'],
+  },
+  {
+    id: 'msg-032',
+    roundId: 'round-032',
+    roundNo: 2,
+    lsh: 'ZY20261206034',
+    patientName: '赵敏',
+    note: '',
+    feedbackTime: '2026-12-06 13:40:12',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '已整改待复核',
+    doctorSubmitTime: '2026-12-06 14:22:36',
+    doctorNote: '已补充胸部 CT 及炎症指标依据，并完善抗感染治疗记录。',
+    reviewResult: '退回整改',
+    reviewTime: '2026-12-06 15:18:20',
+    reviewer: '王敏',
+    reviewNote: '感染依据已补充，但抗感染疗程与复查安排仍需说明。',
+    sourceRoundId: 'round-026',
+    issueIds: ['issue-026'],
+    markedIssueIds: ['issue-026'],
+  },
+  {
+    id: 'msg-033',
+    roundId: 'round-033',
+    roundNo: 3,
+    lsh: 'ZY20261206034',
+    patientName: '赵敏',
+    note: '',
+    feedbackTime: '2026-12-06 15:18:20',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '已整改待复核',
+    doctorSubmitTime: '2026-12-06 16:05:48',
+    doctorNote: '已补充抗感染疗程及复查安排。',
+    sourceRoundId: 'round-032',
     issueIds: ['issue-026'],
     markedIssueIds: ['issue-026'],
   },
@@ -3712,7 +3989,7 @@ export const scheduledTasks: ScheduledTask[] = [
     scope: {
       deptNames: ['脾胃病科', '心病科'],
       doctorNames: [],
-      qcRange: 'all',
+      qcRange: 'unqc',
     },
     enabled: true,
     createdAt: '2026-11-22 18:00:00',
@@ -3724,6 +4001,7 @@ export const scheduledTasks: ScheduledTask[] = [
     type: '住院质控',
     repeat: 'monthly',
     monthDay: 1,
+    monthDays: [1, 15],
     time: '08:30',
     validityMode: 'date_range',
     startDate: '2026-11-01',
@@ -3744,7 +4022,7 @@ export const scheduledRuns: ScheduledRun[] = [
     id: 'scheduled-run-001',
     scheduleId: 'schedule-001',
     scheduleName: '住院病历每日AI质控',
-    runName: '住院病历每日AI质控 · 2026-12-06 09:00',
+    runName: '住院质控批次 · 2026-12-06 09:00',
     qcType: '住院质控',
     scheduledAt: '2026-12-06 09:00',
     startedAt: '2026-12-06 09:00:02',
@@ -3753,7 +4031,8 @@ export const scheduledRuns: ScheduledRun[] = [
     totalCount: 4,
     successCount: 3,
     failedCount: 1,
-    scopeSummary: '全部科室 · 全部医师 · 仅未质控',
+    scopeSummary:
+      '自动质控范围：已提交、未归档、当前未质控，且不在整改/复核中、没有排队中/质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-001',
@@ -3804,7 +4083,7 @@ export const scheduledRuns: ScheduledRun[] = [
     id: 'scheduled-run-002',
     scheduleId: 'schedule-002',
     scheduleName: '门诊病历每周AI质控',
-    runName: '门诊病历每周AI质控 · 2026-12-06 18:00',
+    runName: '门诊质控批次 · 2026-12-06 18:00',
     qcType: '门诊质控',
     scheduledAt: '2026-12-06 18:00',
     startedAt: '2026-12-06 18:00:01',
@@ -3813,7 +4092,8 @@ export const scheduledRuns: ScheduledRun[] = [
     totalCount: 3,
     successCount: 3,
     failedCount: 0,
-    scopeSummary: '脾胃病科、心病科 · 全部医师 · 全部已提交未归档',
+    scopeSummary:
+      '自动质控范围：已提交、未归档、当前未质控，且不在整改/复核中、没有排队中/质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-005',
@@ -3844,9 +4124,9 @@ export const scheduledRuns: ScheduledRun[] = [
         dept: '心病科',
         doctorName: '孙嘉',
         status: 'done',
-        score: 100,
-        highCount: 0,
-        issueCount: 0,
+        score: 92,
+        highCount: 1,
+        issueCount: 2,
       },
     ],
   },
@@ -3854,7 +4134,7 @@ export const scheduledRuns: ScheduledRun[] = [
     id: 'scheduled-run-003',
     scheduleId: 'schedule-001',
     scheduleName: '住院病历每日AI质控',
-    runName: '住院病历每日AI质控 · 2026-12-07 09:00',
+    runName: '住院质控批次 · 2026-12-07 09:00',
     qcType: '住院质控',
     scheduledAt: '2026-12-07 09:00',
     startedAt: '2026-12-07 09:00:01',
@@ -3863,7 +4143,8 @@ export const scheduledRuns: ScheduledRun[] = [
     totalCount: 2,
     successCount: 1,
     failedCount: 0,
-    scopeSummary: '全部科室 · 全部医师 · 仅未质控',
+    scopeSummary:
+      '自动质控范围：已提交、未归档、当前未质控，且不在整改/复核中、没有排队中/质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-008',
@@ -3883,6 +4164,159 @@ export const scheduledRuns: ScheduledRun[] = [
         dept: '肺病科',
         doctorName: '李舒然',
         status: 'running',
+        highCount: 0,
+        issueCount: 0,
+      },
+    ],
+  },
+  {
+    id: 'scheduled-run-004',
+    scheduleId: 'schedule-002',
+    scheduleName: '门诊病历每周AI质控',
+    runName: '门诊质控批次 · 2026-12-02 18:00',
+    qcType: '门诊质控',
+    scheduledAt: '2026-12-02 18:00',
+    startedAt: '2026-12-02 18:00:02',
+    finishedAt: '2026-12-02 18:00:11',
+    status: 'failed',
+    totalCount: 3,
+    successCount: 0,
+    failedCount: 3,
+    scopeSummary:
+      '自动质控范围：已提交、未归档、当前未质控，且不在整改/复核中、没有排队中/质控中任务的病历。',
+    records: [
+      {
+        id: 'scheduled-record-010',
+        lsh: 'MZ20261202011',
+        patientName: '钱伟',
+        dept: '脾胃病科',
+        doctorName: '孙嘉',
+        status: 'failed',
+        highCount: 0,
+        issueCount: 0,
+      },
+      {
+        id: 'scheduled-record-011',
+        lsh: 'MZ20261202012',
+        patientName: '许静',
+        dept: '脾胃病科',
+        doctorName: '孙嘉',
+        status: 'failed',
+        highCount: 0,
+        issueCount: 0,
+      },
+      {
+        id: 'scheduled-record-012',
+        lsh: 'MZ20261202013',
+        patientName: '何俊',
+        dept: '心病科',
+        doctorName: '孙嘉',
+        status: 'failed',
+        highCount: 0,
+        issueCount: 0,
+      },
+    ],
+  },
+  {
+    id: 'scheduled-run-005',
+    scheduleId: 'schedule-001',
+    scheduleName: '住院病历每日AI质控',
+    runName: '住院质控批次 · 2026-12-08 09:00',
+    qcType: '住院质控',
+    scheduledAt: '2026-12-08 09:00',
+    startedAt: '',
+    status: 'queued',
+    totalCount: 5,
+    successCount: 0,
+    failedCount: 0,
+    scopeSummary:
+      '自动质控范围：已提交、未归档、当前未质控，且不在整改/复核中、没有排队中/质控中任务的病历。',
+    records: [
+      {
+        id: 'scheduled-record-013',
+        lsh: 'ZY20261208001',
+        patientName: '赵敏',
+        dept: '心病科',
+        doctorName: '李舒然',
+        status: 'queued',
+        highCount: 0,
+        issueCount: 0,
+      },
+      {
+        id: 'scheduled-record-014',
+        lsh: 'ZY20261208002',
+        patientName: '杨琴',
+        dept: '肺病科',
+        doctorName: '周敏',
+        status: 'queued',
+        highCount: 0,
+        issueCount: 0,
+      },
+      {
+        id: 'scheduled-record-015',
+        lsh: 'ZY20261208003',
+        patientName: '郭林',
+        dept: '脾胃病科',
+        doctorName: '孙嘉',
+        status: 'queued',
+        highCount: 0,
+        issueCount: 0,
+      },
+      {
+        id: 'scheduled-record-016',
+        lsh: 'ZY20261208004',
+        patientName: '罗晓',
+        dept: '脑病科',
+        doctorName: '高远',
+        status: 'queued',
+        highCount: 0,
+        issueCount: 0,
+      },
+      {
+        id: 'scheduled-record-017',
+        lsh: 'ZY20261208005',
+        patientName: '唐可',
+        dept: '内分泌科',
+        doctorName: '陈思',
+        status: 'queued',
+        highCount: 0,
+        issueCount: 0,
+      },
+    ],
+  },
+  {
+    id: 'scheduled-run-006',
+    scheduleId: 'schedule-003',
+    scheduleName: '住院病历月度AI质控',
+    runName: '住院质控批次 · 2026-12-01 08:30',
+    qcType: '住院质控',
+    scheduledAt: '2026-12-01 08:30',
+    startedAt: '2026-12-01 08:30:01',
+    finishedAt: '2026-12-01 08:30:08',
+    status: 'cancelled',
+    totalCount: 2,
+    successCount: 0,
+    failedCount: 0,
+    scopeSummary:
+      '自动质控范围：已提交、未归档、当前未质控，且不在整改/复核中、没有排队中/质控中任务的病历。',
+    records: [
+      {
+        id: 'scheduled-record-018',
+        lsh: 'ZY20261201021',
+        patientName: '吴昊',
+        dept: '心病科',
+        doctorName: '李舒然',
+        status: 'cancelled',
+        highCount: 0,
+        issueCount: 0,
+      },
+      {
+        id: 'scheduled-record-019',
+        lsh: 'ZY20261201022',
+        patientName: '冯丽',
+        dept: '肺病科',
+        doctorName: '周敏',
+        status: 'cancelled',
         highCount: 0,
         issueCount: 0,
       },
@@ -3928,22 +4362,112 @@ export const overviewData: OverviewData = {
   ],
 }
 
-export const systemUsers: SystemUserRow[] = users.map((user, index) => ({
-  id: user.id,
-  userNo: user.account,
-  name: user.name,
-  dept: user.deptName,
-  roles: user.roleName,
-  status: user.status === 'active' ? '启用' : '停用',
-  lastLogin: index < 4 ? `2026-12-0${6 - index} 08:12:16` : '2026-11-28 16:08:42',
+const campusByDept: Record<string, string> = {
+  心病科: '总院区',
+  脑病科: '总院区',
+  脾胃病科: '总院区',
+  肺病科: '城东院区',
+  内分泌科: '城东院区',
+  门诊部: '城东院区',
+  质控办: '行政院区',
+  病案室: '行政院区',
+  信息科: '行政院区',
+}
+
+export const ORG_DEPARTMENT_OVERRIDE_KEY = 'qc_mock_org_departments_v1'
+export const ORG_CAMPUS_OVERRIDE_KEY = 'qc_mock_org_campuses_v1'
+
+export const defaultOrgDepartments: OrgDepartmentRow[] = Object.entries(campusByDept).map(
+  ([name, campus], index) => ({
+    id: `org-dept-${index + 1}`,
+    campus,
+    name,
+    enabled: true,
+  }),
+)
+
+export const defaultOrgCampuses: OrgCampusRow[] = Array.from(
+  new Set(Object.values(campusByDept)),
+).map((name, index) => ({
+  id: `org-campus-${index + 1}`,
+  name,
+  enabled: true,
 }))
+
+export function getOrgCampuses(): OrgCampusRow[] {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(ORG_CAMPUS_OVERRIDE_KEY) ?? 'null',
+    ) as OrgCampusRow[] | null
+    return Array.isArray(stored) && stored.length > 0 ? stored : defaultOrgCampuses
+  } catch {
+    return defaultOrgCampuses
+  }
+}
+
+export function getOrgDepartments(): OrgDepartmentRow[] {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(ORG_DEPARTMENT_OVERRIDE_KEY) ?? 'null',
+    ) as OrgDepartmentRow[] | null
+    return Array.isArray(stored) && stored.length > 0 ? stored : defaultOrgDepartments
+  } catch {
+    return defaultOrgDepartments
+  }
+}
+
+const extraSystemUserSeeds: Array<
+  [string, string, string, SystemUserRow['roles'], SystemUserRow['status']]
+> = [
+  ['D100512', '韩梅', '心病科', '住院医师', '启用'],
+  ['D100518', '陈思', '内分泌科', '门诊接诊医师', '启用'],
+  ['D100526', '高远', '心病科', '住院医师', '启用'],
+  ['D100531', '顾海', '脑病科', '住院医师', '启用'],
+  ['D100537', '林晓雯', '肺病科', '住院医师', '启用'],
+  ['D100542', '赵敏', '内分泌科', '门诊接诊医师', '启用'],
+  ['D100548', '周敏', '脾胃病科', '住院医师', '启用'],
+  ['D100553', '周文', '脾胃病科', '门诊接诊医师', '启用'],
+  ['D100559', '孙嘉', '肺病科', '住院医师', '启用'],
+  ['D100564', '徐静', '肺病科', '门诊接诊医师', '启用'],
+  ['Q200121', '许倩', '质控办', '质控主任', '启用'],
+  ['M300027', '郑洁', '病案室', '病历质检员', '启用'],
+  ['M300033', '何平', '病案室', '病历质检员', '启用'],
+  ['A900023', '罗静', '信息科', '系统管理员', '启用'],
+  ['D100571', '曹颖', '心病科', '住院医师', '停用'],
+  ['D100578', '唐宇', '脑病科', '住院医师', '启用'],
+  ['D100584', '马宁', '内分泌科', '门诊接诊医师', '启用'],
+  ['D100591', '沈佳', '脾胃病科', '门诊接诊医师', '启用'],
+]
+
+export const systemUsers: SystemUserRow[] = [
+  ...users.map((user, index) => ({
+    id: user.id,
+    userNo: user.account,
+    name: user.name,
+    campus: campusByDept[user.deptName] ?? '总院区',
+    dept: user.deptName,
+    roles: user.roleName,
+    status: (user.status === 'active' ? '启用' : '停用') as SystemUserRow['status'],
+    lastLogin: index < 4 ? `2026-12-0${6 - index} 08:12:16` : '2026-11-28 16:08:42',
+  })),
+  ...extraSystemUserSeeds.map(([userNo, name, dept, roles, status], index) => ({
+    id: `system-user-${index + 1}`,
+    userNo,
+    name,
+    campus: campusByDept[dept] ?? '总院区',
+    dept,
+    roles,
+    status,
+    lastLogin: `2026-12-0${(index % 7) + 1} ${String(8 + (index % 9)).padStart(2, '0')}:${String(10 + index).padStart(2, '0')}:16`,
+  })),
+]
 
 export const auditLogs: AuditLogRow[] = [
   {
     id: 'log-001',
     time: '2026-12-06 10:28:16',
     operator: '李舒然',
-    role: '科室·住院医师',
+    role: '住院医师',
     module: 'AI质控',
     action: '发起质控',
     object: 'ZY20261206001',
@@ -3954,7 +4478,7 @@ export const auditLogs: AuditLogRow[] = [
     id: 'log-002',
     time: '2026-12-06 10:42:18',
     operator: '王敏',
-    role: '质控办·主任',
+    role: '质控主任',
     module: '整改',
     action: '打回整改',
     object: 'round-001',
@@ -3965,7 +4489,7 @@ export const auditLogs: AuditLogRow[] = [
     id: 'log-003',
     time: '2026-12-06 09:14:07',
     operator: '周远',
-    role: '病案室·病历质检员',
+    role: '病历质检员',
     module: '住院质控',
     action: '发起批量质控',
     object: '2026-12-06 住院批次',
@@ -3976,7 +4500,7 @@ export const auditLogs: AuditLogRow[] = [
     id: 'log-004',
     time: '2026-12-06 08:55:20',
     operator: '陈立',
-    role: '信息科·系统管理员',
+    role: '系统管理员',
     module: '用户管理',
     action: '绑定角色',
     object: 'doctor_li',
@@ -4027,7 +4551,8 @@ export const loginLogs: LoginLogRow[] = [
 export const roleRows: RoleRow[] = [
   {
     code: 'doctor_inpatient',
-    name: '科室·住院医师',
+    roleNo: 'R01',
+    name: '住院医师',
     scope: '医生工作台',
     description: '查看本人住院患者，负责病历书写、主动质控、整改与提交签名。',
     userCount: 196,
@@ -4035,7 +4560,8 @@ export const roleRows: RoleRow[] = [
   },
   {
     code: 'doctor_outpatient',
-    name: '科室·门诊接诊医师',
+    roleNo: 'R02',
+    name: '门诊接诊医师',
     scope: '医生工作台',
     description: '查看本人门诊患者，负责病历书写、主动质控、整改与提交签名。',
     userCount: 72,
@@ -4043,7 +4569,8 @@ export const roleRows: RoleRow[] = [
   },
   {
     code: 'qc_director',
-    name: '质控办·主任',
+    roleNo: 'R03',
+    name: '质控主任',
     scope: '质控管理工作台',
     description: '负责质控总览、门诊/住院质控、批量任务、规则配置和系统管理。',
     userCount: 12,
@@ -4051,17 +4578,19 @@ export const roleRows: RoleRow[] = [
   },
   {
     code: 'medical_record_qc',
-    name: '病案室·病历质检员',
+    roleNo: 'R04',
+    name: '病历质检员',
     scope: '质控管理工作台',
-    description: '负责门诊/住院病历质控和定时批量任务，不访问总览、规则与系统管理。',
+    description: '负责门诊/住院质控处理、定时批量任务和自主质控任务，不访问总览、规则与系统管理。',
     userCount: 6,
     status: '启用',
   },
   {
     code: 'system_admin',
-    name: '信息科·系统管理员',
-    scope: '系统管理工作台',
-    description: '同步院方用户与科室主数据，维护角色绑定、菜单权限、字典、字段控制与日志查询。',
+    roleNo: 'R05',
+    name: '系统管理员',
+    scope: '质控管理工作台',
+    description: '同步院方用户与院区—科室组织，维护用户角色、启停状态和系统权限。',
     userCount: 3,
     status: '启用',
   },
@@ -4070,6 +4599,7 @@ export const roleRows: RoleRow[] = [
 export const menuPermissionRows: MenuPermissionRow[] = [
   {
     id: 'perm-doctor',
+    workbench: 'doctor',
     module: '医生工作台',
     menu: '患者列表',
     path: '/doctor/patients',
@@ -4079,6 +4609,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
   },
   {
     id: 'perm-record',
+    workbench: 'doctor',
     module: '医生工作台',
     menu: '病历质控详情',
     path: '/doctor/records/:lsh',
@@ -4088,6 +4619,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
   },
   {
     id: 'perm-messages',
+    workbench: 'doctor',
     module: '医生工作台',
     menu: '质控反馈消息',
     path: '/doctor/messages',
@@ -4096,6 +4628,7 @@ export const menuPermissionRows: MenuPermissionRow[] = [
   },
   {
     id: 'perm-tasks',
+    workbench: 'doctor',
     module: '医生工作台',
     menu: '质控任务',
     path: '/doctor/tasks',
@@ -4104,7 +4637,8 @@ export const menuPermissionRows: MenuPermissionRow[] = [
   },
   {
     id: 'perm-overview',
-    module: '质控管理',
+    workbench: 'management',
+    module: '质控管理工作台',
     menu: '质控总览',
     path: '/qc/overview',
     viewKey: 'qc.overview.view',
@@ -4113,25 +4647,28 @@ export const menuPermissionRows: MenuPermissionRow[] = [
   },
   {
     id: 'perm-outpatient',
-    module: '质控管理',
-    menu: '门诊病历质控',
+    workbench: 'management',
+    module: '质控管理工作台',
+    menu: '门诊质控处理',
     path: '/qc/outpatient',
-    viewKey: 'qc.records.view',
-    operateKey: 'qc.records.operate',
+    viewKey: 'qc.outpatient.view',
+    operateKey: 'qc.outpatient.operate',
     roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
   },
   {
     id: 'perm-inpatient',
-    module: '质控管理',
-    menu: '住院病历质控',
+    workbench: 'management',
+    module: '质控管理工作台',
+    menu: '住院质控处理',
     path: '/qc/inpatient',
-    viewKey: 'qc.records.view',
-    operateKey: 'qc.records.operate',
+    viewKey: 'qc.inpatient.view',
+    operateKey: 'qc.inpatient.operate',
     roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
   },
   {
     id: 'perm-scheduled',
-    module: '质控管理',
+    workbench: 'management',
+    module: '质控管理工作台',
     menu: '定时批量质控',
     path: '/qc/scheduled-tasks',
     viewKey: 'qc.scheduled.view',
@@ -4139,8 +4676,19 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
   },
   {
+    id: 'perm-auto-tasks',
+    workbench: 'management',
+    module: '质控管理工作台',
+    menu: '自主质控任务',
+    path: '/qc/tasks',
+    viewKey: 'qc.tasks.view',
+    operateKey: 'qc.tasks.operate',
+    roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
+  },
+  {
     id: 'perm-rules',
-    module: '质控管理',
+    workbench: 'management',
+    module: '质控管理工作台',
     menu: '质控规则管理',
     path: '/qc/rules',
     viewKey: 'qc.rules.view',
@@ -4149,7 +4697,8 @@ export const menuPermissionRows: MenuPermissionRow[] = [
   },
   {
     id: 'perm-system',
-    module: '系统管理',
+    workbench: 'management',
+    module: '质控管理工作台',
     menu: '系统管理',
     path: '/qc/system/users',
     viewKey: 'system.view',
@@ -4253,7 +4802,7 @@ export function buildSession(user: User, channel: AuthSession['channel']): AuthS
   if (!roleCode || user.status !== 'active') {
     throw new Error('NO_ROLE')
   }
-  const permissions = rolePermissions[roleCode]
+  const permissions = getRolePermissions(roleCode)
   const menus =
     roleCode === 'doctor_inpatient' || roleCode === 'doctor_outpatient'
       ? doctorMenus

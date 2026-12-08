@@ -17,13 +17,14 @@ import {
   DoctorTemplatesPage,
 } from './pages/DoctorPages'
 import {
-  QcOverviewPage,
   QcRecordPage,
   QcRecordsPage,
   QcRulesPage,
   QcScheduledPage,
+  QcScheduledRunPage,
   QcTasksPage,
 } from './pages/QcPages'
+import { QcOverviewPage } from './pages/QcOverviewPage'
 import { SystemPage } from './pages/SystemPage'
 import { isFeatureEnabled } from './features/featureFlags'
 import { P1ReservedPage } from './features/p1/P1ReservedPage'
@@ -100,7 +101,7 @@ export default function App() {
               <Route
                 path="outpatient"
                 element={
-                  <RequirePermission permission="qc.records.view">
+                  <RequirePermission permission="qc.outpatient.view">
                     <QcRecordsPage type="outpatient" />
                   </RequirePermission>
                 }
@@ -108,7 +109,7 @@ export default function App() {
               <Route
                 path="inpatient"
                 element={
-                  <RequirePermission permission="qc.records.view">
+                  <RequirePermission permission="qc.inpatient.view">
                     <QcRecordsPage type="inpatient" />
                   </RequirePermission>
                 }
@@ -116,7 +117,9 @@ export default function App() {
               <Route
                 path="records/:lsh"
                 element={
-                  <RequirePermission permission="qc.records.view">
+                  <RequirePermission
+                    permission={['qc.outpatient.view', 'qc.inpatient.view']}
+                  >
                     <QcRecordPage />
                   </RequirePermission>
                 }
@@ -124,7 +127,7 @@ export default function App() {
               <Route
                 path="tasks"
                 element={
-                  <RequirePermission permission="qc.scheduled.view">
+                  <RequirePermission permission="qc.tasks.view">
                     <QcTasksPage />
                   </RequirePermission>
                 }
@@ -134,6 +137,14 @@ export default function App() {
                 element={
                   <RequirePermission permission="qc.scheduled.view">
                     <QcScheduledPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="scheduled-runs/:runId"
+                element={
+                  <RequirePermission permission="qc.scheduled.view">
+                    <QcScheduledRunPage />
                   </RequirePermission>
                 }
               />

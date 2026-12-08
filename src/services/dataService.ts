@@ -1,15 +1,22 @@
 import {
   auditLogs,
+  createFallbackIssue,
   dictionaryItems,
   fieldControls,
   getDocumentNodes,
+  getOrgCampuses,
+  getOrgDepartments,
+  getRolePermissions,
   loginLogs,
   menuPermissionRows,
+  ORG_CAMPUS_OVERRIDE_KEY,
+  ORG_DEPARTMENT_OVERRIDE_KEY,
   overviewData,
   patientVisits,
   qcIssues,
   qcTasks,
   rectificationMessages,
+  ROLE_PERMISSION_OVERRIDE_KEY,
   roleRows,
   rules,
   scheduledRuns,
@@ -21,15 +28,25 @@ import { readScenario } from '../mocks/scenarios'
 import type {
   AuthSession,
   DocumentNode,
+  OverviewDashboardData,
   OverviewData,
+  OverviewFilters,
+  OverviewGranularity,
+  OrgCampusRow,
+  OrgDepartmentRow,
   PatientVisit,
+  PermissionCode,
   QcIssue,
   QcRunResult,
   QcRule,
   QcTask,
   RectificationMessage,
+  RoleCode,
+  RoleRow,
+  RoleScope,
   ScheduledRun,
   ScheduledTask,
+  SystemUserRow,
   TemplateItem,
 } from '../types'
 import { ApiError, simulate } from './apiClient'
@@ -60,7 +77,65 @@ const ISSUE_STATUS_KEY = 'qc_mock_issue_status_v1'
 const ISSUE_NOTE_KEY = 'qc_mock_issue_note_v1'
 const MESSAGE_OVERRIDE_KEY = 'qc_mock_message_overrides_v2'
 const TASK_OVERRIDE_KEY = 'qc_mock_task_overrides_v1'
+const TASK_CREATED_KEY = 'qc_mock_task_created_v1'
 const SCHEDULED_TASK_OVERRIDE_KEY = 'qc_mock_scheduled_tasks_v1'
+const SCHEDULED_RUN_CREATED_KEY = 'qc_mock_scheduled_runs_created_v1'
+const SYSTEM_USER_OVERRIDE_KEY = 'qc_mock_system_user_overrides_v1'
+const ROLE_OVERRIDE_KEY = 'qc_mock_roles_v1'
+
+type SystemUserOverride = Partial<Pick<SystemUserRow, 'roles' | 'status' | 'dept' | 'campus'>>
+
+const ROLE_NAME_MIGRATION: Record<string, string> = {
+  '科室·住院医师': '住院医师',
+  '科室·门诊接诊医师': '门诊接诊医师',
+  '质控办·主任': '质控主任',
+  '病案室·病历质检员': '病历质检员',
+  '信息科·系统管理员': '系统管理员',
+}
+
+function normalizeRoleName(name: string) {
+  return ROLE_NAME_MIGRATION[name] ?? name
+}
+
+function readSystemUserOverrides(): Record<string, SystemUserOverride> {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(SYSTEM_USER_OVERRIDE_KEY) ?? '{}',
+    ) as Record<string, SystemUserOverride>
+    return Object.fromEntries(
+      Object.entries(stored).map(([userId, override]) => [
+        userId,
+        override.roles
+          ? { ...override, roles: normalizeRoleName(override.roles) }
+          : override,
+      ]),
+    )
+  } catch {
+    return {}
+  }
+}
+
+function writeSystemUserOverrides(overrides: Record<string, SystemUserOverride>) {
+  localStorage.setItem(SYSTEM_USER_OVERRIDE_KEY, JSON.stringify(overrides))
+}
+
+function readRoleOverrides(): RoleRow[] {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(ROLE_OVERRIDE_KEY) ?? 'null',
+    ) as RoleRow[] | null
+    return Array.isArray(stored) && stored.length > 0
+      ? stored.map((role) => ({ ...role, name: normalizeRoleName(role.name) }))
+      : roleRows
+  } catch {
+    return roleRows
+  }
+}
+
+function writeRoleOverrides(roles: RoleRow[]) {
+  localStorage.setItem(ROLE_OVERRIDE_KEY, JSON.stringify(roles))
+}
+
 function readPatientOverrides(): Record<string, PatientOverride> {
   try {
     return JSON.parse(localStorage.getItem(PATIENT_OVERRIDE_KEY) ?? '{}')
@@ -76,7 +151,28 @@ function writePatientOverride(lsh: string, patch: PatientOverride) {
 }
 
 function applyPatientOverride(patient: PatientVisit): PatientVisit {
-  const merged = { ...patient, ...(readPatientOverrides()[patient.lsh] ?? {}) }
+  const storedOverride = readPatientOverrides()[patient.lsh] ?? {}
+  const override =
+    storedOverride.score != null && storedOverride.score >= 100
+      ? (() => {
+          const seed = Array.from(patient.lsh).reduce(
+            (sum, char) => sum + char.charCodeAt(0),
+            0,
+          )
+          const highCount = (seed % 3) + 1
+          const reviewCount = seed % 2
+          return {
+            ...storedOverride,
+            score: 100 - highCount * 5 - reviewCount * 2,
+            highCount,
+            reviewCount,
+          }
+        })()
+      : storedOverride
+  const merged = { ...patient, ...override }
+  if (merged.score != null && merged.score >= 100) {
+    merged.score = 99
+  }
   if (merged.submitStatus === 'submitted' && !merged.submitTime) {
     merged.submitTime = merged.visitTime
   }
@@ -288,9 +384,58 @@ function writeTaskOverride(id: string, patch: Partial<QcTask>) {
   localStorage.setItem(TASK_OVERRIDE_KEY, JSON.stringify(current))
 }
 
+function readCreatedTasks(): QcTask[] {
+  try {
+    return JSON.parse(localStorage.getItem(TASK_CREATED_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+
+function writeCreatedTask(task: QcTask) {
+  const current = readCreatedTasks()
+  const next = [task, ...current.filter((item) => item.id !== task.id)]
+  localStorage.setItem(TASK_CREATED_KEY, JSON.stringify(next.slice(0, 80)))
+}
+
+function removeLegacyPerfectScoreTasks() {
+  const created = readCreatedTasks()
+  const legacy = created.filter(
+    (task) =>
+      task.status === 'done' && task.score === 100 && task.issueCount === 0,
+  )
+  if (legacy.length === 0) return
+
+  const legacyIds = new Set(legacy.map((task) => task.id))
+  const legacyLshs = new Set(legacy.map((task) => task.lsh))
+  localStorage.setItem(
+    TASK_CREATED_KEY,
+    JSON.stringify(created.filter((task) => !legacyIds.has(task.id))),
+  )
+
+  const taskOverrides = readTaskOverrides()
+  legacyIds.forEach((id) => delete taskOverrides[id])
+  localStorage.setItem(TASK_OVERRIDE_KEY, JSON.stringify(taskOverrides))
+
+  const patientOverrides = readPatientOverrides()
+  legacyLshs.forEach((lsh) => {
+    if (patientOverrides[lsh]?.score === 100) delete patientOverrides[lsh]
+  })
+  localStorage.setItem(PATIENT_OVERRIDE_KEY, JSON.stringify(patientOverrides))
+}
+
 function applyTaskOverrides(tasks: QcTask[]) {
+  removeLegacyPerfectScoreTasks()
   const overrides = readTaskOverrides()
-  return tasks.map((task) => (overrides[task.id] ? { ...task, ...overrides[task.id] } : task))
+  const knownIds = new Set(tasks.map((task) => task.id))
+  const merged = [
+    ...tasks,
+    ...readCreatedTasks().filter((task) => !knownIds.has(task.id)),
+  ]
+  return merged.map((task) => {
+    const next = overrides[task.id] ? { ...task, ...overrides[task.id] } : task
+    return next.score != null && next.score >= 100 ? { ...next, score: 99 } : next
+  })
 }
 
 function readScheduledTaskOverrides(): Record<string, ScheduledTask> {
@@ -319,8 +464,30 @@ function writeScheduledTaskOverride(task: ScheduledTask) {
   localStorage.setItem(SCHEDULED_TASK_OVERRIDE_KEY, JSON.stringify(current))
 }
 
+function readCreatedScheduledRuns(): ScheduledRun[] {
+  try {
+    return JSON.parse(localStorage.getItem(SCHEDULED_RUN_CREATED_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+
+function writeCreatedScheduledRun(run: ScheduledRun) {
+  const current = readCreatedScheduledRuns()
+  localStorage.setItem(
+    SCHEDULED_RUN_CREATED_KEY,
+    JSON.stringify([run, ...current.filter((item) => item.id !== run.id)].slice(0, 40)),
+  )
+}
+
+function listMergedScheduledRuns(): ScheduledRun[] {
+  return [...readCreatedScheduledRuns(), ...scheduledRuns].sort((a, b) =>
+    (b.startedAt || b.scheduledAt).localeCompare(a.startedAt || a.scheduledAt),
+  )
+}
+
 function cancelOpenTasksForPatient(lsh: string) {
-  qcTasks
+  applyTaskOverrides(qcTasks)
     .filter((task) => task.lsh === lsh && (task.status === 'queued' || task.status === 'running'))
     .forEach((task) =>
       writeTaskOverride(task.id, {
@@ -328,6 +495,344 @@ function cancelOpenTasksForPatient(lsh: string) {
         cancelReason: '医生已解锁退回',
       }),
     )
+}
+
+function notifyQcDataChanged() {
+  window.dispatchEvent(new Event('qc:tasks-changed'))
+  window.dispatchEvent(new Event('qc:patients-changed'))
+}
+
+function computeQcRunResult(lsh: string, patient: PatientVisit): QcRunResult & {
+  high: number
+  review: number
+} {
+  let issues = applyIssueOverrides(
+    qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
+  )
+  if (issues.length === 0) {
+    const seed = Array.from(lsh).reduce((sum, char) => sum + char.charCodeAt(0), 0)
+    const severity = seed % 2 === 0 ? 'high' : 'review'
+    const count = (seed % 3) + 1
+    const stamp = Date.now()
+    issues = Array.from({ length: count }, (_, index) => {
+      const issue = createFallbackIssue(patient, severity, index)
+      return {
+        ...issue,
+        id: `${issue.id}-${stamp}-${index + 1}`,
+        evidence: issue.evidence.map((evidence) => ({
+          ...evidence,
+          id: `${evidence.id}-${stamp}-${index + 1}`,
+        })),
+      }
+    })
+    qcIssues.push(...issues)
+  }
+  const high = issues.filter((issue) => issue.severity === 'high').length
+  const review = issues.filter((issue) => issue.severity === 'review').length
+  const score =
+    Math.max(60, Math.min(99, 100 - high * 5 - review * 2))
+  return { issues, score, high, review, latestQcTime: formatDateTime() }
+}
+
+function beginQcTask(
+  lsh: string,
+  triggerType: 'doctor' | 'realtime_batch',
+): {
+  task: QcTask
+  completion: Promise<QcRunResult>
+} {
+  const session = requireSession()
+  const isManagementTask = triggerType === 'realtime_batch'
+  const patient = patientVisits.find((item) => item.lsh === lsh)
+  if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
+  const current = applyPatientOverride(patient)
+  assertPatientScope(session, current)
+  if (current.archiveStatus === 'archived') {
+    throw new ApiError('ARCHIVED', '病历已归档，不可重新质控')
+  }
+  if (current.qcStatus === 'queued' || current.qcStatus === 'running') {
+    throw new ApiError('STATE_INVALID', '质控任务排队中或运行中')
+  }
+  if (isManagementTask && current.submitStatus !== 'submitted') {
+    throw new ApiError('STATE_INVALID', '仅已提交病历可发起管理端质控')
+  }
+  const latestRound = applyMessageOverrides(rectificationMessages)
+    .filter((message) => message.lsh === lsh)
+    .sort(
+      (a, b) =>
+        a.roundNo - b.roundNo || a.feedbackTime.localeCompare(b.feedbackTime),
+    )
+    .at(-1)
+  if (
+    latestRound &&
+    (isManagementTask
+      ? ['待整改', '已整改待复核', '已申诉待复核', '复核通过']
+      : ['待整改', '已整改待复核', '已申诉待复核']
+    ).includes(latestRound.status)
+  ) {
+    throw new ApiError('STATE_INVALID', '该病历正在整改/复核中，不能发起质控')
+  }
+
+  const triggerTime = formatDateTime()
+  const task: QcTask = {
+    id: `task-${triggerType}-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+    name: `${current.name}-${triggerTime.replace(/\D/g, '')}`,
+    lsh,
+    patientName: current.name,
+    dept: current.dept,
+    doctorName: current.doctorName,
+    status: 'queued',
+    triggerType,
+    triggerTime,
+    highCount: 0,
+    issueCount: 0,
+  }
+  writeCreatedTask(task)
+  writePatientOverride(lsh, { qcStatus: 'queued' })
+  appendAudit(
+    isManagementTask ? '创建管理端AI质控任务' : '创建医生AI质控任务',
+    task.id,
+    session.user.name,
+    session.user.roleName,
+  )
+  notifyQcDataChanged()
+
+  const completion = new Promise<QcRunResult>((resolve, reject) => {
+    window.setTimeout(() => {
+      const runningTask = applyTaskOverrides(qcTasks).find((item) => item.id === task.id)
+      if (!runningTask || runningTask.status === 'cancelled') {
+        reject(new ApiError('STATE_INVALID', '质控任务已取消'))
+        return
+      }
+      writeTaskOverride(task.id, { status: 'running' })
+      writePatientOverride(lsh, { qcStatus: 'running' })
+      notifyQcDataChanged()
+
+      window.setTimeout(() => {
+        const finishedTask = applyTaskOverrides(qcTasks).find((item) => item.id === task.id)
+        if (!finishedTask || finishedTask.status === 'cancelled') {
+          reject(new ApiError('STATE_INVALID', '质控任务已取消'))
+          return
+        }
+        const result = computeQcRunResult(lsh, current)
+        writePatientOverride(lsh, {
+          qcStatus: 'done',
+          score: result.score,
+          latestQcTime: result.latestQcTime,
+          highCount: result.high,
+          reviewCount: result.review,
+          archiveSource: 'direct',
+          processStatus:
+            current.submitStatus === 'submitted' &&
+            !['已处理待整改', '已整改待复核', '已申诉待复核'].includes(
+              current.processStatus,
+            )
+              ? '待处理'
+              : current.processStatus,
+        })
+        writeTaskOverride(task.id, {
+          status: 'done',
+          score: result.score,
+          highCount: result.high,
+          issueCount: result.issues.length,
+        })
+        appendAudit('完成AI质控', lsh, session.user.name, session.user.roleName)
+        notifyQcDataChanged()
+        resolve(result)
+      }, 1200)
+    }, 350)
+  })
+
+  return { task, completion }
+}
+
+function overviewDateKey(value: string | undefined) {
+  return value?.slice(0, 10) ?? ''
+}
+
+function inOverviewRange(value: string | undefined, from: string, to: string) {
+  const key = overviewDateKey(value)
+  return Boolean(key && key >= from && key <= to)
+}
+
+function overviewDateList(from: string, to: string) {
+  const result: string[] = []
+  const cursor = new Date(`${from}T00:00:00`)
+  const end = new Date(`${to}T00:00:00`)
+  if (Number.isNaN(cursor.getTime()) || Number.isNaN(end.getTime())) return result
+  while (cursor <= end && result.length < 370) {
+    const year = cursor.getFullYear()
+    const month = String(cursor.getMonth() + 1).padStart(2, '0')
+    const day = String(cursor.getDate()).padStart(2, '0')
+    result.push(`${year}-${month}-${day}`)
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  return result
+}
+
+function overviewBucketKey(date: string, granularity: OverviewGranularity) {
+  if (granularity === 'month') return date.slice(0, 7)
+  if (granularity === 'week') {
+    const value = new Date(`${date}T00:00:00`)
+    const weekday = value.getDay()
+    value.setDate(value.getDate() - (weekday === 0 ? 6 : weekday - 1))
+    const month = String(value.getMonth() + 1).padStart(2, '0')
+    const day = String(value.getDate()).padStart(2, '0')
+    return `${value.getFullYear()}-${month}-${day}`
+  }
+  return date
+}
+
+function overviewBucketLabel(key: string, granularity: OverviewGranularity) {
+  if (granularity === 'month') return `${key.slice(5, 7)}月`
+  if (granularity === 'week') return `${key.slice(5, 7)}-${key.slice(8, 10)}周`
+  return key.slice(5)
+}
+
+function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
+  const allPatients = patientVisits.map(applyPatientOverride)
+  const scopedPatients = allPatients.filter(
+    (patient) => filters.visitType === 'all' || patient.visitType === filters.visitType,
+  )
+  const departments = Array.from(new Set(scopedPatients.map((patient) => patient.dept))).sort(
+    (a, b) => a.localeCompare(b, 'zh-CN'),
+  )
+  const doctors = Array.from(
+    new Map(
+      scopedPatients.map((patient) => [
+        `${patient.doctorId}-${patient.dept}`,
+        { name: patient.doctorName, dept: patient.dept },
+      ]),
+    ).values(),
+  ).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+
+  const matchesPatient = (patient: PatientVisit) =>
+    (filters.visitType === 'all' || patient.visitType === filters.visitType) &&
+    (filters.dept === 'all' || patient.dept === filters.dept) &&
+    (filters.doctor === 'all' || patient.doctorName === filters.doctor)
+
+  const donePatients = allPatients.filter(
+    (patient) =>
+      patient.qcStatus === 'done' &&
+      matchesPatient(patient) &&
+      inOverviewRange(patient.latestQcTime, filters.from, filters.to),
+  )
+  const archived = allPatients.filter(
+    (patient) =>
+      patient.archiveStatus === 'archived' &&
+      matchesPatient(patient) &&
+      inOverviewRange(patient.archiveTime, filters.from, filters.to),
+  ).length
+
+  const patientByLsh = new Map(allPatients.map((patient) => [patient.lsh, patient]))
+  const doneLshSet = new Set(donePatients.map((patient) => patient.lsh))
+  const issueRows = (() => {
+    const seen = new Set<string>()
+    return applyIssueOverrides(qcIssues)
+      .filter((issue) => doneLshSet.has(issue.lsh))
+      .filter((issue) => {
+        const key = `${issue.lsh}|${issue.ruleCode}|${issue.docId}|${issue.title}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      .map((issue) => {
+        const patient = patientByLsh.get(issue.lsh)
+        const rule = rules.find((item) => item.ruleCode === issue.ruleCode)
+        return {
+          lsh: issue.lsh,
+          patientName: patient?.name ?? '',
+          dept: patient?.dept ?? '',
+          doctorName: patient?.doctorName ?? '',
+          qcTime: patient?.latestQcTime ?? '',
+          visitType: patient?.visitType ?? 'inpatient',
+          ruleId: issue.ruleCode || '未映射',
+          issueName: issue.title,
+          module: rule?.module ?? issue.docName ?? '病历文书',
+          recordType:
+            rule?.recordType ??
+            (patient?.visitType === 'outpatient' ? '门诊病历' : '住院病历'),
+        }
+      })
+  })()
+
+  const topRuleMap = new Map<string, OverviewDashboardData['topRules'][number]>()
+  issueRows.forEach((issue) => {
+    const key = `${issue.ruleId}|${issue.issueName}`
+    const current = topRuleMap.get(key)
+    if (current) current.count += 1
+    else {
+      topRuleMap.set(key, {
+        ruleId: issue.ruleId,
+        issueName: issue.issueName,
+        module: issue.module,
+        recordType: issue.recordType,
+        count: 1,
+      })
+    }
+  })
+  const topRules = Array.from(topRuleMap.values())
+    .sort((a, b) => b.count - a.count || a.issueName.localeCompare(b.issueName, 'zh-CN'))
+    .slice(0, 50)
+
+  const bucketMap = new Map<string, { issues: number; high: number }>()
+  overviewDateList(filters.from, filters.to).forEach((date) => {
+    bucketMap.set(overviewBucketKey(date, filters.granularity), { issues: 0, high: 0 })
+  })
+  const issueSeverityByLsh = new Map<string, { total: number; high: number }>()
+  applyIssueOverrides(qcIssues).forEach((issue) => {
+    if (!doneLshSet.has(issue.lsh)) return
+    const current = issueSeverityByLsh.get(issue.lsh) ?? { total: 0, high: 0 }
+    current.total += 1
+    if (issue.severity === 'high') current.high += 1
+    issueSeverityByLsh.set(issue.lsh, current)
+  })
+  donePatients.forEach((patient) => {
+    const key = overviewBucketKey(overviewDateKey(patient.latestQcTime), filters.granularity)
+    const current = bucketMap.get(key) ?? { issues: 0, high: 0 }
+    const counts = issueSeverityByLsh.get(patient.lsh)
+    current.issues += counts?.total ?? 0
+    current.high += counts?.high ?? patient.highCount
+    bucketMap.set(key, current)
+  })
+  const trend = Array.from(bucketMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => ({
+      label: overviewBucketLabel(key, filters.granularity),
+      issues: value.issues,
+      high: value.high,
+    }))
+
+  const rounds = applyMessageOverrides(rectificationMessages).filter((message) => {
+    if (!inOverviewRange(message.feedbackTime, filters.from, filters.to)) return false
+    const patient = patientByLsh.get(message.lsh)
+    return (
+      (filters.dept === 'all' || patient?.dept === filters.dept) &&
+      (filters.doctor === 'all' || message.doctorName === filters.doctor)
+    )
+  })
+  const completedRounds = rounds.filter(
+    (message) => message.status === '复核通过' || message.reviewResult === '复核通过',
+  ).length
+  const scores = donePatients
+    .map((patient) => patient.score)
+    .filter((score): score is number => score != null)
+
+  return {
+    metrics: {
+      reviewed: donePatients.length,
+      high: donePatients.reduce((sum, patient) => sum + patient.highCount, 0),
+      avgScore: scores.length
+        ? scores.reduce((sum, score) => sum + score, 0) / scores.length
+        : null,
+      rectifyRate: rounds.length ? Math.round((completedRounds / rounds.length) * 100) : null,
+      archived,
+    },
+    trend,
+    topRules,
+    issueRows,
+    options: { departments, doctors },
+  }
 }
 
 export const dataService = {
@@ -388,6 +893,26 @@ export const dataService = {
     })
   },
 
+  async triggerDoctorQcBatch(lshs: string[]): Promise<QcTask[]> {
+    return lshs.map((lsh) => {
+      const { task, completion } = beginQcTask(lsh, 'doctor')
+      completion.catch(() => undefined)
+      return task
+    })
+  },
+
+  async runDoctorQc(lsh: string): Promise<QcRunResult> {
+    return beginQcTask(lsh, 'doctor').completion
+  },
+
+  async triggerManagementQcBatch(lshs: string[]): Promise<QcTask[]> {
+    return lshs.map((lsh) => {
+      const { task, completion } = beginQcTask(lsh, 'realtime_batch')
+      completion.catch(() => undefined)
+      return task
+    })
+  },
+
   async runQc(lsh: string): Promise<QcRunResult> {
     const session = requireSession()
     return simulate(
@@ -408,6 +933,7 @@ export const dataService = {
         if (current.qcStatus === 'queued' || current.qcStatus === 'running') {
           throw new ApiError('STATE_INVALID', '质控任务排队中或运行中')
         }
+        const doctorRole = isDoctorRole(session.user.roleCode)
         const latestRound = applyMessageOverrides(rectificationMessages)
           .filter((message) => message.lsh === lsh)
           .sort(
@@ -417,23 +943,21 @@ export const dataService = {
           .at(-1)
         if (
           latestRound &&
-          ['待整改', '已整改待复核', '已申诉待复核', '复核通过'].includes(
-            latestRound.status,
-          )
+          (doctorRole
+            ? ['待整改', '已整改待复核', '已申诉待复核'].includes(latestRound.status)
+            : ['待整改', '已整改待复核', '已申诉待复核', '复核通过'].includes(
+                latestRound.status,
+              ))
         ) {
           throw new ApiError(
             'STATE_INVALID',
-            '该病历正在整改/复核中或已完成复核，不能发起质控',
+            doctorRole
+              ? '该病历正在整改/复核中，不能发起质控'
+              : '该病历正在整改/复核中或已完成复核，不能发起质控',
           )
         }
-        const issues = applyIssueOverrides(
-          qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
-        )
-        const high = issues.filter((issue) => issue.severity === 'high').length
-        const review = issues.filter((issue) => issue.severity === 'review').length
-        const score =
-          issues.length === 0 ? 100 : Math.max(60, Math.min(99, 100 - high * 5 - review * 2))
-        const latestQcTime = formatDateTime()
+        const result = computeQcRunResult(lsh, current)
+        const { high, review, score, latestQcTime } = result
         writePatientOverride(lsh, {
           qcStatus: 'done',
           score,
@@ -448,7 +972,7 @@ export const dataService = {
               : current.processStatus,
         })
         appendAudit('完成AI质控', lsh, session.user.name, session.user.roleName)
-        return { issues, score, latestQcTime }
+        return { issues: result.issues, score, latestQcTime }
       },
       { latencyMs: 1200, failMode: 'timeout' },
     )
@@ -525,9 +1049,9 @@ export const dataService = {
           )
           .map((patient) => patient.lsh),
       )
-      return applyTaskOverrides(qcTasks).filter(
-        (task) => task.triggerType === 'doctor' && visibleLsh.has(task.lsh),
-      )
+      return applyTaskOverrides(qcTasks)
+        .filter((task) => task.triggerType === 'doctor' && visibleLsh.has(task.lsh))
+        .sort((a, b) => b.triggerTime.localeCompare(a.triggerTime))
     })
   },
 
@@ -750,6 +1274,32 @@ export const dataService = {
     return simulate(() => overviewData, { failMode: 'timeout' })
   },
 
+  async getOverviewDashboard(
+    filters?: Partial<OverviewFilters>,
+  ): Promise<OverviewDashboardData> {
+    requireSession()
+    return simulate(() => {
+      const to = filters?.to ?? formatDateTime().slice(0, 10)
+      const defaultStart = new Date(`${to}T00:00:00`)
+      defaultStart.setDate(defaultStart.getDate() - 6)
+      const from =
+        filters?.from ??
+        [
+          defaultStart.getFullYear(),
+          String(defaultStart.getMonth() + 1).padStart(2, '0'),
+          String(defaultStart.getDate()).padStart(2, '0'),
+        ].join('-')
+      return buildOverviewData({
+        from,
+        to,
+        visitType: filters?.visitType ?? 'all',
+        dept: filters?.dept ?? 'all',
+        doctor: filters?.doctor ?? 'all',
+        granularity: filters?.granularity ?? 'day',
+      })
+    })
+  },
+
   async listQcRecords(visitType: 'outpatient' | 'inpatient'): Promise<PatientVisit[]> {
     requireSession()
     return simulate(
@@ -829,10 +1379,74 @@ export const dataService = {
   async listScheduledRuns(scheduleId?: string): Promise<ScheduledRun[]> {
     requireSession()
     return simulate(() =>
-      scheduledRuns
+      listMergedScheduledRuns()
         .filter((run) => !scheduleId || run.scheduleId === scheduleId)
-        .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)),
     )
+  },
+
+  async getScheduledRun(runId: string): Promise<ScheduledRun> {
+    requireSession()
+    return simulate(() => {
+      const run = listMergedScheduledRuns().find((item) => item.id === runId)
+      if (!run) throw new ApiError('NOT_FOUND', '定时质控批次不存在')
+      return run
+    })
+  },
+
+  async retryScheduledRun(runId: string): Promise<ScheduledRun> {
+    const session = requireSession()
+    return simulate(() => {
+      const runs = listMergedScheduledRuns()
+      const source = runs.find((item) => item.id === runId)
+      if (!source) throw new ApiError('NOT_FOUND', '定时质控批次不存在')
+      const failedRecords = source.records.filter((record) => record.status === 'failed')
+      if (failedRecords.length === 0) {
+        throw new ApiError('STATE_INVALID', '当前批次没有可重试的失败病历')
+      }
+      const rootRunId = source.retryOfRunId ?? source.id
+      const retryIndex =
+        Math.max(
+          0,
+          ...runs
+            .filter((run) => run.retryOfRunId === rootRunId || run.id === rootRunId)
+            .map((run) => run.retryIndex ?? 0),
+        ) + 1
+      const baseName = source.runName.replace(/ · 重试 \d+$/, '')
+      const now = nowText()
+      const run: ScheduledRun = {
+        id: `scheduled-run-retry-${Date.now()}`,
+        scheduleId: source.scheduleId,
+        scheduleName: source.scheduleName,
+        runName: `${baseName} · 重试 ${retryIndex}`,
+        qcType: source.qcType,
+        scheduledAt: now,
+        startedAt: '',
+        status: 'queued',
+        totalCount: failedRecords.length,
+        successCount: 0,
+        failedCount: 0,
+        scopeSummary: source.scopeSummary,
+        retryOfRunId: rootRunId,
+        retryIndex,
+        records: failedRecords.map((record) => ({
+          ...record,
+          id: `${record.id}-retry-${retryIndex}-${Date.now()}`,
+          status: 'queued',
+          score: undefined,
+          highCount: 0,
+          issueCount: 0,
+        })),
+      }
+      writeCreatedScheduledRun(run)
+      window.dispatchEvent(new Event('qc:scheduled-runs-changed'))
+      appendAudit(
+        '创建定时质控重试批次',
+        run.id,
+        session.user.name,
+        session.user.roleName,
+      )
+      return run
+    })
   },
 
   async listRules(): Promise<QcRule[]> {
@@ -844,7 +1458,37 @@ export const dataService = {
 
   async listSystemUsers() {
     requireSession()
-    return simulate(() => systemUsers)
+    return simulate(() => {
+      const overrides = readSystemUserOverrides()
+      return systemUsers.map((user) => ({ ...user, ...(overrides[user.id] ?? {}) }))
+    })
+  },
+
+  async assignSystemUserRole(userId: string, roleName: string) {
+    const session = requireSession()
+    return simulate(() => {
+      const overrides = readSystemUserOverrides()
+      overrides[userId] = { ...overrides[userId], roles: roleName }
+      writeSystemUserOverrides(overrides)
+      appendAudit('分配用户角色', roleName, session.user.name, session.user.roleName)
+      return { userId, roleName }
+    })
+  },
+
+  async setSystemUserStatus(userId: string, status: SystemUserRow['status']) {
+    const session = requireSession()
+    return simulate(() => {
+      const overrides = readSystemUserOverrides()
+      overrides[userId] = { ...overrides[userId], status }
+      writeSystemUserOverrides(overrides)
+      appendAudit(
+        status === '启用' ? '启用用户' : '停用用户',
+        userId,
+        session.user.name,
+        session.user.roleName,
+      )
+      return { userId, status }
+    })
   },
 
   async listAuditLogs() {
@@ -866,12 +1510,227 @@ export const dataService = {
 
   async listRoles() {
     requireSession()
-    return simulate(() => roleRows)
+    return simulate(() => readRoleOverrides())
+  },
+
+  async createRole(input: {
+    name: string
+    scope: RoleScope
+    description: string
+    status: RoleRow['status']
+  }) {
+    const session = requireSession()
+    return simulate(() => {
+      const current = readRoleOverrides()
+      const name = input.name.trim()
+      if (!name) throw new ApiError('ROLE_NAME_REQUIRED', '请填写角色名称')
+      if (current.some((role) => role.name === name)) {
+        throw new ApiError('ROLE_NAME_DUPLICATED', '角色名称已存在')
+      }
+      const nextNumber =
+        Math.max(
+          0,
+          ...current.map((role) => Number(role.roleNo.replace(/\D/g, '')) || 0),
+        ) + 1
+      const role: RoleRow = {
+        code: `custom_${input.scope === '医生工作台' ? 'doctor' : 'qc'}_${Date.now()}`,
+        roleNo: `R${String(nextNumber).padStart(2, '0')}`,
+        name,
+        scope: input.scope,
+        description: input.description.trim(),
+        userCount: 0,
+        status: input.status,
+      }
+      writeRoleOverrides([...current, role])
+      appendAudit(
+        '新增角色',
+        `${role.roleNo} ${role.name}`,
+        session.user.name,
+        session.user.roleName,
+      )
+      return role
+    })
+  },
+
+  async setRoleStatus(roleCode: RoleCode, status: RoleRow['status']) {
+    const session = requireSession()
+    return simulate(() => {
+      const current = readRoleOverrides()
+      const role = current.find((item) => item.code === roleCode)
+      if (!role) throw new ApiError('ROLE_NOT_FOUND', '角色不存在')
+      const next = current.map((item) =>
+        item.code === roleCode ? { ...item, status } : item,
+      )
+      writeRoleOverrides(next)
+      appendAudit(
+        status === '启用' ? '启用角色' : '停用角色',
+        `${role.roleNo} ${role.name}`,
+        session.user.name,
+        session.user.roleName,
+      )
+      return next
+    })
+  },
+
+  async getRolePermissions(roleCode: RoleCode) {
+    requireSession()
+    return simulate(() => getRolePermissions(roleCode))
   },
 
   async listMenuPermissions() {
     requireSession()
     return simulate(() => menuPermissionRows)
+  },
+
+  async listOrgDepartments(): Promise<OrgDepartmentRow[]> {
+    requireSession()
+    return simulate(() => getOrgDepartments())
+  },
+
+  async listOrgCampuses(): Promise<OrgCampusRow[]> {
+    requireSession()
+    return simulate(() => getOrgCampuses())
+  },
+
+  async saveOrgCampus(campus: OrgCampusRow) {
+    const session = requireSession()
+    return simulate(() => {
+      const current = getOrgCampuses()
+      const previous = current.find((item) => item.id === campus.id)
+      const next = previous
+        ? current.map((item) => (item.id === campus.id ? campus : item))
+        : [...current, campus]
+      localStorage.setItem(ORG_CAMPUS_OVERRIDE_KEY, JSON.stringify(next))
+
+      if (previous && previous.name !== campus.name) {
+        const departments = getOrgDepartments().map((department) =>
+          department.campus === previous.name
+            ? { ...department, campus: campus.name }
+            : department,
+        )
+        localStorage.setItem(
+          ORG_DEPARTMENT_OVERRIDE_KEY,
+          JSON.stringify(departments),
+        )
+        const overrides = readSystemUserOverrides()
+        systemUsers.forEach((user) => {
+          const effectiveCampus = overrides[user.id]?.campus ?? user.campus
+          if (effectiveCampus !== previous.name) return
+          overrides[user.id] = { ...overrides[user.id], campus: campus.name }
+        })
+        writeSystemUserOverrides(overrides)
+      }
+
+      appendAudit(
+        previous ? '编辑院区' : '新增院区',
+        campus.name,
+        session.user.name,
+        session.user.roleName,
+      )
+      return next
+    })
+  },
+
+  async deleteOrgCampus(campusId: string) {
+    const session = requireSession()
+    return simulate(() => {
+      const campus = getOrgCampuses().find((item) => item.id === campusId)
+      if (!campus) throw new ApiError('ORG_CAMPUS_NOT_FOUND', '院区不存在')
+      const departmentCount = getOrgDepartments().filter(
+        (department) => department.campus === campus.name,
+      ).length
+      if (departmentCount > 0) {
+        throw new ApiError('ORG_CAMPUS_IN_USE', '该院区下仍有科室，不能删除')
+      }
+      const next = getOrgCampuses().filter((item) => item.id !== campusId)
+      localStorage.setItem(ORG_CAMPUS_OVERRIDE_KEY, JSON.stringify(next))
+      appendAudit('删除院区', campus.name, session.user.name, session.user.roleName)
+      return next
+    })
+  },
+
+  async deleteOrgDepartment(departmentId: string) {
+    const session = requireSession()
+    return simulate(() => {
+      const department = getOrgDepartments().find((item) => item.id === departmentId)
+      if (!department) throw new ApiError('ORG_DEPT_NOT_FOUND', '科室不存在')
+      const overrides = readSystemUserOverrides()
+      const userCount = systemUsers.filter((user) => {
+        const effectiveDept = overrides[user.id]?.dept ?? user.dept
+        return effectiveDept === department.name
+      }).length
+      if (userCount > 0) {
+        throw new ApiError('ORG_DEPT_IN_USE', '该科室下仍有用户，不能删除')
+      }
+      const next = getOrgDepartments().filter((item) => item.id !== departmentId)
+      localStorage.setItem(ORG_DEPARTMENT_OVERRIDE_KEY, JSON.stringify(next))
+      appendAudit(
+        '删除科室',
+        `${department.campus} / ${department.name}`,
+        session.user.name,
+        session.user.roleName,
+      )
+      return next
+    })
+  },
+
+  async saveOrgDepartment(department: OrgDepartmentRow) {
+    const session = requireSession()
+    return simulate(() => {
+      const current = getOrgDepartments()
+      const previous = current.find((item) => item.id === department.id)
+      const next = previous
+        ? current.map((item) => (item.id === department.id ? department : item))
+        : [...current, department]
+      localStorage.setItem(ORG_DEPARTMENT_OVERRIDE_KEY, JSON.stringify(next))
+
+      if (previous && (previous.name !== department.name || previous.campus !== department.campus)) {
+        const overrides = readSystemUserOverrides()
+        systemUsers.forEach((user) => {
+          const effectiveDept = overrides[user.id]?.dept ?? user.dept
+          if (effectiveDept !== previous.name) return
+          overrides[user.id] = {
+            ...overrides[user.id],
+            dept: department.name,
+            campus: department.campus,
+          }
+        })
+        writeSystemUserOverrides(overrides)
+      }
+
+      appendAudit(
+        previous ? '编辑科室' : '新增科室',
+        `${department.campus} / ${department.name}`,
+        session.user.name,
+        session.user.roleName,
+      )
+      return next
+    })
+  },
+
+  async saveRolePermissions(roleCode: RoleCode, permissions: PermissionCode[]) {
+    const session = requireSession()
+    return simulate(() => {
+      let current: Partial<Record<RoleCode, PermissionCode[]>> = {}
+      try {
+        current = JSON.parse(
+          localStorage.getItem(ROLE_PERMISSION_OVERRIDE_KEY) ?? '{}',
+        ) as Partial<Record<RoleCode, PermissionCode[]>>
+      } catch {
+        current = {}
+      }
+      localStorage.setItem(
+        ROLE_PERMISSION_OVERRIDE_KEY,
+        JSON.stringify({ ...current, [roleCode]: permissions }),
+      )
+      appendAudit(
+        '保存角色菜单权限',
+        roleCode,
+        session.user.name,
+        session.user.roleName,
+      )
+      return permissions
+    })
   },
 
   async listDictionaryItems() {

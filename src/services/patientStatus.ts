@@ -74,13 +74,11 @@ export function canRunDoctorQc(
   patient: PatientVisit,
   latestRound?: RectificationMessage | null,
 ): boolean {
-  if (patient.submitStatus !== 'submitted' || patient.archiveStatus === 'archived') {
-    return false
-  }
+  if (patient.archiveStatus === 'archived') return false
   if (patient.qcStatus === 'queued' || patient.qcStatus === 'running') return false
   return !(
     latestRound &&
-    ['待整改', '已整改待复核', '已申诉待复核', '复核通过'].includes(latestRound.status)
+    ['待整改', '已整改待复核', '已申诉待复核'].includes(latestRound.status)
   )
 }
 

@@ -34,11 +34,11 @@ export function LoginPage() {
     event.preventDefault()
     setFormError('')
     if (!identity.trim()) {
-      setFormError('请输入身份标识')
+      setFormError('请输入账号ID')
       return
     }
     if (!etoken.trim()) {
-      setFormError('请输入访问令牌')
+      setFormError('请输入密码')
       return
     }
     try {
@@ -76,13 +76,13 @@ export function LoginPage() {
           ) : null}
           <form className="auth-form" onSubmit={submit}>
             <label className="form-field">
-              <span>身份标识</span>
+              <span>账号ID</span>
               <div className="auth-input">
                 <IdCard size={15} />
                 <input
                   value={identity}
                   autoComplete="username"
-                  placeholder="请输入医院身份标识"
+                  placeholder="请输入医院账号ID"
                   onChange={(event) => {
                     setIdentity(event.target.value)
                     setFormError('')
@@ -92,14 +92,14 @@ export function LoginPage() {
               </div>
             </label>
             <label className="form-field">
-              <span>访问令牌</span>
+              <span>密码</span>
               <div className="auth-input">
                 <KeyRound size={15} />
                 <input
                   value={etoken}
                   type="password"
                   autoComplete="current-password"
-                  placeholder="请输入医院签发的访问令牌"
+                  placeholder="请输入密码"
                   onChange={(event) => {
                     setEtoken(event.target.value)
                     setFormError('')
@@ -269,7 +269,7 @@ export function EmbedEntryPage() {
           <div className="spinner" />
         </div>
         <h1>正在校验嵌入入口</h1>
-        <p>正在校验身份、访问令牌与就诊信息，请稍候。</p>
+        <p>正在校验账号与就诊信息，请稍候。</p>
       </div>
     </div>
   )

@@ -223,7 +223,13 @@
 }
 
 .content-area {
-  min-height: calc(100vh - var(--topbar-height) - 65px);
+  height: calc(100vh - var(--topbar-height) - 65px);
+  min-height: 0;
+  overflow: auto;
+}
+
+.content-area > .page-stack {
+  min-height: 100%;
 }
 
 @media (max-width: 980px) {

@@ -1,10 +1,6 @@
-export type RoleCode =
-  | 'doctor_inpatient'
-  | 'doctor_outpatient'
-  | 'qc_director'
-  | 'medical_record_qc'
-  | 'system_admin'
+export type RoleCode = string
 export type Workbench = 'doctor' | 'management'
+export type RoleScope = '医生工作台' | '质控管理工作台'
 export type AuthChannel = 'sso' | 'embed'
 export type VisitScope = 'outpatient' | 'inpatient'
 
@@ -18,10 +14,14 @@ export type PermissionCode =
   | 'doctor.templates.view'
   | 'qc.overview.view'
   | 'qc.overview.operate'
-  | 'qc.records.view'
-  | 'qc.records.operate'
+  | 'qc.outpatient.view'
+  | 'qc.outpatient.operate'
+  | 'qc.inpatient.view'
+  | 'qc.inpatient.operate'
   | 'qc.scheduled.view'
   | 'qc.scheduled.operate'
+  | 'qc.tasks.view'
+  | 'qc.tasks.operate'
   | 'qc.rules.view'
   | 'qc.rules.operate'
   | 'system.view'
@@ -371,6 +371,7 @@ export interface ScheduledTask {
   repeat: 'daily' | 'weekly' | 'monthly'
   weekDays?: number[]
   monthDay?: number
+  monthDays?: number[]
   time: string
   validityMode: 'long_term' | 'date_range'
   startDate?: string
@@ -411,7 +412,56 @@ export interface ScheduledRun {
   successCount: number
   failedCount: number
   scopeSummary: string
+  retryOfRunId?: string
+  retryIndex?: number
   records: ScheduledRunRecord[]
+}
+
+export type OverviewGranularity = 'day' | 'week' | 'month'
+
+export interface OverviewFilters {
+  from: string
+  to: string
+  visitType: 'all' | VisitType
+  dept: string
+  doctor: string
+  granularity: OverviewGranularity
+}
+
+export interface OverviewIssueRow {
+  lsh: string
+  patientName: string
+  dept: string
+  doctorName: string
+  qcTime: string
+  visitType: VisitType
+  ruleId: string
+  issueName: string
+  module: string
+  recordType: string
+}
+
+export interface OverviewDashboardData {
+  metrics: {
+    reviewed: number
+    high: number
+    avgScore: number | null
+    rectifyRate: number | null
+    archived: number
+  }
+  trend: Array<{ label: string; issues: number; high: number }>
+  topRules: Array<{
+    ruleId: string
+    issueName: string
+    module: string
+    recordType: string
+    count: number
+  }>
+  issueRows: OverviewIssueRow[]
+  options: {
+    departments: string[]
+    doctors: Array<{ name: string; dept: string }>
+  }
 }
 
 export interface OverviewData {
@@ -445,6 +495,7 @@ export interface SystemUserRow {
   id: string
   userNo: string
   name: string
+  campus: string
   dept: string
   roles: string
   status: '启用' | '停用'
@@ -476,15 +527,30 @@ export interface LoginLogRow {
 
 export interface RoleRow {
   code: RoleCode
+  roleNo: string
   name: string
-  scope: string
+  scope: RoleScope
   description: string
   userCount: number
   status: '启用' | '停用'
 }
 
+export interface OrgCampusRow {
+  id: string
+  name: string
+  enabled: boolean
+}
+
+export interface OrgDepartmentRow {
+  id: string
+  campus: string
+  name: string
+  enabled: boolean
+}
+
 export interface MenuPermissionRow {
   id: string
+  workbench: Workbench
   module: string
   menu: string
   path: string

@@ -1,76 +1,45 @@
 import {
-  BookOpen,
-  KeyRound,
-  LayoutPanelLeft,
-  ListChecks,
+  Building2,
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Save,
   Search,
   ShieldCheck,
+  Trash2,
   UserCog,
   Users,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth, useToast } from '../app/AppProviders'
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  Modal,
-  StatusTag,
-} from '../components/ui'
+import { EmptyState, ErrorState, LoadingState, Modal, StatusTag } from '../components/ui'
 import { dataService } from '../services/dataService'
 import type {
-  AuditLogRow,
-  DictionaryItem,
-  FieldControlRow,
-  LoginLogRow,
   MenuPermissionRow,
+  OrgCampusRow,
+  OrgDepartmentRow,
+  PermissionCode,
   RoleCode,
   RoleRow,
+  RoleScope,
   SystemUserRow,
 } from '../types'
 
 const sections = [
   { key: 'users', label: '用户管理', icon: Users },
   { key: 'roles', label: '角色管理', icon: UserCog },
-  { key: 'menus', label: '菜单权限', icon: ShieldCheck },
-  { key: 'fields', label: '字段控制', icon: LayoutPanelLeft },
-  { key: 'dictionaries', label: '字典管理', icon: BookOpen },
-  { key: 'audit', label: '操作日志', icon: ListChecks },
-  { key: 'login', label: '登录日志', icon: KeyRound },
+  { key: 'org', label: '组织管理', icon: Building2 },
 ] as const
 
 type SectionKey = (typeof sections)[number]['key']
 
-const roleOrder: RoleCode[] = [
-  'doctor_inpatient',
-  'doctor_outpatient',
-  'qc_director',
-  'medical_record_qc',
-  'system_admin',
-]
-const roleShort: Record<RoleCode, string> = {
-  doctor_inpatient: '科室·住院医师',
-  doctor_outpatient: '科室·门诊接诊医师',
-  qc_director: '质控办·主任',
-  medical_record_qc: '病案室·病历质检员',
-  system_admin: '信息科·系统管理员',
-}
-
-const rolePermissionCopy: Record<RoleCode, string[]> = {
-  doctor_inpatient: ['患者列表', '病历查看与编辑', '主动AI质控', '整改消息', '质控任务'],
-  doctor_outpatient: ['患者列表', '病历查看与编辑', '主动AI质控', '整改消息', '质控任务'],
-  qc_director: ['质控总览', '门诊/住院质控', '批量质控', '规则管理', '系统管理', '统计报表'],
-  medical_record_qc: ['门诊/住院质控', '批量质控', '问题复核', '整改复核', '定时任务'],
-  system_admin: ['业务只读', '用户与角色', '菜单权限', '字典与字段控制', '日志查询'],
-}
-
-function PageHeading({ title, description }: { title: string; description?: string }) {
+function PageHeading() {
   return (
     <div className="page-heading">
       <div>
-        <h1>{title}</h1>
-        {description ? <p>{description}</p> : null}
+        <h1>系统管理</h1>
       </div>
     </div>
   )
@@ -79,16 +48,21 @@ function PageHeading({ title, description }: { title: string; description?: stri
 function Switch({
   checked,
   disabled,
+  disabledTitle,
   label,
   onChange,
 }: {
   checked: boolean
   disabled?: boolean
+  disabledTitle?: string
   label: string
   onChange: () => void
 }) {
   return (
-    <label className={`switch ${disabled ? 'disabled' : ''}`} title={disabled ? '当前角色仅可查看' : label}>
+    <label
+      className={`switch ${disabled ? 'disabled' : ''}`}
+      title={disabled ? (disabledTitle ?? '当前角色仅可查看') : label}
+    >
       <input
         type="checkbox"
         aria-label={label}
@@ -101,8 +75,77 @@ function Switch({
   )
 }
 
+function TableFooter({
+  total,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  total: number
+  page: number
+  pageSize: number
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
+}) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
+  return (
+    <div className="qc-table-footer system-user-pagination">
+      <span>共 {total} 条</span>
+      <span className="right">
+        <select
+          className="select"
+          style={{ width: 92 }}
+          value={pageSize}
+          onChange={(event) => onPageSizeChange(Number(event.target.value))}
+          aria-label="每页条数"
+        >
+          <option value={10}>10条/页</option>
+          <option value={20}>20条/页</option>
+          <option value={50}>50条/页</option>
+        </select>
+        <span className="muted-text">
+          第 {page} / {pageCount} 页
+        </span>
+        <span className="page-numbers">
+          {Array.from({ length: pageCount }, (_, index) => (
+            <button
+              key={index}
+              className={`page-number ${page === index + 1 ? 'active' : ''}`}
+              type="button"
+              aria-label={`第${index + 1}页`}
+              aria-current={page === index + 1 ? 'page' : undefined}
+              onClick={() => onPageChange(index + 1)}
+            >
+              {index + 1}
+            </button>
+          ))}
+        </span>
+        <button
+          className="icon-btn"
+          type="button"
+          disabled={page <= 1}
+          title={page <= 1 ? '已是第一页' : '上一页'}
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+        >
+          <ChevronRight size={14} style={{ transform: 'rotate(180deg)' }} />
+        </button>
+        <button
+          className="icon-btn"
+          type="button"
+          disabled={page >= pageCount}
+          title={page >= pageCount ? '已是最后一页' : '下一页'}
+          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
+        >
+          <ChevronRight size={14} />
+        </button>
+      </span>
+    </div>
+  )
+}
+
 export function SystemPage() {
-  const { session, can } = useAuth()
+  const { can, session } = useAuth()
   const { push } = useToast()
   const navigate = useNavigate()
   const { section: rawSection } = useParams()
@@ -112,99 +155,455 @@ export function SystemPage() {
   const [users, setUsers] = useState<SystemUserRow[]>([])
   const [roles, setRoles] = useState<RoleRow[]>([])
   const [menus, setMenus] = useState<MenuPermissionRow[]>([])
-  const [fields, setFields] = useState<FieldControlRow[]>([])
-  const [dictionary, setDictionary] = useState<DictionaryItem[]>([])
-  const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([])
-  const [loginLogs, setLoginLogs] = useState<LoginLogRow[]>([])
+  const [orgCampuses, setOrgCampuses] = useState<OrgCampusRow[]>([])
+  const [orgDepartments, setOrgDepartments] = useState<OrgDepartmentRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [roleFilter, setRoleFilter] = useState('all')
+  const [campusFilter, setCampusFilter] = useState('')
+  const [deptFilter, setDeptFilter] = useState('')
+  const [expandedCampuses, setExpandedCampuses] = useState<Set<string>>(new Set())
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+
   const [bindTarget, setBindTarget] = useState<SystemUserRow | null>(null)
   const [bindRole, setBindRole] = useState('')
-  const [roleTarget, setRoleTarget] = useState<RoleRow | null>(null)
-  const [dictTarget, setDictTarget] = useState<DictionaryItem | null>(null)
-  const [dictCategory, setDictCategory] = useState('all')
-  const [newDictOpen, setNewDictOpen] = useState(false)
-  const [newDict, setNewDict] = useState({ category: '文书模块', code: '', label: '', sort: '10' })
+
+  const [selectedRoleCode, setSelectedRoleCode] = useState<RoleCode>('qc_director')
+  const [rolePermissionKeys, setRolePermissionKeys] = useState<Set<string>>(new Set())
+  const [savedRolePermissionKeys, setSavedRolePermissionKeys] = useState<Set<string>>(
+    new Set(),
+  )
+  const [roleEditing, setRoleEditing] = useState(false)
+  const [rolePermissionLoading, setRolePermissionLoading] = useState(false)
+  const [roleEditor, setRoleEditor] = useState<{
+    scope: RoleScope
+    name: string
+    description: string
+    status: RoleRow['status']
+  } | null>(null)
+
+  const [orgCampusFilter, setOrgCampusFilter] = useState('all')
+  const [orgPage, setOrgPage] = useState(1)
+  const [orgPageSize, setOrgPageSize] = useState(10)
+  const [deptEditor, setDeptEditor] = useState<{
+    mode: 'new' | 'edit'
+    id?: string
+    campus: string
+    name: string
+    enabled: boolean
+  } | null>(null)
+  const [campusEditor, setCampusEditor] = useState<{
+    mode: 'new' | 'edit'
+    id?: string
+    name: string
+    enabled: boolean
+  } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: 'campus' | 'dept'
+    id: string
+    name: string
+    blockedReason?: string
+  } | null>(null)
 
   const load = () => {
     setLoading(true)
     setError('')
-    setSearch('')
-    setStatusFilter('all')
-    const run = (() => {
-      if (section === 'users') return dataService.listSystemUsers().then(setUsers)
-      if (section === 'roles') return dataService.listRoles().then(setRoles)
-      if (section === 'menus') return dataService.listMenuPermissions().then(setMenus)
-      if (section === 'fields') return dataService.listFieldControls().then(setFields)
-      if (section === 'dictionaries') return dataService.listDictionaryItems().then(setDictionary)
-      if (section === 'audit') return dataService.listAuditLogs().then(setAuditLogs)
-      return dataService.listLoginLogs().then(setLoginLogs)
-    })()
-    run
+    Promise.all([
+      dataService.listSystemUsers(),
+      dataService.listRoles(),
+      dataService.listMenuPermissions(),
+      dataService.listOrgCampuses(),
+      dataService.listOrgDepartments(),
+    ])
+      .then(([nextUsers, nextRoles, nextMenus, nextCampuses, nextDepartments]) => {
+        setUsers(nextUsers)
+        setRoles(nextRoles)
+        setMenus(nextMenus)
+        setOrgCampuses(nextCampuses)
+        setOrgDepartments(nextDepartments)
+        setExpandedCampuses(
+          new Set(nextCampuses.map((campus) => campus.name)),
+        )
+      })
       .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
       .finally(() => setLoading(false))
   }
 
-  useEffect(load, [section])
+  useEffect(load, [])
+
+  useEffect(() => {
+    if (section !== 'roles') return
+    let active = true
+    setRolePermissionLoading(true)
+    dataService
+      .getRolePermissions(selectedRoleCode)
+      .then((permissions) => {
+        if (!active) return
+        const next = new Set(permissions)
+        setRolePermissionKeys(next)
+        setSavedRolePermissionKeys(new Set(next))
+        setRoleEditing(false)
+      })
+      .finally(() => {
+        if (active) setRolePermissionLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [section, selectedRoleCode])
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter, roleFilter, campusFilter, deptFilter])
+
+  useEffect(() => {
+    setOrgPage(1)
+  }, [orgCampusFilter])
+
+  const campuses = useMemo(() => orgCampuses.map((campus) => campus.name), [orgCampuses])
+
+  const deptUserCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    users.forEach((user) => counts.set(user.dept, (counts.get(user.dept) ?? 0) + 1))
+    return counts
+  }, [users])
+
+  const campusUserCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    users.forEach((user) => counts.set(user.campus, (counts.get(user.campus) ?? 0) + 1))
+    return counts
+  }, [users])
 
   const filteredUsers = useMemo(() => {
     const keyword = search.trim().toLowerCase()
-    return users.filter(
-      (user) =>
-        (!keyword ||
-          user.name.toLowerCase().includes(keyword) ||
-          user.userNo.toLowerCase().includes(keyword) ||
-          user.dept.toLowerCase().includes(keyword)) &&
-        (statusFilter === 'all' || user.status === statusFilter),
-    )
-  }, [search, statusFilter, users])
-
-  const filteredDictionary = useMemo(() => {
-    const keyword = search.trim().toLowerCase()
-    return dictionary.filter(
-      (item) =>
-        (!keyword ||
-          item.label.toLowerCase().includes(keyword) ||
-          item.code.toLowerCase().includes(keyword)) &&
-        (dictCategory === 'all' || item.category === dictCategory),
-    )
-  }, [dictCategory, dictionary, search])
-
-  const filteredAudit = useMemo(() => {
-    const keyword = search.trim().toLowerCase()
-    return auditLogs.filter(
-      (log) =>
+    return users.filter((user) => {
+      const matchesKeyword =
         !keyword ||
-        log.operator.toLowerCase().includes(keyword) ||
-        log.action.toLowerCase().includes(keyword) ||
-        log.object.toLowerCase().includes(keyword) ||
-        log.module.toLowerCase().includes(keyword),
-    )
-  }, [auditLogs, search])
+        user.name.toLowerCase().includes(keyword) ||
+        user.userNo.toLowerCase().includes(keyword) ||
+        user.dept.toLowerCase().includes(keyword) ||
+        user.roles.toLowerCase().includes(keyword)
+      return (
+        matchesKeyword &&
+        (statusFilter === 'all' || user.status === statusFilter) &&
+        (roleFilter === 'all' || user.roles === roleFilter) &&
+        (!campusFilter || user.campus === campusFilter) &&
+        (!deptFilter || user.dept === deptFilter)
+      )
+    })
+  }, [campusFilter, deptFilter, roleFilter, search, statusFilter, users])
 
-  const filteredLogin = useMemo(() => {
-    const keyword = search.trim().toLowerCase()
-    return loginLogs.filter(
-      (log) =>
-        (!keyword ||
-          log.name.toLowerCase().includes(keyword) ||
-          log.account.toLowerCase().includes(keyword) ||
-          log.ip.includes(keyword)) &&
-        (statusFilter === 'all' || log.result === statusFilter),
-    )
-  }, [loginLogs, search, statusFilter])
+  const pagedUsers = useMemo(
+    () => filteredUsers.slice((page - 1) * pageSize, page * pageSize),
+    [filteredUsers, page, pageSize],
+  )
 
-  const switchSection = (key: SectionKey) => {
-    navigate(`/qc/system/${key}`)
+  const filteredOrgDepartments = useMemo(
+    () =>
+      orgDepartments.filter(
+        (department) =>
+          orgCampusFilter === 'all' || department.campus === orgCampusFilter,
+      ),
+    [orgCampusFilter, orgDepartments],
+  )
+
+  const pagedOrgDepartments = useMemo(
+    () => filteredOrgDepartments.slice((orgPage - 1) * orgPageSize, orgPage * orgPageSize),
+    [filteredOrgDepartments, orgPage, orgPageSize],
+  )
+
+  const selectedRole = roles.find((role) => role.code === selectedRoleCode)
+  const selectedCampus = orgCampuses.find(
+    (campus) => campus.name === orgCampusFilter,
+  )
+
+  const selectedRoleWorkbench =
+    selectedRole?.scope === '医生工作台' ? 'doctor' : 'management'
+
+  const visibleMenus = useMemo(
+    () => menus.filter((menu) => menu.workbench === selectedRoleWorkbench),
+    [menus, selectedRoleWorkbench],
+  )
+
+  const menuGroups = useMemo(() => {
+    const groups = new Map<string, MenuPermissionRow[]>()
+    visibleMenus.forEach((menu) => {
+      const current = groups.get(menu.module) ?? []
+      current.push(menu)
+      groups.set(menu.module, current)
+    })
+    return Array.from(groups.entries())
+  }, [visibleMenus])
+
+  const roleGroups = useMemo(
+    () => [
+      {
+        label: '医生工作台' as RoleScope,
+        roles: roles.filter((role) => role.scope === '医生工作台'),
+      },
+      {
+        label: '质控管理工作台' as RoleScope,
+        roles: roles.filter((role) => role.scope === '质控管理工作台'),
+      },
+    ],
+    [roles],
+  )
+
+  const roleNoByName = useMemo(
+    () => new Map(roles.map((role) => [role.name, role.roleNo])),
+    [roles],
+  )
+
+  const selectedMenuCount = visibleMenus.filter((menu) =>
+    rolePermissionKeys.has(menu.viewKey),
+  ).length
+  const selectedOperateCount = visibleMenus.filter(
+    (menu) => menu.operateKey && rolePermissionKeys.has(menu.operateKey),
+  ).length
+
+  const rolePermissionDirty = useMemo(() => {
+    if (rolePermissionKeys.size !== savedRolePermissionKeys.size) return true
+    return Array.from(rolePermissionKeys).some(
+      (permission) => !savedRolePermissionKeys.has(permission),
+    )
+  }, [rolePermissionKeys, savedRolePermissionKeys])
+
+  const toggleCampus = (campus: string) => {
+    setExpandedCampuses((current) => {
+      const next = new Set(current)
+      if (next.has(campus)) next.delete(campus)
+      else next.add(campus)
+      return next
+    })
+  }
+
+  const selectAllUsers = () => {
+    setCampusFilter('')
+    setDeptFilter('')
+  }
+
+  const selectCampus = (campus: string) => {
+    setCampusFilter(campus)
+    setDeptFilter('')
+  }
+
+  const selectDept = (campus: string, dept: string) => {
+    setCampusFilter(campus)
+    setDeptFilter(dept)
+  }
+
+  const toggleRoleView = (menu: MenuPermissionRow) => {
+    setRolePermissionKeys((current) => {
+      const next = new Set(current)
+      if (next.has(menu.viewKey)) {
+        next.delete(menu.viewKey)
+        if (menu.operateKey) next.delete(menu.operateKey)
+      } else {
+        next.add(menu.viewKey)
+      }
+      return next
+    })
+  }
+
+  const toggleRoleOperate = (menu: MenuPermissionRow) => {
+    if (!menu.operateKey) return
+    const operateKey = menu.operateKey
+    setRolePermissionKeys((current) => {
+      const next = new Set(current)
+      if (next.has(operateKey)) {
+        next.delete(operateKey)
+      } else {
+        next.add(menu.viewKey)
+        next.add(operateKey)
+      }
+      return next
+    })
+  }
+
+  const saveRolePermissions = () => {
+    const permissions = new Set<string>()
+    visibleMenus.forEach((menu) => {
+      if (!rolePermissionKeys.has(menu.viewKey)) return
+      permissions.add(menu.viewKey)
+      if (menu.operateKey && rolePermissionKeys.has(menu.operateKey)) {
+        permissions.add(menu.operateKey)
+      }
+    })
+    if (
+      session?.user.roleCode === selectedRoleCode &&
+      !permissions.has('system.view')
+    ) {
+      push('不能移除当前角色自身的系统管理查看权限')
+      return
+    }
+    dataService
+      .saveRolePermissions(
+        selectedRoleCode,
+        Array.from(permissions) as PermissionCode[],
+      )
+      .then(() => {
+        setSavedRolePermissionKeys(new Set(permissions))
+        setRoleEditing(false)
+        push('角色权限已保存，重新登录后按新权限展示菜单')
+      })
+      .catch((reason) => push(reason instanceof Error ? reason.message : '保存失败'))
+  }
+
+  const cancelRolePermissionEdit = () => {
+    setRolePermissionKeys(new Set(savedRolePermissionKeys))
+    setRoleEditing(false)
+  }
+
+  const saveRole = () => {
+    if (!roleEditor) return
+    if (!roleEditor.name.trim()) {
+      push('请填写角色名称')
+      return
+    }
+    dataService
+      .createRole(roleEditor)
+      .then((role) => {
+        setRoles((current) => [...current, role])
+        setSelectedRoleCode(role.code)
+        setRoleEditor(null)
+        push('角色已新增，请继续配置权限')
+      })
+      .catch((reason) => push(reason instanceof Error ? reason.message : '新增失败'))
+  }
+
+  const setRoleStatus = (role: RoleRow) => {
+    if (session?.user.roleCode === role.code) {
+      push('不能停用当前登录角色')
+      return
+    }
+    const status = role.status === '启用' ? '停用' : '启用'
+    dataService
+      .setRoleStatus(role.code, status)
+      .then((nextRoles) => {
+        setRoles(nextRoles)
+        push(status === '启用' ? '角色已启用' : '角色已停用')
+      })
+      .catch((reason) => push(reason instanceof Error ? reason.message : '操作失败'))
+  }
+
+  const saveDepartment = () => {
+    if (!deptEditor) return
+    const campus = deptEditor.campus.trim()
+    const name = deptEditor.name.trim()
+    if (!campus || !name) {
+      push('请填写院区和科室名称')
+      return
+    }
+    if (!orgCampuses.some((item) => item.name === campus)) {
+      push('请选择已有院区，或先新增院区')
+      return
+    }
+    const duplicated = orgDepartments.some(
+      (department) =>
+        department.id !== deptEditor.id &&
+        department.campus === campus &&
+        department.name === name,
+    )
+    if (duplicated) {
+      push('该院区下已存在同名科室')
+      return
+    }
+    const department: OrgDepartmentRow = {
+      id: deptEditor.id ?? `org-dept-${Date.now()}`,
+      campus,
+      name,
+      enabled: deptEditor.enabled,
+    }
+    dataService
+      .saveOrgDepartment(department)
+      .then((nextDepartments) => {
+        setOrgDepartments(nextDepartments)
+        setExpandedCampuses((current) => new Set([...current, campus]))
+        setDeptEditor(null)
+        push(deptEditor.mode === 'new' ? '科室已新增' : '科室已保存')
+        return dataService.listSystemUsers()
+      })
+      .then((nextUsers) => setUsers(nextUsers))
+      .catch((reason) => push(reason instanceof Error ? reason.message : '保存失败'))
+  }
+
+  const saveCampus = () => {
+    if (!campusEditor) return
+    const name = campusEditor.name.trim()
+    if (!name) {
+      push('请填写院区名称')
+      return
+    }
+    const duplicated = orgCampuses.some(
+      (campus) => campus.id !== campusEditor.id && campus.name === name,
+    )
+    if (duplicated) {
+      push('已存在同名院区')
+      return
+    }
+    const campus: OrgCampusRow = {
+      id: campusEditor.id ?? `org-campus-${Date.now()}`,
+      name,
+      enabled: campusEditor.enabled,
+    }
+    dataService
+      .saveOrgCampus(campus)
+      .then((nextCampuses) => {
+        setOrgCampuses(nextCampuses)
+        setExpandedCampuses((current) => new Set([...current, name]))
+        setCampusEditor(null)
+        push(campusEditor.mode === 'new' ? '院区已新增' : '院区已保存')
+        return dataService.listOrgDepartments()
+      })
+      .then((nextDepartments) => {
+        setOrgDepartments(nextDepartments)
+        return dataService.listSystemUsers()
+      })
+      .then(setUsers)
+      .catch((reason) => push(reason instanceof Error ? reason.message : '保存失败'))
+  }
+
+  const confirmDelete = () => {
+    if (!deleteTarget || deleteTarget.blockedReason) return
+    const request =
+      deleteTarget.kind === 'campus'
+        ? dataService.deleteOrgCampus(deleteTarget.id).then((nextCampuses) => {
+            setOrgCampuses(nextCampuses)
+            if (orgCampusFilter === deleteTarget.name) setOrgCampusFilter('all')
+          })
+        : dataService.deleteOrgDepartment(deleteTarget.id).then((nextDepartments) => {
+            setOrgDepartments(nextDepartments)
+          })
+    request
+      .then(() => {
+        setDeleteTarget(null)
+        push(deleteTarget.kind === 'campus' ? '院区已删除' : '科室已删除')
+      })
+      .catch((reason) => push(reason instanceof Error ? reason.message : '删除失败'))
+  }
+
+  const setUserStatus = (user: SystemUserRow) => {
+    const status = user.status === '启用' ? '停用' : '启用'
+    dataService
+      .setSystemUserStatus(user.id, status)
+      .then(() => {
+        setUsers((current) =>
+          current.map((item) => (item.id === user.id ? { ...item, status } : item)),
+        )
+        push(status === '启用' ? '用户已启用' : '用户已停用')
+      })
+      .catch((reason) => push(reason instanceof Error ? reason.message : '操作失败'))
   }
 
   return (
-    <div className="page-stack">
-      <PageHeading title="系统管理" />
+    <div className="page-stack system-page">
+      <PageHeading />
 
-      <section className="panel">
+      <section className="panel system-shell">
         <div className="sub-tabs system-tabs">
           {sections.map((item) => {
             const Icon = item.icon
@@ -213,7 +612,7 @@ export function SystemPage() {
                 key={item.key}
                 className={`sub-tab ${section === item.key ? 'active' : ''}`}
                 type="button"
-                onClick={() => switchSection(item.key)}
+                onClick={() => navigate(`/qc/system/${item.key}`)}
               >
                 <Icon size={13} />
                 {item.label}
@@ -227,510 +626,629 @@ export function SystemPage() {
         ) : error ? (
           <ErrorState description={error} onRetry={load} />
         ) : (
-          <>
+          <div className="system-body">
             {section === 'users' ? (
-              <>
-                <div className="filter-row">
-                  <div className="search-field">
-                    <Search size={15} />
-                    <input
-                      className="input"
-                      placeholder="姓名 / 工号 / 科室"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
+              <div className="system-user-layout">
+                <aside className="system-dept-panel">
+                  <div className="system-panel-head">
+                    <span>组织架构</span>
+                    <span className="system-tree-total">{users.length} 人</span>
                   </div>
-                  <select
-                    className="select"
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                  >
-                    <option value="all">全部状态</option>
-                    <option value="启用">启用</option>
-                    <option value="停用">停用</option>
-                  </select>
-                  <span className="muted-text" style={{ marginLeft: 'auto' }}>
-                    共 {filteredUsers.length} 个用户
-                  </span>
-                </div>
-                {filteredUsers.length === 0 ? (
-                  <EmptyState title="暂无用户" />
-                ) : (
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>工号</th>
-                          <th>姓名</th>
-                          <th>科室</th>
-                          <th>角色</th>
-                          <th>状态</th>
-                          <th>最近登录</th>
-                          <th>操作</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredUsers.map((user) => (
-                          <tr key={user.id}>
-                            <td className="strong">{user.userNo}</td>
-                            <td>{user.name}</td>
-                            <td>{user.dept}</td>
-                            <td>{user.roles}</td>
-                            <td>
-                              <StatusTag value={user.status} />
-                            </td>
-                            <td>{user.lastLogin}</td>
-                            <td className="actions">
-                              <button
-                                className="btn sm"
-                                type="button"
-                                disabled={!canEdit}
-                                title={!canEdit ? '当前角色仅可查看' : undefined}
-                                onClick={() => {
-                                  setBindTarget(user)
-                                  setBindRole(user.roles)
-                                }}
-                              >
-                                绑定角色
-                              </button>
-                              <button
-                                className="btn sm"
-                                type="button"
-                                disabled={!canEdit}
-                                onClick={() => {
-                                  setUsers((current) =>
-                                    current.map((item) =>
-                                      item.id === user.id
-                                        ? { ...item, status: item.status === '启用' ? '停用' : '启用' }
-                                        : item,
-                                    ),
-                                  )
-                                  push(user.status === '启用' ? '用户已停用' : '用户已启用')
-                                }}
-                              >
-                                {user.status === '启用' ? '停用' : '启用'}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            ) : null}
+                  <div className="system-tree">
+                    <button
+                      className={`system-tree-all ${
+                        !campusFilter && !deptFilter ? 'active' : ''
+                      }`}
+                      type="button"
+                      onClick={selectAllUsers}
+                    >
+                      <Users size={14} />
+                      <span>全部用户</span>
+                      <span className="system-tree-count">{users.length}</span>
+                    </button>
 
-            {section === 'roles' ? (
-              <div className="panel-body">
-                <div className="role-grid">
-                  {roles.map((role) => (
-                    <article className="role-card" key={role.code}>
-                      <div className="toolbar">
-                        <h3>{role.name}</h3>
-                        <span className="toolbar-right">
-                          <StatusTag value={role.status} />
-                        </span>
-                      </div>
-                      <p>{role.description}</p>
-                      <div className="role-meta">
-                        <span>{role.scope}</span>
-                        <span>{role.userCount} 人</span>
-                      </div>
-                      <div className="role-actions">
-                        <button className="btn sm" type="button" onClick={() => setRoleTarget(role)}>
-                          查看权限
-                        </button>
-                        <button
-                          className="btn sm"
-                          type="button"
-                          disabled={!canEdit}
-                          onClick={() => push('角色状态已更新')}
-                        >
-                          编辑角色
-                        </button>
-                      </div>
-                    </article>
-                  ))}
+                    {campuses.map((campus) => {
+                      const campusDepartments = orgDepartments.filter(
+                        (department) => department.campus === campus,
+                      )
+                      const expanded = expandedCampuses.has(campus)
+                      return (
+                        <div className="system-tree-group" key={campus}>
+                          <div className="system-tree-campus-row">
+                            <button
+                              className="system-tree-toggle"
+                              type="button"
+                              aria-label={`${expanded ? '收起' : '展开'}${campus}`}
+                              onClick={() => toggleCampus(campus)}
+                            >
+                              {expanded ? (
+                                <ChevronDown size={13} />
+                              ) : (
+                                <ChevronRight size={13} />
+                              )}
+                            </button>
+                            <button
+                              className={`system-tree-campus ${
+                                campusFilter === campus && !deptFilter ? 'active' : ''
+                              }`}
+                              type="button"
+                              onClick={() => selectCampus(campus)}
+                            >
+                              <Building2 size={13} />
+                              <span>{campus}</span>
+                              <span className="system-tree-count">
+                                {campusUserCounts.get(campus) ?? 0}
+                              </span>
+                            </button>
+                          </div>
+                          {expanded ? (
+                            <div className="system-tree-depts">
+                              {campusDepartments.map((department) => (
+                                <button
+                                  key={department.id}
+                                  className={`system-tree-dept ${
+                                    deptFilter === department.name ? 'active' : ''
+                                  }`}
+                                  type="button"
+                                  onClick={() =>
+                                    selectDept(department.campus, department.name)
+                                  }
+                                >
+                                  <span className="system-tree-dot" />
+                                  <span>{department.name}</span>
+                                  {!department.enabled ? (
+                                    <span className="system-tree-disabled">停用</span>
+                                  ) : null}
+                                  <span className="system-tree-count">
+                                    {deptUserCounts.get(department.name) ?? 0}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </aside>
+
+                <div className="system-user-main">
+                  <div className="system-user-toolbar">
+                    <div className="search-field">
+                      <Search size={15} />
+                      <input
+                        className="input"
+                        placeholder="姓名 / 用户编号 / 科室 / 角色"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                      />
+                    </div>
+                    <select
+                      className="select"
+                      value={roleFilter}
+                      onChange={(event) => setRoleFilter(event.target.value)}
+                    >
+                      <option value="all">全部角色类型</option>
+                      {roles.map((role) => (
+                        <option key={role.code} value={role.name}>
+                          {role.roleNo} {role.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className="select"
+                      value={statusFilter}
+                      onChange={(event) => setStatusFilter(event.target.value)}
+                    >
+                      <option value="all">全部状态</option>
+                      <option value="启用">启用</option>
+                      <option value="停用">停用</option>
+                    </select>
+                    <span className="system-user-count">
+                      共 {filteredUsers.length} 个用户
+                    </span>
+                  </div>
+
+                  {filteredUsers.length === 0 ? (
+                    <EmptyState title="暂无用户" />
+                  ) : (
+                    <div className="data-table-wrap system-user-table-wrap">
+                      <table className="data-table system-user-table">
+                        <thead>
+                          <tr>
+                            <th>用户编号</th>
+                            <th>姓名</th>
+                            <th>科室</th>
+                            <th>角色类型</th>
+                            <th>最近登录</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pagedUsers.map((user) => (
+                            <tr key={user.id}>
+                              <td className="strong">{user.userNo}</td>
+                              <td>{user.name}</td>
+                              <td>
+                                <span className="system-dept-cell">
+                                  <span>{user.dept}</span>
+                                  <small>{user.campus}</small>
+                                </span>
+                              </td>
+                              <td>
+                                {roleNoByName.get(user.roles)
+                                  ? `${roleNoByName.get(user.roles)} ${user.roles}`
+                                  : user.roles}
+                              </td>
+                              <td>{user.lastLogin}</td>
+                              <td>
+                                <StatusTag value={user.status} />
+                              </td>
+                              <td className="actions">
+                                <button
+                                  className="btn sm"
+                                  type="button"
+                                  disabled={!canEdit}
+                                  title={!canEdit ? '当前角色仅可查看' : undefined}
+                                  onClick={() => {
+                                    setBindTarget(user)
+                                    setBindRole(user.roles)
+                                  }}
+                                >
+                                  分配角色
+                                </button>
+                                <Switch
+                                  checked={user.status === '启用'}
+                                  disabled={!canEdit}
+                                  label={`${user.name}启用状态`}
+                                  onChange={() => setUserStatus(user)}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <TableFooter
+                    total={filteredUsers.length}
+                    page={page}
+                    pageSize={pageSize}
+                    onPageChange={setPage}
+                    onPageSizeChange={(nextPageSize) => {
+                      setPageSize(nextPageSize)
+                      setPage(1)
+                    }}
+                  />
                 </div>
               </div>
             ) : null}
 
-            {section === 'menus' ? (
-              <>
-                <div className="filter-row">
-                  <div className="notice" style={{ padding: '6px 9px' }}>
-                    <ShieldCheck size={14} />
-                    <span>角色菜单权限由本系统配置，不随登录入口参数变化。</span>
+            {section === 'roles' ? (
+              <div className="system-role-layout">
+                <aside className="system-role-list">
+                  {roleGroups.map((group) => (
+                    <div className="system-role-group" key={group.label}>
+                      <div className="system-role-group-head">
+                        <span>{group.label}</span>
+                        <button
+                          className="icon-btn system-role-group-add"
+                          type="button"
+                          title={`新增${group.label}角色`}
+                          disabled={!canEdit}
+                          onClick={() =>
+                            setRoleEditor({
+                              scope: group.label,
+                              name: '',
+                              description: '',
+                              status: '启用',
+                            })
+                          }
+                        >
+                          <Plus size={13} />
+                        </button>
+                      </div>
+                      {group.roles.map((role) => (
+                        <button
+                          key={role.code}
+                          className={`system-role-item ${
+                            role.code === selectedRoleCode ? 'active' : ''
+                          }`}
+                          type="button"
+                          onClick={() => setSelectedRoleCode(role.code)}
+                        >
+                          <span className="system-role-item-name">
+                            <span>
+                              {role.roleNo} {role.name}
+                            </span>
+                            <span className="system-role-count">
+                              {users.filter((user) => user.roles === role.name).length} 人
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </aside>
+
+                <div className="system-role-main">
+                  <div className="system-role-head">
+                    <div>
+                      <div className="system-role-title">
+                        <span className="system-role-name">
+                          {selectedRole?.roleNo} {selectedRole?.name}
+                        </span>
+                        {selectedRole ? (
+                          <span className="system-role-status">
+                            <Switch
+                              checked={selectedRole.status === '启用'}
+                              disabled={!canEdit || session?.user.roleCode === selectedRole.code}
+                              disabledTitle="不能停用当前登录角色"
+                              label={`${selectedRole.name}启用状态`}
+                              onChange={() => setRoleStatus(selectedRole)}
+                            />
+                            <span>{selectedRole.status}</span>
+                          </span>
+                        ) : null}
+                        {selectedRole?.description ? (
+                          <span
+                            className="system-role-description"
+                            title={selectedRole.description}
+                          >
+                            {selectedRole.description}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="system-role-meta">
+                        <span>{selectedRole?.scope}</span>
+                        <span>
+                          {users.filter((user) => user.roles === selectedRole?.name).length} 人
+                        </span>
+                        <span>
+                          已选 {selectedMenuCount} 个菜单 · {selectedOperateCount} 项操作
+                        </span>
+                      </div>
+                    </div>
+                    <div className="system-role-actions">
+                      {roleEditing ? (
+                        <>
+                          <button
+                            className="btn"
+                            type="button"
+                            onClick={cancelRolePermissionEdit}
+                          >
+                            取消
+                          </button>
+                          <button
+                            className="btn primary"
+                            type="button"
+                            disabled={!canEdit || rolePermissionLoading || !rolePermissionDirty}
+                            onClick={saveRolePermissions}
+                          >
+                            <Save size={14} />
+                            保存
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          className="btn primary"
+                          type="button"
+                          disabled={!canEdit || rolePermissionLoading}
+                          onClick={() => setRoleEditing(true)}
+                        >
+                          <Pencil size={14} />
+                          编辑权限
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <button
-                    className="btn primary"
-                    type="button"
-                    style={{ marginLeft: 'auto' }}
-                    disabled={!canEdit}
-                    onClick={() => push('菜单权限已保存')}
-                  >
-                    保存权限
-                  </button>
-                </div>
-                <div className="data-table-wrap">
-                  <table className="data-table permission-table">
-                    <thead>
-                      <tr>
-                        <th>模块</th>
-                        <th>菜单</th>
-                        <th>路由</th>
-                        {roleOrder.map((role) => (
-                          <th key={role}>{roleShort[role]}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {menus.map((row) => (
-                        <tr key={row.id}>
-                          <td>{row.module}</td>
-                          <td className="strong">{row.menu}</td>
-                          <td>{row.path}</td>
-                          {roleOrder.map((role) => {
-                            const value = row.roles[role] ?? 'none'
+
+                  {rolePermissionLoading ? (
+                    <LoadingState />
+                  ) : (
+                    <div className="system-permission-list">
+                      {menuGroups.map(([module, rows]) => (
+                        <section className="system-permission-group" key={module}>
+                          <div className="system-permission-group-head">
+                            <ShieldCheck size={13} />
+                            <span>{module}</span>
+                          </div>
+                          {rows.map((menu) => {
+                            const viewChecked = rolePermissionKeys.has(menu.viewKey)
+                            const operateChecked = Boolean(
+                              menu.operateKey && rolePermissionKeys.has(menu.operateKey),
+                            )
                             return (
-                              <td key={role}>
-                                <button
-                                  className={`permission-cell ${value}`}
-                                  type="button"
-                                  disabled={!canEdit}
-                                  onClick={() => {
-                                    setMenus((current) =>
-                                      current.map((item) =>
-                                        item.id === row.id
-                                          ? {
-                                              ...item,
-                                              roles: {
-                                                ...item.roles,
-                                                [role]:
-                                                  value === 'none'
-                                                    ? 'view'
-                                                    : value === 'view'
-                                                      ? 'operate'
-                                                      : 'none',
-                                              },
-                                            }
-                                          : item,
-                                      ),
-                                    )
-                                  }}
+                              <div className="system-permission-row" key={menu.id}>
+                                <div className="system-permission-name">
+                                  <span>{menu.menu}</span>
+                                  <small>{menu.path}</small>
+                                </div>
+                                <label className="system-permission-check">
+                                  <input
+                                    type="checkbox"
+                                    checked={viewChecked}
+                                    disabled={!canEdit || !roleEditing}
+                                    onChange={() => toggleRoleView(menu)}
+                                  />
+                                  <span>查看</span>
+                                </label>
+                                <label
+                                  className={`system-permission-check ${
+                                    !menu.operateKey || !viewChecked ? 'disabled' : ''
+                                  }`}
                                 >
-                                  {value === 'none' ? '无' : value === 'view' ? '查看' : '操作'}
-                                </button>
-                              </td>
+                                  <input
+                                    type="checkbox"
+                                    checked={operateChecked}
+                                    disabled={
+                                      !canEdit ||
+                                      !roleEditing ||
+                                      !menu.operateKey ||
+                                      !viewChecked
+                                    }
+                                    onChange={() => toggleRoleOperate(menu)}
+                                  />
+                                  <span>操作</span>
+                                </label>
+                              </div>
                             )
                           })}
-                        </tr>
+                        </section>
                       ))}
-                    </tbody>
-                  </table>
+                    </div>
+                  )}
                 </div>
-              </>
+              </div>
             ) : null}
 
-            {section === 'fields' ? (
-              <>
-                <div className="filter-row">
-                  <div className="notice" style={{ padding: '6px 9px' }}>
-                    <LayoutPanelLeft size={14} />
-                    <span>字段可见、可编辑与必填规则由服务端能力控制。</span>
+            {section === 'org' ? (
+              <div className="system-org-layout">
+                <aside className="system-org-side">
+                  <div className="system-panel-head">
+                    <span>院区</span>
+                    <span className="system-tree-total">{orgCampuses.length} 个</span>
+                    <button
+                      className="icon-btn system-panel-add"
+                      type="button"
+                      title="新增院区"
+                      disabled={!canEdit}
+                      onClick={() =>
+                        setCampusEditor({ mode: 'new', name: '', enabled: true })
+                      }
+                    >
+                      <Plus size={14} />
+                    </button>
                   </div>
-                  <button
-                    className="btn primary"
-                    type="button"
-                    style={{ marginLeft: 'auto' }}
-                    disabled={!canEdit}
-                    onClick={() => push('字段控制已保存')}
-                  >
-                    保存配置
-                  </button>
-                </div>
-                <div className="data-table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>文书模块</th>
-                        <th>字段</th>
-                        <th>数据来源</th>
-                        <th>可见</th>
-                        <th>可编辑</th>
-                        <th>必填</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {fields.map((field) => (
-                        <tr key={field.id}>
-                          <td>{field.module}</td>
-                          <td className="strong">{field.field}</td>
-                          <td>
-                            <span className="tag blue">{field.source}</span>
-                          </td>
-                          <td>
-                            <Switch
-                              checked={field.visible}
-                              disabled={!canEdit}
-                              label={`${field.field}可见`}
-                              onChange={() =>
-                                setFields((current) =>
-                                  current.map((item) =>
-                                    item.id === field.id ? { ...item, visible: !item.visible } : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </td>
-                          <td>
-                            <Switch
-                              checked={field.editable}
-                              disabled={!canEdit}
-                              label={`${field.field}可编辑`}
-                              onChange={() =>
-                                setFields((current) =>
-                                  current.map((item) =>
-                                    item.id === field.id ? { ...item, editable: !item.editable } : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </td>
-                          <td>
-                            <Switch
-                              checked={field.required}
-                              disabled={!canEdit}
-                              label={`${field.field}必填`}
-                              onChange={() =>
-                                setFields((current) =>
-                                  current.map((item) =>
-                                    item.id === field.id ? { ...item, required: !item.required } : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            ) : null}
-
-            {section === 'dictionaries' ? (
-              <>
-                <div className="filter-row">
-                  <div className="search-field">
-                    <Search size={15} />
-                    <input
-                      className="input"
-                      placeholder="字典名称 / 编码"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </div>
-                  <select
-                    className="select"
-                    value={dictCategory}
-                    onChange={(event) => setDictCategory(event.target.value)}
-                  >
-                    <option value="all">全部字典分类</option>
-                    {Array.from(new Set(dictionary.map((item) => item.category))).map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
+                  <div className="system-org-campus-list">
+                    <button
+                      className={`system-tree-all ${
+                        orgCampusFilter === 'all' ? 'active' : ''
+                      }`}
+                      type="button"
+                      onClick={() => setOrgCampusFilter('all')}
+                    >
+                      <Building2 size={14} />
+                      <span>全部院区</span>
+                      <span className="system-tree-count">{orgDepartments.length}</span>
+                    </button>
+                    {orgCampuses.map((campus) => (
+                      <button
+                        key={campus.id}
+                        className={`system-tree-campus ${
+                          orgCampusFilter === campus.name ? 'active' : ''
+                        }`}
+                        type="button"
+                        onClick={() => setOrgCampusFilter(campus.name)}
+                      >
+                        <Building2 size={13} />
+                        <span>{campus.name}</span>
+                        {!campus.enabled ? (
+                          <span className="system-tree-disabled">停用</span>
+                        ) : null}
+                        <span className="system-tree-count">
+                          {
+                            orgDepartments.filter(
+                              (department) => department.campus === campus.name,
+                            ).length
+                          }
+                        </span>
+                      </button>
                     ))}
-                  </select>
-                  <button
-                    className="btn primary"
-                    type="button"
-                    style={{ marginLeft: 'auto' }}
-                    disabled={!canEdit}
-                    onClick={() => {
-                      setNewDict({ category: '文书模块', code: '', label: '', sort: '10' })
-                      setNewDictOpen(true)
+                  </div>
+                </aside>
+
+                <div className="system-user-main">
+                  <div className="system-user-toolbar">
+                    <div>
+                      <div className="system-org-title">
+                        {orgCampusFilter === 'all' ? '全部科室' : orgCampusFilter}
+                      </div>
+                      <div className="system-org-subtitle">
+                        {filteredOrgDepartments.length} 个科室
+                      </div>
+                    </div>
+                    {selectedCampus ? (
+                      <span className="system-org-actions">
+                        <button
+                          className="icon-btn"
+                          type="button"
+                          title="编辑院区"
+                          disabled={!canEdit}
+                          onClick={() =>
+                            setCampusEditor({
+                              mode: 'edit',
+                              id: selectedCampus.id,
+                              name: selectedCampus.name,
+                              enabled: selectedCampus.enabled,
+                            })
+                          }
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          className="icon-btn danger"
+                          type="button"
+                          title="删除院区"
+                          disabled={!canEdit}
+                          onClick={() => {
+                            const count = orgDepartments.filter(
+                              (department) =>
+                                department.campus === selectedCampus.name,
+                            ).length
+                            setDeleteTarget({
+                              kind: 'campus',
+                              id: selectedCampus.id,
+                              name: selectedCampus.name,
+                              blockedReason:
+                                count > 0
+                                  ? `该院区下仍有 ${count} 个科室，需先删除或迁移科室。`
+                                  : undefined,
+                            })
+                          }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </span>
+                    ) : null}
+                    <button
+                      className="btn primary"
+                      type="button"
+                      style={{ marginLeft: 'auto' }}
+                      disabled={!canEdit}
+                      onClick={() =>
+                        setDeptEditor({
+                          mode: 'new',
+                          campus: orgCampusFilter === 'all' ? campuses[0] ?? '' : orgCampusFilter,
+                          name: '',
+                          enabled: true,
+                        })
+                      }
+                    >
+                      <Plus size={14} />
+                      新增科室
+                    </button>
+                  </div>
+
+                  {filteredOrgDepartments.length === 0 ? (
+                    <EmptyState title="暂无科室" />
+                  ) : (
+                    <div className="data-table-wrap system-user-table-wrap">
+                      <table className="data-table system-user-table">
+                        <thead>
+                          <tr>
+                            <th>科室名称</th>
+                            <th>所属院区</th>
+                            <th>用户数</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pagedOrgDepartments.map((department) => (
+                            <tr key={department.id}>
+                              <td className="strong">{department.name}</td>
+                              <td>{department.campus}</td>
+                              <td>{deptUserCounts.get(department.name) ?? 0}</td>
+                              <td>
+                                <StatusTag value={department.enabled ? '启用' : '停用'} />
+                              </td>
+                              <td className="actions">
+                                <button
+                                  className="icon-btn"
+                                  type="button"
+                                  title="编辑科室"
+                                  disabled={!canEdit}
+                                  onClick={() =>
+                                    setDeptEditor({
+                                      mode: 'edit',
+                                      id: department.id,
+                                      campus: department.campus,
+                                      name: department.name,
+                                      enabled: department.enabled,
+                                    })
+                                  }
+                                >
+                                  <Pencil size={12} />
+                                </button>
+                                <button
+                                  className="icon-btn danger"
+                                  type="button"
+                                  title={
+                                    (deptUserCounts.get(department.name) ?? 0) > 0
+                                      ? '查看删除限制'
+                                      : '删除科室'
+                                  }
+                                  disabled={!canEdit}
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      kind: 'dept',
+                                      id: department.id,
+                                      name: department.name,
+                                      blockedReason:
+                                        (deptUserCounts.get(department.name) ?? 0) > 0
+                                          ? '该科室下仍有用户，需先调整用户科室。'
+                                          : undefined,
+                                    })
+                                  }
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                                <Switch
+                                  checked={department.enabled}
+                                  disabled={!canEdit}
+                                  label={`${department.name}启用状态`}
+                                  onChange={() => {
+                                    dataService
+                                      .saveOrgDepartment({
+                                        ...department,
+                                        enabled: !department.enabled,
+                                      })
+                                      .then(setOrgDepartments)
+                                      .then(() =>
+                                        push(
+                                          department.enabled
+                                            ? '科室已停用'
+                                            : '科室已启用',
+                                        ),
+                                      )
+                                      .catch((reason) =>
+                                        push(
+                                          reason instanceof Error ? reason.message : '操作失败',
+                                        ),
+                                      )
+                                  }}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <TableFooter
+                    total={filteredOrgDepartments.length}
+                    page={orgPage}
+                    pageSize={orgPageSize}
+                    onPageChange={setOrgPage}
+                    onPageSizeChange={(nextPageSize) => {
+                      setOrgPageSize(nextPageSize)
+                      setOrgPage(1)
                     }}
-                  >
-                    新增字典项
-                  </button>
+                  />
                 </div>
-                {filteredDictionary.length === 0 ? (
-                  <EmptyState title="暂无字典项" />
-                ) : (
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>分类</th>
-                          <th>编码</th>
-                          <th>名称</th>
-                          <th>排序</th>
-                          <th>状态</th>
-                          <th>操作</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredDictionary.map((item) => (
-                          <tr key={item.id}>
-                            <td>{item.category}</td>
-                            <td className="strong">{item.code}</td>
-                            <td>{item.label}</td>
-                            <td>{item.sort}</td>
-                            <td>
-                              <Switch
-                                checked={item.enabled}
-                                disabled={!canEdit}
-                                label={`${item.label}启用状态`}
-                                onChange={() =>
-                                  setDictionary((current) =>
-                                    current.map((row) =>
-                                      row.id === item.id ? { ...row, enabled: !row.enabled } : row,
-                                    ),
-                                  )
-                                }
-                              />
-                            </td>
-                            <td className="actions">
-                              <button
-                                className="btn sm"
-                                type="button"
-                                disabled={!canEdit}
-                                onClick={() => setDictTarget(item)}
-                              >
-                                编辑
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
+              </div>
             ) : null}
-
-            {section === 'audit' ? (
-              <>
-                <div className="filter-row">
-                  <div className="search-field">
-                    <Search size={15} />
-                    <input
-                      className="input"
-                      placeholder="操作人 / 动作 / 对象 / 模块"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </div>
-                  <span className="muted-text" style={{ marginLeft: 'auto' }}>
-                    共 {filteredAudit.length} 条记录
-                  </span>
-                </div>
-                {filteredAudit.length === 0 ? (
-                  <EmptyState title="暂无操作日志" />
-                ) : (
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>操作时间</th>
-                          <th>操作人</th>
-                          <th>角色</th>
-                          <th>模块</th>
-                          <th>动作</th>
-                          <th>对象</th>
-                          <th>结果</th>
-                          <th>IP</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredAudit.map((log) => (
-                          <tr key={log.id}>
-                            <td>{log.time}</td>
-                            <td className="strong">{log.operator}</td>
-                            <td>{log.role}</td>
-                            <td>{log.module}</td>
-                            <td>{log.action}</td>
-                            <td>{log.object}</td>
-                            <td>
-                              <StatusTag value={log.result} />
-                            </td>
-                            <td>{log.ip}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            ) : null}
-
-            {section === 'login' ? (
-              <>
-                <div className="filter-row">
-                  <div className="search-field">
-                    <Search size={15} />
-                    <input
-                      className="input"
-                      placeholder="姓名 / 账号 / IP"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </div>
-                  <select
-                    className="select"
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                  >
-                    <option value="all">全部结果</option>
-                    <option value="成功">成功</option>
-                    <option value="拒绝">拒绝</option>
-                  </select>
-                </div>
-                {filteredLogin.length === 0 ? (
-                  <EmptyState title="暂无登录日志" />
-                ) : (
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>登录时间</th>
-                          <th>账号</th>
-                          <th>姓名</th>
-                          <th>入口</th>
-                          <th>结果</th>
-                          <th>IP</th>
-                          <th>退出时间</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredLogin.map((log) => (
-                          <tr key={log.id}>
-                            <td>{log.time}</td>
-                            <td className="strong">{log.account}</td>
-                            <td>{log.name}</td>
-                            <td>{log.channel}</td>
-                            <td>
-                              <StatusTag value={log.result} />
-                            </td>
-                            <td>{log.ip}</td>
-                            <td>{log.logoutTime ?? '-'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            ) : null}
-          </>
+          </div>
         )}
       </section>
 
       <Modal
         open={Boolean(bindTarget)}
-        title="绑定角色"
+        title="分配角色"
         onClose={() => setBindTarget(null)}
         footer={
           <>
@@ -742,13 +1260,20 @@ export function SystemPage() {
               type="button"
               onClick={() => {
                 if (!bindTarget) return
-                setUsers((current) =>
-                  current.map((user) =>
-                    user.id === bindTarget.id ? { ...user, roles: bindRole } : user,
-                  ),
-                )
-                push('用户角色已更新')
-                setBindTarget(null)
+                dataService
+                  .assignSystemUserRole(bindTarget.id, bindRole)
+                  .then(() => {
+                    setUsers((current) =>
+                      current.map((user) =>
+                        user.id === bindTarget.id ? { ...user, roles: bindRole } : user,
+                      ),
+                    )
+                    push('用户角色已更新')
+                    setBindTarget(null)
+                  })
+                  .catch((reason) =>
+                    push(reason instanceof Error ? reason.message : '保存失败'),
+                  )
               }}
             >
               保存
@@ -767,27 +1292,23 @@ export function SystemPage() {
               </div>
               <div>
                 <span>科室</span>
-                <strong>{bindTarget.dept}</strong>
+                <strong>
+                  {bindTarget.campus} / {bindTarget.dept}
+                </strong>
               </div>
             </div>
             <label className="form-field">
-              <span>业务角色</span>
-              <select className="select" value={bindRole} onChange={(event) => setBindRole(event.target.value)}>
-                {roles.length ? (
-                  roles.map((role) => (
-                    <option key={role.code} value={role.name}>
-                      {role.name}
-                    </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="科室·住院医师">科室·住院医师</option>
-                    <option value="科室·门诊接诊医师">科室·门诊接诊医师</option>
-                    <option value="质控办·主任">质控办·主任</option>
-                    <option value="病案室·病历质检员">病案室·病历质检员</option>
-                    <option value="信息科·系统管理员">信息科·系统管理员</option>
-                  </>
-                )}
+              <span>角色</span>
+              <select
+                className="select"
+                value={bindRole}
+                onChange={(event) => setBindRole(event.target.value)}
+              >
+                {roles.map((role) => (
+                  <option key={role.code} value={role.name}>
+                    {role.roleNo} {role.name}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -795,124 +1316,205 @@ export function SystemPage() {
       </Modal>
 
       <Modal
-        open={Boolean(roleTarget)}
-        title="角色权限"
-        onClose={() => setRoleTarget(null)}
+        open={Boolean(roleEditor)}
+        title={roleEditor ? `新增角色 · ${roleEditor.scope}` : '新增角色'}
+        onClose={() => setRoleEditor(null)}
         footer={
-          <button className="btn" type="button" onClick={() => setRoleTarget(null)}>
-            关闭
-          </button>
+          <>
+            <button className="btn" type="button" onClick={() => setRoleEditor(null)}>
+              取消
+            </button>
+            <button className="btn primary" type="button" onClick={saveRole}>
+              保存
+            </button>
+          </>
         }
       >
-        {roleTarget ? (
-          <div className="detail-stack">
-            <div className="detail-summary">
-              <div>
-                <span>角色</span>
-                <strong>{roleTarget.name}</strong>
-              </div>
-              <div>
-                <span>工作台</span>
-                <strong>{roleTarget.scope}</strong>
-              </div>
+        {roleEditor ? (
+          <div className="form-grid">
+            <div className="form-field full">
+              <span>所属工作台</span>
+              <div className="system-readonly-value">{roleEditor.scope}</div>
             </div>
-            <div className="permission-list">
-              {rolePermissionCopy[roleTarget.code].map((item) => (
-                <span key={item} className="tag blue">
-                  {item}
-                </span>
-              ))}
+            <label className="form-field full">
+              <span>角色名称</span>
+              <input
+                className="input"
+                value={roleEditor.name}
+                placeholder="例如：质控办·副主任"
+                onChange={(event) =>
+                  setRoleEditor({ ...roleEditor, name: event.target.value })
+                }
+              />
+            </label>
+            <label className="form-field full">
+              <span>角色说明</span>
+              <textarea
+                className="input"
+                rows={3}
+                value={roleEditor.description}
+                placeholder="说明该角色的业务职责"
+                onChange={(event) =>
+                  setRoleEditor({ ...roleEditor, description: event.target.value })
+                }
+              />
+            </label>
+            <div className="form-field full">
+              <span>状态</span>
+              <span className="system-inline-switch">
+                <Switch
+                  checked={roleEditor.status === '启用'}
+                  label="角色启用状态"
+                  onChange={() =>
+                    setRoleEditor({
+                      ...roleEditor,
+                      status: roleEditor.status === '启用' ? '停用' : '启用',
+                    })
+                  }
+                />
+                <span>{roleEditor.status}</span>
+              </span>
             </div>
           </div>
         ) : null}
       </Modal>
 
       <Modal
-        open={Boolean(dictTarget) || newDictOpen}
-        title={dictTarget ? '编辑字典项' : '新增字典项'}
-        onClose={() => {
-          setDictTarget(null)
-          setNewDictOpen(false)
-        }}
+        open={Boolean(deptEditor)}
+        title={deptEditor?.mode === 'new' ? '新增科室' : '编辑科室'}
+        onClose={() => setDeptEditor(null)}
         footer={
           <>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                setDictTarget(null)
-                setNewDictOpen(false)
-              }}
-            >
+            <button className="btn" type="button" onClick={() => setDeptEditor(null)}>
               取消
             </button>
-            <button
-              className="btn primary"
-              type="button"
-              onClick={() => {
-                if (dictTarget) {
-                  push('字典项已保存')
-                  setDictTarget(null)
-                  return
-                }
-                if (!newDict.code.trim() || !newDict.label.trim()) {
-                  push('请填写编码和名称')
-                  return
-                }
-                setDictionary((current) => [
-                  ...current,
-                  {
-                    id: `dict-${Date.now()}`,
-                    category: newDict.category,
-                    code: newDict.code.trim(),
-                    label: newDict.label.trim(),
-                    sort: Number(newDict.sort) || 10,
-                    enabled: true,
-                  },
-                ])
-                push('字典项已新增')
-                setNewDictOpen(false)
-              }}
-            >
+            <button className="btn primary" type="button" onClick={saveDepartment}>
               保存
             </button>
           </>
         }
       >
-        <div className="form-grid">
-          <label className="form-field">
-            <span>分类</span>
-            <input
-              className="input"
-              value={dictTarget?.category ?? newDict.category}
-              onChange={(event) => setNewDict({ ...newDict, category: event.target.value })}
-            />
-          </label>
-          <label className="form-field">
-            <span>编码</span>
-            <input
-              className="input"
-              value={dictTarget?.code ?? newDict.code}
-              onChange={(event) => setNewDict({ ...newDict, code: event.target.value })}
-            />
-          </label>
-          <label className="form-field full">
-            <span>名称</span>
-            <input
-              className="input"
-              value={dictTarget?.label ?? newDict.label}
-              onChange={(event) => setNewDict({ ...newDict, label: event.target.value })}
-            />
-          </label>
-          <label className="form-field">
-            <span>排序</span>
-            <input
-              className="input"
-              value={dictTarget?.sort ?? newDict.sort}
-              onChange={(event) => setNewDict({ ...newDict, sort: event.target.value })}
-            />
-          </label>
-        </div>
+        {deptEditor ? (
+          <div className="form-grid">
+            <label className="form-field">
+              <span>所属院区</span>
+              <select
+                className="select"
+                value={deptEditor.campus}
+                onChange={(event) =>
+                  setDeptEditor({ ...deptEditor, campus: event.target.value })
+                }
+              >
+                {orgCampuses.map((campus) => (
+                  <option key={campus.id} value={campus.name}>
+                    {campus.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="form-field">
+              <span>科室名称</span>
+              <input
+                className="input"
+                value={deptEditor.name}
+                onChange={(event) =>
+                  setDeptEditor({ ...deptEditor, name: event.target.value })
+                }
+              />
+            </label>
+            <div className="form-field full">
+              <span>状态</span>
+              <span className="system-inline-switch">
+                <Switch
+                  checked={deptEditor.enabled}
+                  label="科室启用状态"
+                  onChange={() =>
+                    setDeptEditor({ ...deptEditor, enabled: !deptEditor.enabled })
+                  }
+                />
+                <span>{deptEditor.enabled ? '启用' : '停用'}</span>
+              </span>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(campusEditor)}
+        title={campusEditor?.mode === 'new' ? '新增院区' : '编辑院区'}
+        onClose={() => setCampusEditor(null)}
+        footer={
+          <>
+            <button className="btn" type="button" onClick={() => setCampusEditor(null)}>
+              取消
+            </button>
+            <button className="btn primary" type="button" onClick={saveCampus}>
+              保存
+            </button>
+          </>
+        }
+      >
+        {campusEditor ? (
+          <div className="form-grid">
+            <label className="form-field full">
+              <span>院区名称</span>
+              <input
+                className="input"
+                value={campusEditor.name}
+                onChange={(event) =>
+                  setCampusEditor({ ...campusEditor, name: event.target.value })
+                }
+              />
+            </label>
+            <div className="form-field full">
+              <span>状态</span>
+              <span className="system-inline-switch">
+                <Switch
+                  checked={campusEditor.enabled}
+                  label="院区启用状态"
+                  onChange={() =>
+                    setCampusEditor({
+                      ...campusEditor,
+                      enabled: !campusEditor.enabled,
+                    })
+                  }
+                />
+                <span>{campusEditor.enabled ? '启用' : '停用'}</span>
+              </span>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget?.kind === 'campus' ? '删除院区' : '删除科室'}
+        onClose={() => setDeleteTarget(null)}
+        footer={
+          <>
+            <button className="btn" type="button" onClick={() => setDeleteTarget(null)}>
+              取消
+            </button>
+            <button
+              className="btn danger"
+              type="button"
+              disabled={Boolean(deleteTarget?.blockedReason)}
+              onClick={confirmDelete}
+            >
+              删除
+            </button>
+          </>
+        }
+      >
+        {deleteTarget ? (
+          <div className="system-delete-confirm">
+            <p>
+              确认删除{deleteTarget.kind === 'campus' ? '院区' : '科室'}
+              <strong>「{deleteTarget.name}」</strong>？
+            </p>
+            {deleteTarget.blockedReason ? <p>{deleteTarget.blockedReason}</p> : null}
+          </div>
+        ) : null}
       </Modal>
     </div>
   )

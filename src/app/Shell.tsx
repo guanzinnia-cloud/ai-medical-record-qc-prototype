@@ -46,9 +46,16 @@ function homeFor(session: AuthSession) {
   return session.menus.find((menu) => menu.key === 'qc-overview')?.path ?? session.menus[0]?.path
 }
 
+function localDateKey(value: Date = new Date()) {
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
+}
+
 function resolveMenu(session: AuthSession, pathname: string): MenuItem | undefined {
   const systemMenu = session.menus.find((menu) => menu.key === 'system')
   if (systemMenu && pathname.startsWith('/qc/system/')) return systemMenu
+  const scheduledMenu = session.menus.find((menu) => menu.key === 'qc-scheduled')
+  if (scheduledMenu && pathname.startsWith('/qc/scheduled-runs/')) return scheduledMenu
   return [...session.menus]
     .sort((a, b) => b.path.length - a.path.length)
     .find((menu) => pathname === menu.path || pathname.startsWith(`${menu.path}/`))
@@ -71,6 +78,18 @@ function resolveTab(session: AuthSession, pathname: string): WorkspaceTab {
       label: `病历 ${qcRecordMatch[1]}`,
       path: pathname,
       closable: true,
+    }
+  }
+  const scheduledRunMatch = pathname.match(/^\/qc\/scheduled-runs\/([^/]+)/)
+  if (scheduledRunMatch) {
+    const scheduledMenu = session.menus.find((menu) => menu.key === 'qc-scheduled')
+    if (scheduledMenu) {
+      return {
+        key: scheduledMenu.key,
+        label: scheduledMenu.label,
+        path: scheduledMenu.path,
+        closable: true,
+      }
     }
   }
   const menu = resolveMenu(session, pathname)
@@ -96,6 +115,7 @@ export function Shell() {
   const location = useLocation()
   const [tabs, setTabs] = useState<WorkspaceTab[]>([])
   const [messageBadge, setMessageBadge] = useState(0)
+  const [scheduledBadge, setScheduledBadge] = useState(0)
 
   const currentTab = useMemo(
     () => (session ? resolveTab(session, location.pathname) : null),
@@ -154,6 +174,24 @@ export function Shell() {
     return () => window.removeEventListener('qc:messages-changed', refresh)
   }, [session])
 
+  useEffect(() => {
+    if (session?.workbench !== 'management') return
+    const refresh = () => {
+      dataService
+        .listScheduledRuns()
+        .then((runs) => {
+          const today = localDateKey()
+          setScheduledBadge(
+            runs.filter((run) => run.scheduledAt.slice(0, 10) === today).length,
+          )
+        })
+        .catch(() => undefined)
+    }
+    refresh()
+    window.addEventListener('qc:scheduled-runs-changed', refresh)
+    return () => window.removeEventListener('qc:scheduled-runs-changed', refresh)
+  }, [session])
+
   if (!session || !currentTab) return null
 
   const closeTab = (tab: WorkspaceTab) => {
@@ -187,7 +225,7 @@ export function Shell() {
           <div className="user-chip">
             <span className="avatar">{session.user.name.slice(0, 1)}</span>
             <span>
-              {session.user.deptName} {session.user.name} · {roleSuffix}
+              {session.user.name} · {session.user.deptName} · {roleSuffix}
             </span>
           </div>
           <button
@@ -211,6 +249,12 @@ export function Shell() {
             {session.menus.map((menu) => {
               const Icon = iconMap[menu.icon as keyof typeof iconMap] ?? FileText
               const active = activeMenu?.key === menu.key
+              const badge =
+                menu.key === 'doctor-messages'
+                  ? messageBadge
+                  : menu.key === 'qc-scheduled'
+                    ? scheduledBadge
+                    : menu.badge
               return (
                 <button
                   key={menu.key}
@@ -220,12 +264,8 @@ export function Shell() {
                 >
                   <Icon size={16} />
                   <span>{menu.label}</span>
-                  {(menu.key === 'doctor-messages' ? messageBadge : menu.badge) ? (
-                    <span className="menu-badge">
-                      {menu.key === 'doctor-messages' ? messageBadge : menu.badge}
-                    </span>
-                  ) : null}
-                  {active && !(menu.key === 'doctor-messages' ? messageBadge : menu.badge) ? (
+                  {badge ? <span className="menu-badge">{badge}</span> : null}
+                  {active && !badge ? (
                     <ChevronRight size={13} style={{ marginLeft: 'auto' }} />
                   ) : null}
                 </button>
