@@ -776,6 +776,13 @@
   line-height: 1.4;
 }
 
+.tree-empty {
+  padding: 6px 8px 6px 20px;
+  color: var(--text-weak);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
 .tree-node {
   width: 100%;
   min-height: 31px;

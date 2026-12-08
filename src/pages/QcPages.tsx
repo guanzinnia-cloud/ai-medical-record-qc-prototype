@@ -4700,21 +4700,23 @@ function QcDocumentTree({
         <summary className="tree-disclosure-toggle">本次记录</summary>
         <div className="tree-disclosure-children">{renderDocs(current)}</div>
       </details>
-      {historyGroups.length > 0 ? (
-        <details className="tree-disclosure level-1 tree-group">
-          <summary className="tree-disclosure-toggle">历史资料</summary>
-          <div className="tree-disclosure-children">
-            {historyGroups.map(([visitKey, docs]) => (
+      <details className="tree-disclosure level-1 tree-group">
+        <summary className="tree-disclosure-toggle">历史资料</summary>
+        <div className="tree-disclosure-children">
+          {historyGroups.length > 0 ? (
+            historyGroups.map(([visitKey, docs]) => (
               <details className="tree-disclosure level-2 tree-visit" key={visitKey}>
                 <summary className="tree-disclosure-toggle">
                   {docs[0]?.visitTime} · {docs[0]?.dept} · {visitKey}
                 </summary>
                 <div className="tree-disclosure-children">{renderDocs(docs)}</div>
               </details>
-            ))}
-          </div>
-        </details>
-      ) : null}
+            ))
+          ) : (
+            <div className="tree-empty">暂无历史资料</div>
+          )}
+        </div>
+      </details>
     </div>
   )
 }

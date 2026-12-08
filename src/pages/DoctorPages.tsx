@@ -2355,14 +2355,14 @@ export function DoctorRecordPage() {
               >
                 {renderDocumentCategories(currentDocuments, 'current')}
               </TreeDisclosure>
-              {historyVisits.length > 0 ? (
-                <TreeDisclosure
-                  className="tree-group"
-                  label="历史资料"
-                  level={1}
-                  defaultOpen={false}
-                >
-                  {historyVisits.map((visit) => (
+              <TreeDisclosure
+                className="tree-group"
+                label="历史资料"
+                level={1}
+                defaultOpen={false}
+              >
+                {historyVisits.length > 0 ? (
+                  historyVisits.map((visit) => (
                     <TreeDisclosure
                       className="tree-visit"
                       key={visit.key}
@@ -2376,9 +2376,11 @@ export function DoctorRecordPage() {
                     >
                       {renderDocumentCategories(visit.docs, `history-${visit.key}`, true)}
                     </TreeDisclosure>
-                  ))}
-                </TreeDisclosure>
-              ) : null}
+                  ))
+                ) : (
+                  <div className="tree-empty">暂无历史资料</div>
+                )}
+              </TreeDisclosure>
             </div>
           </div>
         </section>
