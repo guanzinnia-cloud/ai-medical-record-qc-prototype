@@ -31,7 +31,7 @@ import {
   getPaginationRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth, useToast } from '../app/AppProviders'
 import {
@@ -44,6 +44,13 @@ import {
   StatusTag,
 } from '../components/ui'
 import { dataService } from '../services/dataService'
+import {
+  doctorStatusLabel,
+  rectificationRoundIntro,
+  rectificationStatusLabel,
+  resolveDoctorMainStatus,
+} from '../services/patientStatus'
+import type { DoctorStatusLabel } from '../services/patientStatus'
 import type {
   DocumentCategory,
   DocumentField,
@@ -53,6 +60,7 @@ import type {
   PatientVisit,
   QcEvidence,
   QcIssue,
+  QcRule,
   QcTask,
   RectificationMessage,
   TemplateItem,
@@ -274,15 +282,6 @@ function issueSourceLabel(issue: QcIssue): DocumentField['source'] {
   return '本次记录'
 }
 
-const evidenceCategoryOrder: EvidenceCategory[] = [
-  '病历文书',
-  '检验',
-  '检查',
-  '病理',
-  '病案首页',
-  '规则依据',
-]
-
 function evidenceCategory(source: {
   directory: string
   category?: string
@@ -333,87 +332,255 @@ function defaultPatientPageSize() {
   return window.matchMedia('(min-width: 1280px)').matches ? 20 : 10
 }
 
+type DoctorPatientSort = 'visitTime' | 'latestQc' | 'scoreAsc' | 'highDesc'
+
+const doctorRecordStatusFilters: Array<'all' | DoctorStatusLabel> = [
+  'all',
+  '未提交',
+  '已提交',
+  '待整改',
+  '已整改待复核',
+  '已申诉待复核',
+]
+
+const doctorQcStatusFilters: Array<'all' | PatientVisit['qcStatus']> = [
+  'all',
+  'not_run',
+  'queued',
+  'running',
+  'done',
+  'failed',
+  'cancelled',
+]
+
 export function DoctorPatientsPage() {
   const { session } = useAuth()
   const { push } = useToast()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [patients, setPatients] = useState<PatientVisit[]>([])
+  const [messages, setMessages] = useState<RectificationMessage[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [submitStatus, setSubmitStatus] = useState('all')
-  const [archiveStatus, setArchiveStatus] = useState('all')
-  const [qcStatus, setQcStatus] = useState('all')
+  const [search, setSearch] = useState(searchParams.get('q') ?? '')
+  const [archiveTab, setArchiveTab] = useState<'active' | 'archived'>(
+    searchParams.get('tab') === 'archived' ? 'archived' : 'active',
+  )
+  const [recordStatus, setRecordStatus] = useState<'all' | DoctorStatusLabel>(() => {
+    const initial = searchParams.get('status')
+    return doctorRecordStatusFilters.includes(initial as 'all' | DoctorStatusLabel)
+      ? (initial as 'all' | DoctorStatusLabel)
+      : 'all'
+  })
+  const [qcStatus, setQcStatus] = useState<'all' | PatientVisit['qcStatus']>(() => {
+    const initial = searchParams.get('qc')
+    return doctorQcStatusFilters.includes(initial as 'all' | PatientVisit['qcStatus'])
+      ? (initial as 'all' | PatientVisit['qcStatus'])
+      : 'all'
+  })
+  const [visitDateFrom, setVisitDateFrom] = useState(searchParams.get('from') ?? '')
+  const [visitDateTo, setVisitDateTo] = useState(searchParams.get('to') ?? '')
+  const [sort, setSort] = useState<DoctorPatientSort>(() => {
+    const initial = searchParams.get('sort')
+    return initial === 'latestQc' || initial === 'scoreAsc' || initial === 'highDesc'
+      ? initial
+      : 'visitTime'
+  })
   const [rowSelection, setRowSelection] = useState({})
+  const [batchMode, setBatchMode] = useState<'submit' | 'qc' | null>(null)
   const [pagination, setPagination] = useState(() => ({
-    pageIndex: 0,
-    pageSize: defaultPatientPageSize(),
+    pageIndex: Math.max(0, (Number(searchParams.get('page')) || 1) - 1),
+    pageSize: Number(searchParams.get('pageSize')) || defaultPatientPageSize(),
   }))
-  const [batchOpen, setBatchOpen] = useState(false)
+  const [batchSubmitOpen, setBatchSubmitOpen] = useState(false)
+  const [batchQcOpen, setBatchQcOpen] = useState(false)
   const [unlockTarget, setUnlockTarget] = useState<PatientVisit | null>(null)
   const [unlockReason, setUnlockReason] = useState('')
   const [unlockConfirm, setUnlockConfirm] = useState<PatientVisit | null>(null)
+  const tableWrapRef = useRef<HTMLDivElement>(null)
+  const filterSignature = [
+    search,
+    archiveTab,
+    recordStatus,
+    qcStatus,
+    visitDateFrom,
+    visitDateTo,
+    sort,
+  ].join('|')
+  const previousFilterSignatureRef = useRef(filterSignature)
   const doctorColumnLabel = session?.user.visitScope === 'outpatient' ? '接诊医师' : '经治医师'
   const visitTimeLabel = session?.user.visitScope === 'outpatient' ? '就诊时间' : '入院时间'
 
   const load = () => {
     setLoading(true)
     setError('')
-    dataService
-      .listPatients()
-      .then(setPatients)
+    Promise.all([dataService.listPatients(), dataService.listMessages()])
+      .then(([nextPatients, nextMessages]) => {
+        setPatients(nextPatients)
+        setMessages(nextMessages)
+      })
       .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
       .finally(() => setLoading(false))
   }
 
   useEffect(load, [])
   useEffect(() => {
+    if (previousFilterSignatureRef.current === filterSignature) return
+    previousFilterSignatureRef.current = filterSignature
+    setRowSelection({})
+    setBatchMode(null)
     setPagination((current) =>
       current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
     )
-  }, [search, submitStatus, archiveStatus, qcStatus])
+  }, [filterSignature])
+
+  useEffect(() => {
+    setRowSelection({})
+  }, [pagination.pageIndex, pagination.pageSize])
+
+  const latestRoundByLsh = useMemo(() => {
+    const byLsh = new Map<string, RectificationMessage>()
+    messages
+      .slice()
+      .sort((a, b) => b.roundNo - a.roundNo || b.feedbackTime.localeCompare(a.feedbackTime))
+      .forEach((message) => {
+        if (!byLsh.has(message.lsh)) byLsh.set(message.lsh, message)
+      })
+    return byLsh
+  }, [messages])
 
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase()
-    return patients.filter((patient) => {
-      const matchesKeyword =
-        !keyword ||
-        patient.name.toLowerCase().includes(keyword) ||
-        patient.lsh.toLowerCase().includes(keyword) ||
-        patient.admissionNo?.toLowerCase().includes(keyword)
+    const matchesVisitDate = (patient: PatientVisit) => {
+      if (!visitDateFrom && !visitDateTo) return true
+      const date = patient.visitTime.slice(0, 10)
       return (
-        matchesKeyword &&
-        (submitStatus === 'all' || patient.submitStatus === submitStatus) &&
-        (archiveStatus === 'all' || patient.archiveStatus === archiveStatus) &&
-        (qcStatus === 'all' || patient.qcStatus === qcStatus)
+        (!visitDateFrom || date >= visitDateFrom) &&
+        (!visitDateTo || date <= visitDateTo)
       )
+    }
+    return patients
+      .filter((patient) => {
+        const latestRound = latestRoundByLsh.get(patient.lsh)
+        const matchesKeyword =
+          !keyword ||
+          patient.name.toLowerCase().includes(keyword) ||
+          patient.lsh.toLowerCase().includes(keyword)
+        const matchesArchiveTab =
+          archiveTab === 'archived'
+            ? patient.archiveStatus === 'archived'
+            : patient.archiveStatus !== 'archived'
+        return (
+          matchesKeyword &&
+          matchesArchiveTab &&
+          (recordStatus === 'all' ||
+            doctorStatusLabel(patient, latestRound) === recordStatus) &&
+          (qcStatus === 'all' || patient.qcStatus === qcStatus) &&
+          matchesVisitDate(patient)
+        )
+      })
+      .sort((a, b) => {
+        if (sort === 'latestQc') {
+          return (
+            (b.latestQcTime ?? '').localeCompare(a.latestQcTime ?? '') ||
+            b.visitTime.localeCompare(a.visitTime)
+          )
+        }
+        if (sort === 'scoreAsc') {
+          return (a.score ?? 101) - (b.score ?? 101)
+        }
+        if (sort === 'highDesc') {
+          return b.highCount - a.highCount || (b.score ?? 0) - (a.score ?? 0)
+        }
+        return b.visitTime.localeCompare(a.visitTime)
+      })
+  }, [
+    patients,
+    latestRoundByLsh,
+    search,
+    archiveTab,
+    recordStatus,
+    qcStatus,
+    visitDateFrom,
+    visitDateTo,
+    sort,
+  ])
+
+  const buildReturnPath = () => {
+    const params = new URLSearchParams({
+      q: search,
+      tab: archiveTab,
+      status: recordStatus,
+      qc: qcStatus,
+      from: visitDateFrom,
+      to: visitDateTo,
+      sort,
+      page: String(pagination.pageIndex + 1),
+      pageSize: String(pagination.pageSize),
     })
-  }, [patients, search, submitStatus, archiveStatus, qcStatus])
+    return `/doctor/patients?${params.toString()}`
+  }
+
+  const openRecord = (lsh: string) => {
+    const returnPath = buildReturnPath()
+    sessionStorage.setItem(
+      `doctor-patients-scroll:${returnPath}`,
+      String(tableWrapRef.current?.scrollTop ?? 0),
+    )
+    navigate(`/doctor/records/${lsh}?returnTo=${encodeURIComponent(returnPath)}`)
+  }
+
+  const scrollKey = `doctor-patients-scroll:${buildReturnPath()}`
+  useEffect(() => {
+    if (loading) return
+    const saved = sessionStorage.getItem(scrollKey)
+    if (!saved) return
+    const top = Number(saved)
+    if (!Number.isFinite(top)) return
+    requestAnimationFrame(() => {
+      tableWrapRef.current?.scrollTo({ top, behavior: 'auto' })
+    })
+  }, [loading, scrollKey])
 
   const columnHelper = createColumnHelper<PatientVisit>()
   const columns = useMemo(
     () => [
-      columnHelper.display({
-        id: 'select',
-        header: ({ table }) => (
-          <input
-            type="checkbox"
-            aria-label="选择全部"
-            checked={table.getIsAllPageRowsSelected()}
-            disabled={filtered.length === 0}
-            onChange={table.getToggleAllPageRowsSelectedHandler()}
-          />
-        ),
-        cell: ({ row }) => (
-          <input
-            type="checkbox"
-            aria-label={`选择${row.original.name}`}
-            checked={row.getIsSelected()}
-            disabled={!row.getCanSelect()}
-            onChange={row.getToggleSelectedHandler()}
-          />
-        ),
-      }),
+      ...(archiveTab === 'active'
+        ? [
+            columnHelper.display({
+              id: 'select',
+              header: ({ table }) => (
+                <input
+                  type="checkbox"
+                  aria-label="选择全部"
+                  checked={
+                    table
+                      .getRowModel()
+                      .rows.filter((row) => row.getCanSelect())
+                      .every((row) => row.getIsSelected()) &&
+                    table.getRowModel().rows.some((row) => row.getCanSelect())
+                  }
+                  disabled={!batchMode || !table.getRowModel().rows.some((row) => row.getCanSelect())}
+                  onChange={(event) => {
+                    table
+                      .getRowModel()
+                      .rows.filter((row) => row.getCanSelect())
+                      .forEach((row) => row.toggleSelected(event.target.checked))
+                  }}
+                />
+              ),
+              cell: ({ row }) => (
+                <input
+                  type="checkbox"
+                  aria-label={`选择${row.original.name}`}
+                  checked={row.getIsSelected()}
+                  disabled={!row.getCanSelect()}
+                  onChange={row.getToggleSelectedHandler()}
+                />
+              ),
+            }),
+          ]
+        : []),
       columnHelper.accessor('lsh', {
         header: '流水号',
         cell: (info) => <span className="strong">{info.getValue()}</span>,
@@ -430,16 +597,13 @@ export function DoctorPatientsPage() {
         header: visitTimeLabel,
         cell: (info) => info.getValue(),
       }),
-      columnHelper.accessor('submitStatus', {
-        header: '提交状态',
-        cell: (info) => (
-          <StatusTag value={info.getValue() === 'submitted' ? '已提交' : '未提交'} />
-        ),
-      }),
-      columnHelper.accessor('archiveStatus', {
-        header: '归档状态',
-        cell: (info) => (
-          <StatusTag value={info.getValue() === 'archived' ? '已归档' : '待归档'} />
+      columnHelper.display({
+        id: 'recordStatus',
+        header: '病历状态',
+        cell: ({ row }) => (
+          <StatusTag
+            value={doctorStatusLabel(row.original, latestRoundByLsh.get(row.original.lsh))}
+          />
         ),
       }),
       columnHelper.accessor('qcStatus', {
@@ -447,6 +611,7 @@ export function DoctorPatientsPage() {
         cell: (info) => {
           const labels: Record<PatientVisit['qcStatus'], string> = {
             not_run: '未质控',
+            queued: '排队中',
             running: '质控中',
             done: '已质控',
             failed: '质控失败',
@@ -455,8 +620,12 @@ export function DoctorPatientsPage() {
           return <StatusTag value={labels[info.getValue()]} />
         },
       }),
+      columnHelper.accessor('latestQcTime', {
+        header: '最新质控时间',
+        cell: (info) => info.getValue() ?? '-',
+      }),
       columnHelper.accessor('score', {
-        header: 'AI质控得分',
+        header: '质控得分',
         cell: (info) => (info.getValue() ?? '-'),
       }),
       columnHelper.accessor('highCount', {
@@ -473,14 +642,18 @@ export function DoctorPatientsPage() {
         header: '操作',
         cell: ({ row }) => {
           const unlockable =
+            archiveTab === 'active' &&
             row.original.archiveStatus !== 'archived' &&
-            ['已提交待质控', '待处理', '待归档'].includes(row.original.processStatus)
+            resolveDoctorMainStatus(
+              row.original,
+              latestRoundByLsh.get(row.original.lsh),
+            ) === '已提交'
           return (
             <div className="row-actions">
               <button
                 className="btn sm"
                 type="button"
-                onClick={() => navigate(`/doctor/records/${row.original.lsh}`)}
+                onClick={() => openRecord(row.original.lsh)}
               >
                 查看质控详情
               </button>
@@ -502,103 +675,264 @@ export function DoctorPatientsPage() {
         },
       }),
     ],
-    [columnHelper, doctorColumnLabel, navigate, visitTimeLabel],
+    [
+      columnHelper,
+      archiveTab,
+      doctorColumnLabel,
+      latestRoundByLsh,
+      batchMode,
+      openRecord,
+      visitTimeLabel,
+    ],
   )
 
   const table = useReactTable({
     data: filtered,
     columns,
     state: { rowSelection, pagination },
-    enableRowSelection: (row) => row.original.archiveStatus !== 'archived',
+    enableRowSelection: (row) => {
+      if (archiveTab !== 'active' || row.original.archiveStatus === 'archived') return false
+      if (!batchMode) return false
+      const status = resolveDoctorMainStatus(
+        row.original,
+        latestRoundByLsh.get(row.original.lsh),
+      )
+      if (batchMode === 'submit') return status === '未提交'
+      return (
+        (status === '未提交' || status === '已提交') &&
+        row.original.qcStatus !== 'queued' &&
+        row.original.qcStatus !== 'running'
+      )
+    },
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    getRowId: (row) => row.lsh,
+    autoResetPageIndex: false,
   })
 
   const selected = table.getSelectedRowModel().rows
+  const selectedPatients = selected.map((row) => row.original)
+  const activePatientCount = patients.filter(
+    (patient) => patient.archiveStatus !== 'archived',
+  ).length
+  const archivedPatientCount = patients.filter(
+    (patient) => patient.archiveStatus === 'archived',
+  ).length
+  const batchHint =
+    batchMode === null
+      ? '请选择批量操作后，再勾选符合条件的病历。'
+      : selectedPatients.length === 0
+        ? batchMode === 'submit'
+          ? '请勾选未提交病历。'
+          : '请勾选未在排队或质控中、且未在整改或复核中的病历。'
+        : `已选 ${selectedPatients.length} 份符合条件的病历。`
 
   return (
     <div className="page-stack patient-list-page">
-      <PageHeading
-        title="患者列表"
-        actions={
-          <button
-            className="btn primary"
-            type="button"
-            disabled={selected.length === 0}
-            onClick={() => setBatchOpen(true)}
-          >
-            <Sparkles size={14} />
-            批量AI质控{selected.length > 0 ? `（${selected.length}）` : ''}
-          </button>
-        }
-      />
+      <PageHeading title="患者列表" />
 
       <section className="panel patient-list-panel">
+        <div className="sub-tabs">
+          <button
+            className={`sub-tab ${archiveTab === 'active' ? 'active' : ''}`}
+            type="button"
+            onClick={() => {
+              setArchiveTab('active')
+              setRowSelection({})
+              setBatchMode(null)
+              setUnlockTarget(null)
+            }}
+          >
+            在管病历
+            <em className="tab-count">{activePatientCount}</em>
+          </button>
+          <button
+            className={`sub-tab ${archiveTab === 'archived' ? 'active' : ''}`}
+            type="button"
+            onClick={() => {
+              setArchiveTab('archived')
+              setRowSelection({})
+              setBatchMode(null)
+              setUnlockTarget(null)
+            }}
+          >
+            已归档
+            <em className="tab-count">{archivedPatientCount}</em>
+          </button>
+        </div>
         <div className="filter-row">
           <div className="search-field">
             <Search size={15} />
             <input
               className="input"
-              placeholder="患者姓名 / 流水号 / 住院号"
+              placeholder="患者姓名 / 流水号"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <select
-            className="select"
-            value={submitStatus}
-            onChange={(event) => setSubmitStatus(event.target.value)}
-          >
-            <option value="all">全部提交状态</option>
-            <option value="unsubmitted">未提交</option>
-            <option value="submitted">已提交</option>
-          </select>
-          <select
-            className="select"
-            value={archiveStatus}
-            onChange={(event) => setArchiveStatus(event.target.value)}
-          >
-            <option value="all">全部归档状态</option>
-            <option value="pending">待归档</option>
-            <option value="archived">已归档</option>
-          </select>
+          {archiveTab === 'active' ? (
+            <select
+              className="select"
+              value={recordStatus}
+              onChange={(event) =>
+                setRecordStatus(event.target.value as 'all' | DoctorStatusLabel)
+              }
+            >
+              <option value="all">全部病历状态</option>
+              <option value="未提交">未提交</option>
+              <option value="已提交">已提交</option>
+              <option value="待整改">待整改</option>
+              <option value="已整改待复核">已整改待复核</option>
+              <option value="已申诉待复核">已申诉待复核</option>
+            </select>
+          ) : null}
           <select
             className="select"
             value={qcStatus}
-            onChange={(event) => setQcStatus(event.target.value)}
+            onChange={(event) =>
+              setQcStatus(event.target.value as 'all' | PatientVisit['qcStatus'])
+            }
           >
             <option value="all">全部质控状态</option>
             <option value="not_run">未质控</option>
+            <option value="queued">排队中</option>
             <option value="running">质控中</option>
             <option value="done">已质控</option>
             <option value="cancelled">已取消</option>
             <option value="failed">质控失败</option>
+          </select>
+          <div className="filter-date-range">
+            <span>{visitTimeLabel}</span>
+            <input
+              className="input"
+              type="date"
+              aria-label={`${visitTimeLabel}起`}
+              title={`按${visitTimeLabel}筛选`}
+              value={visitDateFrom}
+              onChange={(event) => setVisitDateFrom(event.target.value)}
+            />
+            <span>至</span>
+            <input
+              className="input"
+              type="date"
+              aria-label={`${visitTimeLabel}止`}
+              title={`按${visitTimeLabel}筛选`}
+              value={visitDateTo}
+              onChange={(event) => setVisitDateTo(event.target.value)}
+            />
+          </div>
+          <select
+            className="select"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as DoctorPatientSort)}
+            aria-label="排序方式"
+          >
+            <option value="visitTime">按{visitTimeLabel}（最新在前）</option>
+            <option value="latestQc">按最新质控时间</option>
+            <option value="scoreAsc">按质控得分（低分在前）</option>
+            <option value="highDesc">按高危问题（多在前）</option>
           </select>
           <button
             className="btn"
             type="button"
             onClick={() => {
               setSearch('')
-              setSubmitStatus('all')
-              setArchiveStatus('all')
+              setRecordStatus('all')
               setQcStatus('all')
+              setVisitDateFrom('')
+              setVisitDateTo('')
+              setSort('visitTime')
             }}
           >
             重置
           </button>
         </div>
 
+        {archiveTab === 'active' ? (
+          <div
+            className={`patient-selection-bar ${
+              selectedPatients.length > 0 ? 'is-active' : 'is-idle'
+            }`}
+          >
+            <strong>
+              {selectedPatients.length > 0
+                ? `已选 ${selectedPatients.length} 份`
+                : '未选择病历'}
+            </strong>
+            <div className="selection-actions">
+              <button
+                className={`btn sm batch-submit-btn ${batchMode === 'submit' ? 'is-active' : ''}`}
+                type="button"
+                title={
+                  batchMode === 'submit' && selectedPatients.length === 0
+                    ? '再次点击退出批量提交'
+                    : undefined
+                }
+                onClick={() => {
+                  if (batchMode !== 'submit') {
+                    setBatchMode('submit')
+                    setRowSelection({})
+                    return
+                  }
+                  if (selectedPatients.length > 0) {
+                    setBatchSubmitOpen(true)
+                    return
+                  }
+                  setBatchMode(null)
+                }}
+              >
+                <FileSignature size={13} />
+                批量提交
+                {batchMode === 'submit' && selectedPatients.length > 0
+                  ? `（${selectedPatients.length}）`
+                  : ''}
+              </button>
+              <button
+                className={`btn sm batch-qc-btn ${batchMode === 'qc' ? 'is-active' : ''}`}
+                type="button"
+                title={
+                  batchMode === 'qc' && selectedPatients.length === 0
+                    ? '再次点击退出批量AI质控'
+                    : undefined
+                }
+                onClick={() => {
+                  if (batchMode !== 'qc') {
+                    setBatchMode('qc')
+                    setRowSelection({})
+                    return
+                  }
+                  if (selectedPatients.length > 0) {
+                    setBatchQcOpen(true)
+                    return
+                  }
+                  setBatchMode(null)
+                }}
+              >
+                <Sparkles size={13} />
+                批量AI质控
+                {batchMode === 'qc' && selectedPatients.length > 0
+                  ? `（${selectedPatients.length}）`
+                  : ''}
+              </button>
+            </div>
+            <span className="selection-hint">{batchHint}</span>
+          </div>
+        ) : null}
+
         {loading ? (
           <LoadingState label="正在加载患者列表" />
         ) : error ? (
           <ErrorState description={error} onRetry={load} />
         ) : filtered.length === 0 ? (
-          <EmptyState title="暂无符合条件的患者" description="调整筛选条件后重试。" />
+          <EmptyState
+            title={archiveTab === 'archived' ? '暂无已归档病历' : '暂无在管病历'}
+            description="调整筛选条件后重试。"
+          />
         ) : (
           <>
-            <div className="data-table-wrap">
+            <div className="data-table-wrap" ref={tableWrapRef}>
               <table className="data-table">
                 <thead>
                   {table.getHeaderGroups().map((group) => (
@@ -688,17 +1022,49 @@ export function DoctorPatientsPage() {
       </section>
 
       <ConfirmDialog
-        open={batchOpen}
-        title="发起批量AI质控"
-        confirmText="开始质控"
-        onCancel={() => setBatchOpen(false)}
-        onConfirm={() => {
-          setBatchOpen(false)
-          push(`已为 ${selected.length} 份病历创建质控任务`)
-          setRowSelection({})
+        open={batchSubmitOpen}
+        title="批量提交病历"
+        confirmText="确认签名并提交"
+        onCancel={() => setBatchSubmitOpen(false)}
+        onConfirm={async () => {
+          try {
+            for (const patient of selectedPatients) {
+              await dataService.submitPatient(patient.lsh)
+            }
+            push(`已完成 ${selectedPatients.length} 份病历的电子签名并提交`)
+            setBatchSubmitOpen(false)
+            setRowSelection({})
+            setBatchMode(null)
+            load()
+          } catch (reason) {
+            push(reason instanceof Error ? reason.message : '批量提交失败')
+          }
         }}
       >
-        已选择 {selected.length} 份未归档病历，将逐份刷新本次就诊数据并创建质控任务。
+        已选择 {selectedPatients.length} 份未提交病历，将使用本人电子签名提交。
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={batchQcOpen}
+        title="批量AI质控"
+        confirmText="开始质控"
+        onCancel={() => setBatchQcOpen(false)}
+        onConfirm={async () => {
+          try {
+            for (const patient of selectedPatients) {
+              await dataService.runQc(patient.lsh)
+            }
+            push(`已完成 ${selectedPatients.length} 份病历的AI质控`)
+            setBatchQcOpen(false)
+            setRowSelection({})
+            setBatchMode(null)
+            load()
+          } catch (reason) {
+            push(reason instanceof Error ? reason.message : '批量质控失败')
+          }
+        }}
+      >
+        已选择 {selectedPatients.length} 份已提交病历，将逐份刷新本次就诊数据并执行质控。
       </ConfirmDialog>
 
       <Modal
@@ -736,7 +1102,12 @@ export function DoctorPatientsPage() {
               </div>
               <div>
                 <span>当前状态</span>
-                <StatusTag value={unlockTarget.processStatus} />
+                <StatusTag
+                  value={doctorStatusLabel(
+                    unlockTarget,
+                    latestRoundByLsh.get(unlockTarget.lsh),
+                  )}
+                />
               </div>
             </div>
             <label className="form-field">
@@ -753,7 +1124,12 @@ export function DoctorPatientsPage() {
             </label>
             <div className="notice warning">
               <LockOpen size={15} />
-              <span>解锁只改变提交状态：退回编辑中/未提交；已完成质控得分、问题结果和审计记录保持不变。</span>
+              <span>
+                解锁后病历状态退回未提交；已完成质控得分、问题结果和审计记录保持不变。
+                {unlockTarget.qcStatus === 'queued' || unlockTarget.qcStatus === 'running'
+                  ? ' 管理端该病历的排队中或运行中质控任务会同时取消，迟到的质控结果不会写回。'
+                  : ''}
+              </span>
             </div>
           </div>
         ) : null}
@@ -860,19 +1236,20 @@ export function DoctorRecordPage() {
   const { push } = useToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const returnTo = searchParams.get('returnTo') ?? '/doctor/patients'
   const [patient, setPatient] = useState<PatientVisit | null>(null)
   const [documents, setDocuments] = useState<DocumentNode[]>([])
   const [issues, setIssues] = useState<QcIssue[]>([])
+  const [rules, setRules] = useState<QcRule[]>([])
   const [selectedDocId, setSelectedDocId] = useState('')
   const [assistTab, setAssistTab] = useState<'qc' | 'rectification' | 'voice'>(
     searchParams.get('panel') === 'rectification' ? 'rectification' : 'qc',
   )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [qcRunState, setQcRunState] = useState<'idle' | 'running' | 'done' | 'failed'>(
-    'idle',
-  )
-  const [qcScore, setQcScore] = useState<number | null>(null)
+  const [qcRunState, setQcRunState] = useState<
+    'idle' | 'queued' | 'running' | 'done' | 'failed'
+  >('idle')
   const [latestQcAt, setLatestQcAt] = useState('')
   const [issueFilter, setIssueFilter] = useState<'all' | 'high' | 'review'>('all')
   const [evidenceIssue, setEvidenceIssue] = useState<QcIssue | null>(null)
@@ -887,7 +1264,7 @@ export function DoctorRecordPage() {
   } | null>(null)
   const [voiceState, setVoiceState] = useState<VoiceState>('idle')
   const [voiceSeconds, setVoiceSeconds] = useState(0)
-  const [voiceSegments, setVoiceSegments] = useState<string[]>([])
+  const [voiceSegments, setVoiceSegments] = useState<Array<{ text: string; at: number }>>([])
   const [voiceFields, setVoiceFields] = useState<VoiceField[]>([])
   const [voiceRecords, setVoiceRecords] = useState<VoiceRecord[]>([])
   const [voiceDrawerOpen, setVoiceDrawerOpen] = useState(false)
@@ -923,21 +1300,28 @@ export function DoctorRecordPage() {
   const load = () => {
     setLoading(true)
     setError('')
-    Promise.all([dataService.getPatient(lsh), dataService.getDocuments(lsh), dataService.getIssues(lsh)])
-      .then(([nextPatient, nextDocuments, nextIssues]) => {
+    Promise.all([
+      dataService.getPatient(lsh),
+      dataService.getDocuments(lsh),
+      dataService.getIssues(lsh),
+      dataService.listRules(),
+    ])
+      .then(([nextPatient, nextDocuments, nextIssues, nextRules]) => {
         setPatient(nextPatient)
         setDocuments(nextDocuments)
         setIssues(nextIssues)
+        setRules(nextRules)
         setQcRunState(
           nextPatient.qcStatus === 'done'
             ? 'done'
+            : nextPatient.qcStatus === 'queued'
+              ? 'queued'
             : nextPatient.qcStatus === 'running'
               ? 'running'
               : nextPatient.qcStatus === 'failed'
                 ? 'failed'
                 : 'idle',
         )
-        setQcScore(nextPatient.score ?? null)
         setLatestQcAt(clockText(nextPatient.latestQcTime))
         setSelectedDocId((current) => current || nextDocuments[0]?.id || '')
       })
@@ -987,7 +1371,7 @@ export function DoctorRecordPage() {
     if (voiceSeconds > 0 && voiceSeconds % 4 === 0) {
       setVoiceSegments((current) =>
         current.length < segments.length
-          ? [...current, segments[current.length]]
+          ? [...current, { text: segments[current.length], at: voiceSeconds }]
           : current,
       )
     }
@@ -1001,7 +1385,7 @@ export function DoctorRecordPage() {
           ? {
               ...record,
               duration: voiceSeconds,
-              transcript: voiceSegments.join(''),
+              transcript: voiceSegments.map((segment) => segment.text).join(''),
               state: voiceState,
               fields: voiceFields,
             }
@@ -1017,6 +1401,13 @@ export function DoctorRecordPage() {
   }, [aiRunning])
 
   const selectedDoc = documents.find((doc) => doc.id === selectedDocId)
+  const isArchived = patient?.archiveStatus === 'archived'
+  const ruleByCode = useMemo(
+    () => new Map(rules.map((rule) => [rule.ruleCode, rule])),
+    [rules],
+  )
+  const issueDimension = (issue: QcIssue) =>
+    ruleByCode.get(issue.ruleCode)?.dimension || issue.issueType
   const openIssues = issues.filter((issue) => issue.status === 'open')
   const documentOrder = new Map(documents.map((doc, index) => [doc.id, index]))
   const sortedIssues = [...openIssues].sort((a, b) => {
@@ -1045,7 +1436,10 @@ export function DoctorRecordPage() {
   const requestedRoundId = searchParams.get('round')
   const relatedRound =
     patientRounds.find((message) => message.roundId === requestedRoundId) ?? patientRounds[0]
-  const rectificationEditable = relatedRound?.status === '待整改'
+  const relatedRoundIntro = relatedRound
+    ? rectificationRoundIntro(relatedRound, patientRounds)
+    : null
+  const rectificationEditable = relatedRound?.status === '待整改' && !isArchived
   const roundIssues = relatedRound
     ? [...issues.filter((issue) =>
         relatedRound.issueIds?.length
@@ -1062,6 +1456,7 @@ export function DoctorRecordPage() {
       patient?.archiveStatus !== 'archived' &&
       (patient?.submitStatus === 'unsubmitted' || rectificationEditable),
   )
+  const voiceEditable = editing
   const canAiGenerate = Boolean(
     editing &&
       selectedDoc?.nodeType === 'clinical_document' &&
@@ -1074,9 +1469,16 @@ export function DoctorRecordPage() {
   const assistTabs = [
     { key: 'qc' as const, label: 'AI质控' },
     ...(relatedRound ? [{ key: 'rectification' as const, label: '整改消息' }] : []),
-    ...(voiceSupported ? [{ key: 'voice' as const, label: '语音录入' }] : []),
+    ...(voiceSupported
+      ? [{ key: 'voice' as const, label: voiceEditable ? '语音录入' : '语音记录' }]
+      : []),
   ]
   const qcRunning = qcRunState === 'running'
+  const qcLockedReason = isArchived
+    ? '病历已归档，不可重新质控'
+    : ['待整改', '已整改待复核', '已申诉待复核'].includes(relatedRound?.status ?? '')
+      ? '整改或复核中的病历不可重新质控'
+      : ''
   const fieldSourceItems = fieldEvidence
     ? fieldEvidence.sources?.length
       ? fieldEvidence.sources
@@ -1093,6 +1495,14 @@ export function DoctorRecordPage() {
           },
         ]
     : []
+  const evidenceRule = evidenceIssue ? ruleByCode.get(evidenceIssue.ruleCode) : undefined
+  const showEvidenceSources =
+    Boolean(evidenceIssue?.evidence.some((item) => item.directory !== '规则依据')) &&
+    evidenceRule?.executor !== 'R'
+  const ruleModule = evidenceRule?.module ?? evidenceIssue?.docName ?? '病历文书'
+  const ruleRecordType =
+    evidenceRule?.recordType ??
+    (evidenceIssue?.docName.includes('门诊') ? '门诊病历' : '住院病历')
 
   const currentDocuments = documents.filter((doc) => doc.contextKind === 'current')
   const historyDocuments = documents.filter((doc) => doc.contextKind === 'history')
@@ -1125,6 +1535,7 @@ export function DoctorRecordPage() {
           if (assistTab === 'voice') setAssistTab('qc')
         }}
       >
+        <FileText size={12} className="tree-node-icon" />
         <span
           style={{
             overflow: 'hidden',
@@ -1217,7 +1628,6 @@ export function DoctorRecordPage() {
     try {
       const result = await dataService.runQc(lsh)
       setIssues(result.issues)
-      setQcScore(result.score)
       setLatestQcAt(clockText(result.latestQcTime))
       setPatient((current) =>
         current
@@ -1381,6 +1791,7 @@ export function DoctorRecordPage() {
   }
 
   const startVoiceRecording = () => {
+    if (!voiceEditable) return
     const id = `voice-${Date.now()}`
     setVoiceRecordId(id)
     setVoiceSeconds(0)
@@ -1401,6 +1812,7 @@ export function DoctorRecordPage() {
   }
 
   const toggleVoiceRecording = () => {
+    if (!voiceEditable) return
     if (voiceState === 'recording') {
       setVoiceState('paused')
       return
@@ -1423,9 +1835,10 @@ export function DoctorRecordPage() {
   }
 
   const extractVoiceFields = async () => {
+    if (!voiceEditable) return
     setVoiceState('recognizing')
     await new Promise((resolve) => window.setTimeout(resolve, 900))
-    const transcript = voiceSegments.join('')
+    const transcript = voiceSegments.map((segment) => segment.text).join('')
     const candidates: Record<string, string> = {
       chief_complaint: '胃脘胀满3天。',
       present_illness: transcript,
@@ -1446,6 +1859,7 @@ export function DoctorRecordPage() {
   }
 
   const applyVoiceFields = () => {
+    if (!voiceEditable) return
     if (!selectedDoc) return
     const selected = voiceFields.filter((field) => field.selected)
     if (selected.length === 0) {
@@ -1483,23 +1897,31 @@ export function DoctorRecordPage() {
   if (loading) return <LoadingState label="正在加载病历" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
 
-  const processLabel =
-    relatedRound?.status === '待整改'
-      ? `待整改 · 第 ${relatedRound.roundNo} 轮`
-      : relatedRound?.status === '已整改待复核'
-        ? `已整改待复核 · 第 ${relatedRound.roundNo} 轮`
-        : relatedRound?.status === '已申诉待复核'
-          ? `已申诉待复核 · 第 ${relatedRound.roundNo} 轮`
-          : patient.processStatus
+  const processLabel = doctorStatusLabel(patient, relatedRound)
+  const hasActiveRound = ['待整改', '已整改待复核', '已申诉待复核'].includes(
+    relatedRound?.status ?? '',
+  )
+  const submitDisabledReason = isArchived
+    ? '病历已归档'
+    : hasActiveRound
+      ? '请通过整改消息提交'
+      : patient.submitStatus === 'submitted'
+        ? '已提交，解锁后可再次提交'
+        : dirty
+          ? '请先保存当前修改'
+          : ''
+  const returnLabel = returnTo.startsWith('/doctor/messages')
+    ? '返回整改与反馈'
+    : '返回患者列表'
 
   return (
     <div className="page-stack">
       <PageHeading
         title="病历质控详情"
         actions={
-          <button className="btn" type="button" onClick={() => navigate('/doctor/patients')}>
+          <button className="btn" type="button" onClick={() => navigate(returnTo)}>
             <ArrowLeft size={14} />
-            返回患者列表
+            {returnLabel}
           </button>
         }
       />
@@ -1594,28 +2016,26 @@ export function DoctorRecordPage() {
                 >
                   {saving ? '保存中' : '保存'}
                 </button>
-                {patient.submitStatus === 'unsubmitted' &&
-                !relatedRound &&
-                patient.archiveStatus !== 'archived' ? (
-                  <button
-                    className="btn sm primary"
-                    type="button"
-                    disabled={dirty}
-                    title={dirty ? '请先保存当前修改' : undefined}
-                    onClick={() => {
-                      setSignConfirmed(false)
-                      setSignOpen(true)
-                    }}
-                  >
-                    <FileSignature size={13} />
-                    提交签名
-                  </button>
-                ) : null}
+                <button
+                  className="btn sm primary"
+                  type="button"
+                  disabled={Boolean(submitDisabledReason)}
+                  title={submitDisabledReason || undefined}
+                  onClick={() => {
+                    setSignConfirmed(false)
+                    setSignOpen(true)
+                  }}
+                >
+                  <FileSignature size={13} />
+                  提交签名
+                </button>
               </div>
             </div>
-            <div className="patient-meta">
-              <span>最后保存 {lastSaved}</span>
-            </div>
+            {editing ? (
+              <div className="patient-meta">
+                <span>最后保存 {lastSaved}</span>
+              </div>
+            ) : null}
           </div>
           <div className="doc-body">
             <div className="field-group">
@@ -1645,7 +2065,7 @@ export function DoctorRecordPage() {
         </section>
 
         <aside className="record-panel assist-panel">
-          {assistTabs.length > 1 ? (
+          {assistTabs.length > 0 ? (
             <div
               className="assist-tabs"
               role="tablist"
@@ -1666,7 +2086,10 @@ export function DoctorRecordPage() {
 
           {assistTab === 'qc' ? (
             <div className="assist-body">
-              <div className="quality-metrics">
+              <div
+                className="quality-metrics"
+                style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+              >
                 <button
                   className={`quality-metric red ${issueFilter === 'high' ? 'active' : ''}`}
                   type="button"
@@ -1685,21 +2108,26 @@ export function DoctorRecordPage() {
                   <strong>{reviewCount}</strong>
                   <span>需复核</span>
                 </button>
-                <div className="quality-metric green">
-                  <strong>{qcRunning ? '…' : qcScore ?? '-'}</strong>
-                  <span>质控得分</span>
-                </div>
               </div>
               <div className="toolbar" style={{ marginTop: 9 }}>
                 <button
                   className="btn primary sm"
                   type="button"
-                  disabled={qcRunning}
+                  disabled={qcRunning || qcRunState === 'queued' || Boolean(qcLockedReason)}
+                  title={
+                    qcLockedReason
+                      ? qcLockedReason
+                      : qcRunState === 'queued'
+                        ? '质控任务排队中'
+                        : undefined
+                  }
                   onClick={runQualityControl}
                 >
                   <Sparkles size={13} />
                   {qcRunning
                     ? '质控运行中'
+                    : qcRunState === 'queued'
+                      ? '排队中'
                     : qcRunState === 'done'
                       ? '重新运行AI质控'
                       : qcRunState === 'failed'
@@ -1708,11 +2136,19 @@ export function DoctorRecordPage() {
                 </button>
                 <span
                   className={`tag ${
-                    qcRunning ? 'blue' : qcRunState === 'done' ? 'green' : qcRunState === 'failed' ? 'red' : ''
+                    qcRunning || qcRunState === 'queued'
+                      ? 'blue'
+                      : qcRunState === 'done'
+                        ? 'green'
+                        : qcRunState === 'failed'
+                          ? 'red'
+                          : ''
                   }`}
                 >
                   {qcRunning
                     ? '运行中'
+                    : qcRunState === 'queued'
+                      ? '排队中'
                     : qcRunState === 'done'
                       ? `已完成${latestQcAt ? ` · ${latestQcAt}` : ''}`
                       : qcRunState === 'failed'
@@ -1722,6 +2158,8 @@ export function DoctorRecordPage() {
               </div>
               {qcRunning ? (
                 <LoadingState label="正在分析病历，请稍候" />
+              ) : qcRunState === 'queued' ? (
+                <EmptyState title="质控任务排队中" />
               ) : openIssues.length === 0 ? (
                 <EmptyState
                   title={
@@ -1732,11 +2170,11 @@ export function DoctorRecordPage() {
                         : '尚未运行AI质控'
                   }
                   description={
-                    qcRunState === 'done'
-                      ? `质控得分 ${qcScore ?? '-'} 分。`
-                      : qcRunState === 'failed'
-                        ? '请重新运行AI质控。'
-                        : '点击开始AI质控后查看问题清单。'
+                    qcRunState === 'failed'
+                      ? '请重新运行AI质控。'
+                      : qcRunState === 'idle'
+                        ? '点击开始AI质控后查看问题清单。'
+                        : undefined
                   }
                 />
               ) : (
@@ -1752,7 +2190,10 @@ export function DoctorRecordPage() {
                       <span>{issue.title}</span>
                     </div>
                     <div className="issue-location-row">
-                      <span className="issue-location">{issue.location}</span>
+                      <span className="issue-location">
+                        <em>问题位置</em>
+                        {issue.location}
+                      </span>
                       {issue.evidence.length > 0 || issue.ruleBasis ? (
                         <button className="btn sm" type="button" onClick={() => setEvidenceIssue(issue)}>
                           <BookOpen size={12} />
@@ -1761,8 +2202,13 @@ export function DoctorRecordPage() {
                       ) : null}
                     </div>
                     <div className="issue-copy">
-                      <strong style={{ color: 'var(--text)' }}>AI判断说明：</strong>
-                      {issue.aiExplanation}
+                      <div className="issue-dimension">质控维度：{issueDimension(issue)}</div>
+                      {ruleByCode.get(issue.ruleCode)?.executor !== 'R' && issue.aiExplanation ? (
+                        <div>
+                          <strong style={{ color: 'var(--text)' }}>AI判断说明：</strong>
+                          {issue.aiExplanation}
+                        </div>
+                      ) : null}
                     </div>
                     <div className="issue-copy">
                       <strong style={{ color: 'var(--text)' }}>原文：</strong>
@@ -1780,9 +2226,11 @@ export function DoctorRecordPage() {
                       <button
                         className="btn sm"
                         type="button"
-                        disabled={!issue.modifiable || !issue.targetFieldKey}
+                        disabled={isArchived || !issue.modifiable || !issue.targetFieldKey}
                         title={
-                          !issue.modifiable
+                          isArchived
+                            ? '病历已归档'
+                            : !issue.modifiable
                             ? '当前问题仅提供建议'
                             : !issue.targetFieldKey
                               ? '当前问题未开放字段修改'
@@ -1795,8 +2243,14 @@ export function DoctorRecordPage() {
                       <button
                         className="btn sm"
                         type="button"
-                        disabled={issue.status !== 'open'}
-                        title={issue.status !== 'open' ? '当前问题已处理' : undefined}
+                        disabled={isArchived || issue.status !== 'open'}
+                        title={
+                          isArchived
+                            ? '病历已归档'
+                            : issue.status !== 'open'
+                              ? '当前问题已处理'
+                              : undefined
+                        }
                         onClick={() => openFalsePositive(issue)}
                       >
                         反馈误报
@@ -1814,10 +2268,6 @@ export function DoctorRecordPage() {
                 <div className="rectify-panel">
                   <div className="rectify-summary">
                     <div>
-                      <span>质控分数</span>
-                      <strong>{patient.score ?? '-'}</strong>
-                    </div>
-                    <div>
                       <span>流水号</span>
                       <strong>{relatedRound.lsh}</strong>
                     </div>
@@ -1827,24 +2277,29 @@ export function DoctorRecordPage() {
                     </div>
                     <div>
                       <span>整改状态</span>
-                      <StatusTag value={relatedRound.status} />
+                      <StatusTag value={rectificationStatusLabel(relatedRound.status)} />
                     </div>
                     <div>
                       <span>科室</span>
                       <strong>{patient.dept}</strong>
                     </div>
                     <div>
-                      <span>反馈时间</span>
-                      <strong>{relatedRound.feedbackTime}</strong>
+                      <span>{relatedRoundIntro?.label === '质控整改反馈' ? '反馈时间' : '复核时间'}</span>
+                      <strong>{relatedRoundIntro?.time ?? relatedRound.feedbackTime}</strong>
                     </div>
                     <div>
                       <span>整改轮次</span>
                       <strong>第 {relatedRound.roundNo} 轮</strong>
                     </div>
                   </div>
-                  <div className="notice">
+                  <div className="notice" style={{ alignItems: 'flex-start' }}>
                     <ClipboardCheck size={15} />
-                    <span>{relatedRound.note}</span>
+                    <div>
+                      <strong style={{ color: 'var(--text)' }}>
+                        {relatedRoundIntro?.label}
+                      </strong>
+                      <div style={{ marginTop: 4 }}>{relatedRoundIntro?.text}</div>
+                    </div>
                   </div>
                   {roundIssues.map((issue) => {
                     const marked =
@@ -1868,7 +2323,10 @@ export function DoctorRecordPage() {
                           <span>{issue.title}</span>
                         </div>
                         <div className="issue-location-row">
-                          <span className="issue-location">{issue.location}</span>
+                          <span className="issue-location">
+                            <em>问题位置</em>
+                            {issue.location}
+                          </span>
                           {issue.evidence.length > 0 || issue.ruleBasis ? (
                             <button
                               className="btn sm"
@@ -1881,8 +2339,14 @@ export function DoctorRecordPage() {
                           ) : null}
                         </div>
                         <div className="issue-copy">
-                          <strong style={{ color: 'var(--text)' }}>AI判断说明：</strong>
-                          {issue.aiExplanation}
+                          <div className="issue-dimension">质控维度：{issueDimension(issue)}</div>
+                          {ruleByCode.get(issue.ruleCode)?.executor !== 'R' &&
+                          issue.aiExplanation ? (
+                            <div>
+                              <strong style={{ color: 'var(--text)' }}>AI判断说明：</strong>
+                              {issue.aiExplanation}
+                            </div>
+                          ) : null}
                         </div>
                         <div className="issue-copy">
                           <strong style={{ color: 'var(--text)' }}>原文：</strong>
@@ -1991,7 +2455,7 @@ export function DoctorRecordPage() {
           {assistTab === 'voice' ? (
             <div className="assist-body">
               <div className="voice-topline">
-                <strong>语音录入</strong>
+                <strong>{voiceEditable ? '语音录入' : '语音记录'}</strong>
                 <button className="btn sm" type="button" onClick={() => setVoiceDrawerOpen(true)}>
                   语音记录 {voiceRecords.length}
                 </button>
@@ -2000,7 +2464,8 @@ export function DoctorRecordPage() {
                 <button
                   className={`voice-mic ${voiceState === 'recording' ? 'recording' : ''}`}
                   type="button"
-                  disabled={voiceState === 'recognizing'}
+                  disabled={!voiceEditable || voiceState === 'recognizing'}
+                  title={!voiceEditable ? '当前病历已冻结，仅可查看语音记录' : undefined}
                   onClick={toggleVoiceRecording}
                   aria-label={
                     voiceState === 'recording'
@@ -2020,7 +2485,9 @@ export function DoctorRecordPage() {
                 </button>
                 <div className="voice-state">
                   <div className="voice-state-title">
-                    {voiceState === 'idle'
+                    {!voiceEditable
+                      ? '病历已冻结，仅可查看语音记录'
+                      : voiceState === 'idle'
                       ? '点击麦克风开始语音录入'
                       : voiceState === 'recording'
                         ? '正在录音，点击麦克风暂停'
@@ -2088,7 +2555,13 @@ export function DoctorRecordPage() {
                   <span className="muted-text">实时转录文本</span>
                 ) : (
                   voiceSegments.map((segment, index) => (
-                    <p key={`${segment}-${index}`}>{segment}</p>
+                    <p key={`${segment.at}-${index}`}>
+                      <time className="voice-time">
+                        {String(Math.floor(segment.at / 60)).padStart(2, '0')}:
+                        {String(segment.at % 60).padStart(2, '0')}
+                      </time>
+                      {segment.text}
+                    </p>
                   ))
                 )}
               </div>
@@ -2125,7 +2598,7 @@ export function DoctorRecordPage() {
                 </div>
               ) : null}
               {voiceState === 'review' ? (
-                <div className="voice-action-row">
+                <div className="voice-action-row sticky-actions">
                   <button className="btn sm primary" type="button" onClick={applyVoiceFields}>
                     回填
                   </button>
@@ -2144,67 +2617,71 @@ export function DoctorRecordPage() {
                 {evidenceIssue.severity === 'high' ? '高危' : '需复核'}
               </span>
               <strong>{evidenceIssue.title}</strong>
-              <span>{evidenceIssue.location}</span>
+              <span>
+                <em>问题位置</em>
+                {evidenceIssue.location}
+              </span>
             </div>
-            {(['本次记录', '历史资料'] as const).map((section) => {
-              const sectionItems = evidenceIssue.evidence.filter(
-                (item) => item.directory === section,
-              )
-              if (sectionItems.length === 0) return null
-              return (
-                <section className="evidence-group" key={section}>
-                  <h4>{section}</h4>
-                  {evidenceCategoryOrder
-                    .filter((category) => category !== '规则依据')
-                    .map((category) => {
-                      const items = sectionItems.filter(
-                        (item) => evidenceCategory(item) === category,
-                      )
-                      if (items.length === 0) return null
-                      return (
-                        <div className="evidence-subgroup" key={category}>
-                          <h5>{category}</h5>
-                          {items.map((item) => (
-                            <div className="evidence-item" key={item.id}>
-                              <div className="evidence-source">
-                                <strong>{item.sourceName}</strong>
+            {showEvidenceSources ? (
+              <div className="evidence-source-block">
+                <h3>资料依据</h3>
+                {(['本次记录', '历史资料'] as const).map((section) => {
+                  const sectionItems = evidenceIssue.evidence.filter(
+                    (item) =>
+                      item.directory === section && evidenceCategory(item) !== '规则依据',
+                  )
+                  if (sectionItems.length === 0) return null
+                  const types = Array.from(
+                    new Set(sectionItems.map((item) => item.type || '其他资料')),
+                  )
+                  return (
+                    <section className="evidence-group" key={section}>
+                      <h4>{section}</h4>
+                      {types.map((type) => (
+                        <div className="evidence-type-group" key={`${section}-${type}`}>
+                          <h5>{type}</h5>
+                          {sectionItems
+                            .filter((item) => (item.type || '其他资料') === type)
+                            .map((item) => (
+                              <div className="evidence-item" key={item.id}>
+                                <div className="evidence-source">
+                                  <strong>{item.sourceName}</strong>
+                                </div>
+                                <p>{item.text}</p>
+                                {item.sourcePath ? (
+                                  <span className="evidence-meta">{item.sourcePath}</span>
+                                ) : null}
                               </div>
-                              <p>{item.text}</p>
-                              <span className="evidence-meta">
-                                {item.type}
-                                {item.sourcePath ? ` · ${item.sourcePath}` : ''}
-                              </span>
-                            </div>
-                          ))}
+                            ))}
                         </div>
-                      )
-                    })}
-                </section>
-              )
-            })}
+                      ))}
+                    </section>
+                  )
+                })}
+              </div>
+            ) : null}
             <section className="evidence-group" key="规则依据">
               <h4>规则依据</h4>
-              <div className="evidence-item">
-                <div className="evidence-source">
-                  <strong>{evidenceIssue.ruleCode}</strong>
-                  <span className="tag blue">规则</span>
-                </div>
-                <p>{evidenceIssue.ruleBasis}</p>
-              </div>
-              {evidenceIssue.evidence
-                .filter((item) => item.directory === '规则依据')
-                .map((item) => (
-                  <div className="evidence-item" key={item.id}>
-                    <div className="evidence-source">
-                      <strong>{item.sourceName}</strong>
-                    </div>
-                    <p>{item.text}</p>
-                    <span className="evidence-meta">
-                      {item.type}
-                      {item.sourcePath ? ` · ${item.sourcePath}` : ''}
-                    </span>
+              <div className="rule-basis-card">
+                <dl className="rule-meta-grid">
+                  <div>
+                    <dt>规则ID</dt>
+                    <dd>{evidenceRule?.ruleCode ?? evidenceIssue.ruleCode}</dd>
                   </div>
-                ))}
+                  <div>
+                    <dt>质控维度</dt>
+                    <dd>{evidenceRule?.dimension ?? '未映射规则'}</dd>
+                  </div>
+                  <div>
+                    <dt>所属分组</dt>
+                    <dd>{ruleModule}</dd>
+                  </div>
+                  <div>
+                    <dt>适用病历类型</dt>
+                    <dd>{ruleRecordType}</dd>
+                  </div>
+                </dl>
+              </div>
             </section>
           </div>
         ) : null}
@@ -2795,11 +3272,13 @@ export function DoctorRecordPage() {
 
 export function DoctorMessagesPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const tableWrapRef = useRef<HTMLDivElement>(null)
   const [messages, setMessages] = useState<RectificationMessage[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('all')
+  const [search, setSearch] = useState(searchParams.get('q') ?? '')
+  const [status, setStatus] = useState(searchParams.get('status') ?? 'all')
 
   useEffect(() => {
     dataService
@@ -2809,31 +3288,101 @@ export function DoctorMessagesPage() {
       .finally(() => setLoading(false))
   }, [])
 
+  const roundsByLsh = new Map<string, RectificationMessage[]>()
+  messages.forEach((message) => {
+    const rounds = roundsByLsh.get(message.lsh) ?? []
+    rounds.push(message)
+    roundsByLsh.set(message.lsh, rounds)
+  })
   const latestByLsh = new Map<string, RectificationMessage>()
-  messages
-    .slice()
-    .sort((a, b) => b.roundNo - a.roundNo || b.feedbackTime.localeCompare(a.feedbackTime))
-    .forEach((message) => {
-      if (!latestByLsh.has(message.lsh)) latestByLsh.set(message.lsh, message)
+  roundsByLsh.forEach((rounds, lsh) => {
+    const orderedRounds = rounds
+      .slice()
+      .sort((a, b) => a.roundNo - b.roundNo || a.feedbackTime.localeCompare(b.feedbackTime))
+    const latest = orderedRounds[orderedRounds.length - 1]
+    const first = orderedRounds[0]
+    const latestReview = orderedRounds
+      .filter((round) => Boolean(round.reviewTime))
+      .sort((a, b) => (b.reviewTime ?? '').localeCompare(a.reviewTime ?? ''))[0]
+    const latestSubmission = orderedRounds
+      .filter((round) => Boolean(round.doctorSubmitTime))
+      .sort((a, b) => (b.doctorSubmitTime ?? '').localeCompare(a.doctorSubmitTime ?? ''))[0]
+    latestByLsh.set(lsh, {
+      ...latest,
+      note: first.note,
+      feedbackTime: first.feedbackTime,
+      doctorSubmitTime: latestSubmission?.doctorSubmitTime,
+      reviewTime: latestReview?.reviewTime,
+      reviewer: latestReview?.reviewer,
+      reviewNote: latestReview?.reviewNote,
     })
-  const filtered = Array.from(latestByLsh.values()).filter(
-    (message) =>
-      (!search ||
-        message.patientName.includes(search) ||
-        message.lsh.toLowerCase().includes(search.toLowerCase())) &&
-      (status === 'all' || message.status === status),
-  )
+  })
+  const statusPriority: Record<RectificationMessage['status'], number> = {
+    待整改: 0,
+    已申诉待复核: 1,
+    已整改待复核: 2,
+    复核通过: 3,
+  }
+  const sortTime = (message: RectificationMessage) => {
+    if (message.status === '待整改') {
+      return message.reviewTime ?? message.feedbackTime
+    }
+    if (message.status === '复核通过') {
+      return message.reviewTime ?? message.doctorSubmitTime ?? message.feedbackTime
+    }
+    return message.doctorSubmitTime ?? message.feedbackTime
+  }
+  const filtered = Array.from(latestByLsh.values())
+    .filter(
+      (message) =>
+        (!search ||
+          message.patientName.includes(search) ||
+          message.lsh.toLowerCase().includes(search.toLowerCase())) &&
+        (status === 'all' || message.status === status),
+    )
+    .sort(
+      (a, b) =>
+        statusPriority[a.status] - statusPriority[b.status] ||
+        sortTime(b).localeCompare(sortTime(a)),
+    )
+  const buildReturnPath = () => {
+    const params = new URLSearchParams({ q: search, status })
+    return `/doctor/messages?${params.toString()}`
+  }
+  const scrollKey = `doctor-messages-scroll:${buildReturnPath()}`
+
+  useEffect(() => {
+    if (loading) return
+    const saved = sessionStorage.getItem(scrollKey)
+    if (!saved) return
+    const top = Number(saved)
+    if (!Number.isFinite(top)) return
+    requestAnimationFrame(() => {
+      tableWrapRef.current?.scrollTo({ top, behavior: 'auto' })
+    })
+  }, [loading, scrollKey])
+
+  const openRecord = (message: RectificationMessage) => {
+    const returnPath = buildReturnPath()
+    sessionStorage.setItem(
+      `doctor-messages-scroll:${returnPath}`,
+      String(tableWrapRef.current?.scrollTop ?? 0),
+    )
+    navigate(
+      `/doctor/records/${message.lsh}?panel=rectification&round=${message.roundId}&returnTo=${encodeURIComponent(returnPath)}`,
+    )
+  }
 
   return (
     <div className="page-stack">
       <PageHeading title="整改与反馈" />
-      <section className="panel">
+      <section className="panel doctor-messages-panel">
         <div className="filter-row">
           <div className="search-field">
             <Search size={15} />
             <input
               className="input"
-              placeholder="患者姓名 / 流水号 / 住院号"
+              placeholder="患者姓名 / 流水号"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -2841,10 +3390,9 @@ export function DoctorMessagesPage() {
           <select className="select" value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="all">全部整改状态</option>
             <option value="待整改">待整改</option>
-            <option value="已申诉待复核">已申诉待复核</option>
-            <option value="已整改待复核">已整改待复核</option>
-            <option value="审核通过">审核通过</option>
-            <option value="复核退回">复核退回</option>
+            <option value="已整改待复核">{rectificationStatusLabel('已整改待复核')}</option>
+            <option value="已申诉待复核">{rectificationStatusLabel('已申诉待复核')}</option>
+            <option value="复核通过">{rectificationStatusLabel('复核通过')}</option>
           </select>
         </div>
         {loading ? (
@@ -2854,20 +3402,21 @@ export function DoctorMessagesPage() {
         ) : filtered.length === 0 ? (
           <EmptyState title="暂无整改消息" />
         ) : (
-          <div className="data-table-wrap">
+          <div className="data-table-wrap" ref={tableWrapRef}>
             <table className="data-table">
               <thead>
                 <tr>
                   <th>流水号</th>
                   <th>患者姓名</th>
                   <th>质控反馈说明</th>
-                  <th>最新反馈时间</th>
+                  <th>质控反馈时间</th>
                   <th>整改轮次</th>
                   <th>经治医师</th>
                   <th>整改状态</th>
-                  <th>审核时间</th>
-                  <th>审核人</th>
-                  <th>审核反馈</th>
+                  <th>最新提交时间</th>
+                  <th>最新复核时间</th>
+                  <th>复核人</th>
+                  <th>最新复核意见</th>
                   <th>操作</th>
                 </tr>
               </thead>
@@ -2881,22 +3430,19 @@ export function DoctorMessagesPage() {
                     <td>第 {message.roundNo} 轮</td>
                     <td>{message.doctorName}</td>
                     <td>
-                      <StatusTag value={message.status} />
+                      <StatusTag value={rectificationStatusLabel(message.status)} />
                     </td>
+                    <td>{message.doctorSubmitTime ?? '-'}</td>
                     <td>{message.reviewTime ?? '-'}</td>
                     <td>{message.reviewer ?? '-'}</td>
                     <td>{message.reviewNote ?? '-'}</td>
                     <td className="actions">
                       <button
-                        className="btn sm"
+                        className={`btn sm ${message.status === '待整改' ? 'primary' : ''}`}
                         type="button"
-                        onClick={() =>
-                          navigate(
-                            `/doctor/records/${message.lsh}?panel=rectification&round=${message.roundId}`,
-                          )
-                        }
+                        onClick={() => openRecord(message)}
                       >
-                        查看详情
+                        {message.status === '待整改' ? '去整改' : '查看详情'}
                       </button>
                     </td>
                   </tr>

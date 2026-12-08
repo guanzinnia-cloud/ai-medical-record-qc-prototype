@@ -34,6 +34,7 @@ import type {
 } from '../types'
 import { ApiError, simulate } from './apiClient'
 import { authService } from './authService'
+import { formatDateTime } from './dateTime'
 
 interface PatientOverride {
   submitStatus?: PatientVisit['submitStatus']
@@ -58,16 +59,6 @@ const ISSUE_NOTE_KEY = 'qc_mock_issue_note_v1'
 const MESSAGE_OVERRIDE_KEY = 'qc_mock_message_overrides_v2'
 const TASK_OVERRIDE_KEY = 'qc_mock_task_overrides_v1'
 const SCHEDULED_TASK_OVERRIDE_KEY = 'qc_mock_scheduled_tasks_v1'
-const P1_ISSUE_TYPES = new Set<QcIssue['issueType']>([
-  '已做检查未记录',
-  '诊断与检查关联',
-  '前后不一致',
-])
-
-function excludeP1Issues(issues: QcIssue[]) {
-  return issues.filter((issue) => !P1_ISSUE_TYPES.has(issue.issueType))
-}
-
 function readPatientOverrides(): Record<string, PatientOverride> {
   try {
     return JSON.parse(localStorage.getItem(PATIENT_OVERRIDE_KEY) ?? '{}')
@@ -83,7 +74,21 @@ function writePatientOverride(lsh: string, patch: PatientOverride) {
 }
 
 function applyPatientOverride(patient: PatientVisit): PatientVisit {
-  return { ...patient, ...(readPatientOverrides()[patient.lsh] ?? {}) }
+  const merged = { ...patient, ...(readPatientOverrides()[patient.lsh] ?? {}) }
+  if (
+    merged.archiveStatus === 'archived' &&
+    (merged.submitStatus !== 'submitted' || merged.qcStatus !== 'done')
+  ) {
+    return {
+      ...merged,
+      archiveStatus: 'pending',
+      processStatus:
+        merged.submitStatus === 'unsubmitted' ? '编辑中/未提交' : merged.processStatus,
+      archiveTime: undefined,
+      archiveOperator: undefined,
+    }
+  }
+  return merged
 }
 
 function readIssueStatuses(): Record<string, QcIssue['status']> {
@@ -124,14 +129,30 @@ function readMessageOverrides(): Record<string, Partial<RectificationMessage>> {
 function applyMessageOverrides(messages: RectificationMessage[]): RectificationMessage[] {
   const overrides = readMessageOverrides()
   const merged = messages.map((message) =>
-    overrides[message.id] ? { ...message, ...overrides[message.id] } : message,
+    normalizeRectificationMessage(
+      overrides[message.id] ? { ...message, ...overrides[message.id] } : message,
+    ),
   )
   const knownIds = new Set(merged.map((message) => message.id))
   const added = Object.values(overrides)
     .filter((message): message is RectificationMessage =>
       Boolean(message.id && !knownIds.has(message.id) && message.roundId && message.lsh),
     )
+    .map(normalizeRectificationMessage)
   return [...merged, ...added]
+}
+
+function normalizeRectificationMessage(
+  message: RectificationMessage,
+): RectificationMessage {
+  const legacyStatus = (message as { status: string }).status
+  if (legacyStatus === '审核通过') {
+    return { ...message, status: '复核通过', reviewResult: '复核通过' }
+  }
+  if (legacyStatus === '复核退回') {
+    return { ...message, status: '已整改待复核', reviewResult: '退回整改' }
+  }
+  return message
 }
 
 function writeMessageOverride(id: string, patch: Partial<RectificationMessage>) {
@@ -146,7 +167,7 @@ function notifyMessagesChanged() {
 }
 
 function nowText() {
-  return new Date().toLocaleString('zh-CN', { hour12: false })
+  return formatDateTime()
 }
 
 function nextRoundNo(messages: RectificationMessage[], lsh: string) {
@@ -201,7 +222,7 @@ function appendAudit(action: string, object: string, operator: string, role: str
     }>
     current.unshift({
       id: `audit-${Date.now()}`,
-      time: new Date().toLocaleString('zh-CN', { hour12: false }),
+      time: formatDateTime(),
       operator,
       role,
       module: '病历流程',
@@ -358,7 +379,7 @@ export const dataService = {
       const patient = patientVisits.find((item) => item.lsh === lsh)
       if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
       assertPatientScope(session, applyPatientOverride(patient))
-      return excludeP1Issues(applyIssueOverrides(qcIssues.filter((issue) => issue.lsh === lsh)))
+      return applyIssueOverrides(qcIssues.filter((issue) => issue.lsh === lsh))
     })
   },
 
@@ -369,17 +390,27 @@ export const dataService = {
         const patient = patientVisits.find((item) => item.lsh === lsh)
         if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
         const current = applyPatientOverride(patient)
+        if (!isDoctorRole(session.user.roleCode) && current.submitStatus !== 'submitted') {
+          throw new ApiError(
+            'STATE_INVALID',
+            '病历已被医生解锁退回，本次质控结果已丢弃',
+          )
+        }
         assertPatientScope(session, current)
-        const issues = excludeP1Issues(
-          applyIssueOverrides(
-            qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
-          ),
+        if (current.archiveStatus === 'archived') {
+          throw new ApiError('ARCHIVED', '病历已归档，不可重新质控')
+        }
+        if (current.qcStatus === 'queued' || current.qcStatus === 'running') {
+          throw new ApiError('STATE_INVALID', '质控任务排队中或运行中')
+        }
+        const issues = applyIssueOverrides(
+          qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
         )
         const high = issues.filter((issue) => issue.severity === 'high').length
         const review = issues.filter((issue) => issue.severity === 'review').length
         const score =
           issues.length === 0 ? 100 : Math.max(60, Math.min(99, 100 - high * 5 - review * 2))
-        const latestQcTime = new Date().toLocaleString('zh-CN', { hour12: false })
+        const latestQcTime = formatDateTime()
         writePatientOverride(lsh, {
           qcStatus: 'done',
           score,
@@ -405,8 +436,8 @@ export const dataService = {
       const patient = patientVisits.find((item) => item.lsh === lsh)
       if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
       const current = applyPatientOverride(patient)
-      if (current.qcStatus !== 'running') {
-        throw new ApiError('STATE_INVALID', '仅质控中的病历可取消质控')
+      if (current.qcStatus !== 'queued' && current.qcStatus !== 'running') {
+        throw new ApiError('STATE_INVALID', '仅排队中或质控中的病历可取消质控')
       }
       writePatientOverride(lsh, {
         qcStatus: 'cancelled',
@@ -510,7 +541,7 @@ export const dataService = {
     requireSession()
     return simulate(() => {
       if (readScenario().failureMode === 'empty') return []
-      return excludeP1Issues(applyIssueOverrides(qcIssues))
+      return applyIssueOverrides(qcIssues)
     })
   },
 
@@ -560,7 +591,15 @@ export const dataService = {
         throw new ApiError('NOTE_REQUIRED', '请填写整改反馈说明')
       }
       const messages = applyMessageOverrides(rectificationMessages)
-      const issueIds = excludeP1Issues(qcIssues.filter((issue) => issue.lsh === lsh)).map(
+      const hasActiveRound = messages.some(
+        (message) =>
+          message.lsh === lsh &&
+          ['待整改', '已整改待复核', '已申诉待复核'].includes(message.status),
+      )
+      if (hasActiveRound) {
+        throw new ApiError('STATE_INVALID', '当前已有待整改或待复核轮次')
+      }
+      const issueIds = qcIssues.filter((issue) => issue.lsh === lsh).map(
         (issue) => issue.id,
       )
       const message = createRound(
@@ -619,7 +658,7 @@ export const dataService = {
 
   async reviewRectification(
     messageId: string,
-    status: '审核通过' | '复核退回',
+    action: '复核通过' | '退回整改',
     note: string,
     markedIssueIds: string[] = [],
   ): Promise<RectificationMessage> {
@@ -633,15 +672,14 @@ export const dataService = {
         throw new ApiError('STATE_INVALID', '当前整改轮次不可复核')
       }
       const patch = {
-        status,
+        status: action === '复核通过' ? ('复核通过' as const) : message.status,
+        reviewResult: action,
         reviewTime: nowText(),
         reviewer: session.user.name,
-        reviewNote: note.trim() || (status === '审核通过' ? '复核通过' : '退回整改'),
+        reviewNote: note.trim() || (action === '复核通过' ? '复核通过' : '退回整改'),
       }
       writeMessageOverride(message.id, patch)
-      if (status === '审核通过') {
-        writePatientOverride(message.lsh, { processStatus: '待归档' })
-      } else {
+      if (action === '退回整改') {
         const messages = applyMessageOverrides(rectificationMessages).map((item) =>
           item.id === message.id ? { ...item, ...patch } : item,
         )
@@ -652,7 +690,8 @@ export const dataService = {
             doctorId: message.doctorId,
             doctorNo: message.doctorNo,
             doctorName: message.doctorName,
-            note: note.trim() || '请继续核对本轮标注问题。',
+            // 后续轮次的触发说明统一读取上一轮复核意见，不在新轮次重复写入。
+            note: '',
             issueIds: message.issueIds ?? [],
             markedIssueIds,
             sourceRoundId: message.roundId,
@@ -661,9 +700,12 @@ export const dataService = {
         )
         writeMessageOverride(next.id, next)
         writePatientOverride(message.lsh, { processStatus: '已处理待整改' })
+      } else {
+        // 是否待归档由最新整改轮次状态派生，不额外写入冗余主状态。
+        writePatientOverride(message.lsh, { processStatus: '待处理' })
       }
       appendAudit(
-        status === '审核通过' ? '整改复核通过' : '退回整改',
+        action === '复核通过' ? '整改复核通过' : '退回整改',
         message.roundId,
         session.user.name,
         session.user.roleName,
@@ -816,10 +858,19 @@ export const dataService = {
     return simulate(() => fieldControls)
   },
 
-  async saveDocument(_lsh: string, _docId: string): Promise<{ savedAt: string }> {
-    requireSession()
+  async saveDocument(lsh: string, _docId: string): Promise<{ savedAt: string }> {
+    const session = requireSession()
     return simulate(
-      () => ({ savedAt: new Date().toLocaleString('zh-CN', { hour12: false }) }),
+      () => {
+        const patient = patientVisits.find((item) => item.lsh === lsh)
+        if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
+        const current = applyPatientOverride(patient)
+        assertPatientScope(session, current)
+        if (current.archiveStatus === 'archived') {
+          throw new ApiError('ARCHIVED', '病历已归档，不能保存')
+        }
+        return { savedAt: formatDateTime() }
+      },
       { failMode: 'conflict' },
     )
   },
@@ -864,9 +915,17 @@ export const dataService = {
       if (current.archiveStatus === 'archived') {
         throw new ApiError('ARCHIVED', '已归档病历不可解锁')
       }
-      const allowed: PatientVisit['processStatus'][] = ['已提交待质控', '待处理', '待归档']
+      const allowed: PatientVisit['processStatus'][] = ['已提交待质控', '待处理']
       if (!allowed.includes(current.processStatus)) {
         throw new ApiError('STATE_INVALID', '当前流程状态不可解锁')
+      }
+      const hasActiveRound = applyMessageOverrides(rectificationMessages).some(
+        (message) =>
+          message.lsh === lsh &&
+          ['待整改', '已整改待复核', '已申诉待复核'].includes(message.status),
+      )
+      if (hasActiveRound) {
+        throw new ApiError('STATE_INVALID', '整改或复核中的病历不可解锁')
       }
       if (reason.trim().length < 4) {
         throw new ApiError('REASON_REQUIRED', '请填写解锁原因')
@@ -875,9 +934,12 @@ export const dataService = {
       writePatientOverride(lsh, {
         submitStatus: 'unsubmitted',
         processStatus: '编辑中/未提交',
-        qcStatus: current.qcStatus === 'running' ? 'cancelled' : current.qcStatus,
+        qcStatus:
+          current.qcStatus === 'queued' || current.qcStatus === 'running'
+            ? 'cancelled'
+            : current.qcStatus,
         unlockReason: reason.trim(),
-        unlockAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+        unlockAt: formatDateTime(),
         unlockBy: session.user.name,
       })
       appendAudit(
@@ -909,6 +971,16 @@ export const dataService = {
       )
       if (activeRound) {
         throw new ApiError('STATE_INVALID', '整改或复核中的病历不可归档')
+      }
+      const latestRound = applyMessageOverrides(rectificationMessages)
+        .filter((message) => message.lsh === lsh)
+        .sort(
+          (a, b) =>
+            a.roundNo - b.roundNo || a.feedbackTime.localeCompare(b.feedbackTime),
+        )
+        .at(-1)
+      if (latestRound?.status !== '复核通过') {
+        throw new ApiError('STATE_INVALID', '整改复核通过后方可归档')
       }
       writePatientOverride(lsh, {
         archiveStatus: 'archived',

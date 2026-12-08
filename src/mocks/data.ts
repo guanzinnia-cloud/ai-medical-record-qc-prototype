@@ -211,7 +211,7 @@ export const managementMenus: MenuItem[] = [
   },
   {
     key: 'qc-scheduled',
-    label: '定时质控设置',
+    label: '定时批量质控',
     path: '/qc/scheduled-tasks',
     permission: 'qc.scheduled.view',
     icon: 'clock',
@@ -351,7 +351,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '待归档',
+    processStatus: '待处理',
     score: 94,
     highCount: 0,
     reviewCount: 1,
@@ -501,7 +501,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '待归档',
+    processStatus: '待处理',
     score: 91,
     highCount: 0,
     reviewCount: 2,
@@ -641,7 +641,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '待归档',
+    processStatus: '待处理',
     score: 97,
     highCount: 0,
     reviewCount: 0,
@@ -810,6 +810,31 @@ const seededPatientVisits: PatientVisit[] = [
     archiveOperator: '李质检',
     historyAvailable: true,
   },
+  {
+    lsh: 'ZY20261206036',
+    hospitalCode: 'H001',
+    mrId: 'MR-880136',
+    name: '周岚',
+    sex: '女',
+    age: 46,
+    idCard: '320***********3628',
+    visitType: 'inpatient',
+    visitTime: '2026-12-06 12:10',
+    admissionNo: 'ZY20261206036',
+    admissionCount: 1,
+    isDischarged: false,
+    dept: '心病科',
+    bedNo: '23床',
+    doctorId: 'doctor_li',
+    doctorName: '李舒然',
+    submitStatus: 'submitted',
+    archiveStatus: 'pending',
+    qcStatus: 'queued',
+    processStatus: '已提交待质控',
+    highCount: 0,
+    reviewCount: 0,
+    historyAvailable: true,
+  },
 ]
 
 const demoPatientSurnames = [
@@ -882,20 +907,26 @@ function createDemoPatients(
         : 'cancelled'
       : index % 17 === 0
         ? 'not_run'
+      : index % 23 === 0
+        ? 'queued'
       : index % 9 === 0
         ? 'running'
         : index % 13 === 0
           ? 'failed'
           : 'done'
-    const archiveStatus: PatientVisit['archiveStatus'] = index % 11 === 0 ? 'archived' : 'pending'
+    const archiveStatus: PatientVisit['archiveStatus'] =
+      submitted && qcStatus === 'done' && index % 11 === 0 ? 'archived' : 'pending'
     const processStatus: PatientVisit['processStatus'] = !submitted
       ? '编辑中/未提交'
       : archiveStatus === 'archived'
         ? '已归档'
-        : qcStatus === 'running' || qcStatus === 'failed' || qcStatus === 'not_run'
+        : qcStatus === 'queued' ||
+            qcStatus === 'running' ||
+            qcStatus === 'failed' ||
+            qcStatus === 'not_run'
           ? '已提交待质控'
           : index % 4 === 0
-            ? '待归档'
+            ? '待处理'
             : index % 3 === 0
               ? '待处理'
               : '已处理待整改'
@@ -943,7 +974,7 @@ function createDemoPatients(
   })
 }
 
-export const patientVisits: PatientVisit[] = [
+const rawPatientVisits: PatientVisit[] = [
   ...seededPatientVisits,
   ...createDemoPatients('inpatient', 10700),
   ...createDemoPatients('outpatient', 10800),
@@ -2046,7 +2077,7 @@ export function getDocumentNodes(
   return sortDocumentNodes(docs.map(finalizeDocument))
 }
 
-export const qcIssues: QcIssue[] = [
+const baseQcIssues: QcIssue[] = [
   {
     id: 'issue-001',
     lsh: 'ZY20261206001',
@@ -2554,9 +2585,128 @@ export const qcIssues: QcIssue[] = [
     ruleCode: 'HOSP-0028',
     status: 'open',
   },
+  {
+    id: 'issue-029',
+    lsh: 'ZY20261206035',
+    docId: 'ZY20261206035-doc-discharge',
+    docName: '出院记录',
+    severity: 'review',
+    issueType: '逻辑一致性',
+    title: '出院记录未记录住院期间血糖监测结果',
+    location: '本次记录—出院记录—诊疗经过',
+    original: '患者住院期间予降糖治疗，血糖较前改善，准予出院。',
+    suggestion: '补充住院期间关键血糖监测结果及出院时血糖水平。',
+    aiExplanation: '诊疗经过提到血糖改善，但未引用住院期间的具体监测结果。',
+    ruleBasis: '出院记录应反映主要诊疗经过及关键检查结果。',
+    targetFieldKey: 'treatment_course',
+    targetFieldLabel: '诊疗经过',
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: 'ev-029',
+        directory: '本次记录',
+        category: '检查',
+        relation: '检查报告',
+        type: '检验报告',
+        sourceName: '血糖监测',
+        text: '空腹血糖 7.8 mmol/L，餐后 2 小时血糖 10.2 mmol/L。',
+        status: 'available',
+      },
+    ],
+    modifiable: false,
+    marked: false,
+    ruleCode: 'HOSP-0029',
+    status: 'open',
+  },
   ...createDemoIssues('outpatient', 28),
   ...createDemoIssues('inpatient', 28),
 ]
+
+function createFallbackIssue(
+  patient: PatientVisit,
+  severity: QcIssue['severity'],
+  index: number,
+): QcIssue {
+  const templates = demoIssueTemplates.filter((template) => template.severity === severity)
+  const template = templates[index % templates.length]
+  const isOutpatient = patient.visitType === 'outpatient'
+  const docId = `${patient.lsh}-doc-${isOutpatient ? 'outpatient-first' : 'admission'}`
+  const docName = isOutpatient ? '门诊初诊记录' : '入院记录'
+  const issueId = `fallback-${patient.lsh}-${severity}-${index + 1}`
+  return {
+    id: issueId,
+    lsh: patient.lsh,
+    docId,
+    docName,
+    ...template,
+    evidenceStatus: 'available',
+    evidence: [
+      {
+        id: `${issueId}-evidence`,
+        directory: '本次记录',
+        category: '病历文书',
+        relation: '当前文书',
+        type: docName,
+        sourceName: template.targetFieldLabel ?? '病历内容',
+        text: template.original,
+        status: 'available',
+      },
+    ],
+    modifiable: template.targetFieldKey !== 'treatment_plan',
+    marked: false,
+    ruleCode: `DEMO-${String(index + 1).padStart(3, '0')}`,
+    status: 'open',
+  }
+}
+
+function normalizeQcData(
+  patients: PatientVisit[],
+  existingIssues: QcIssue[],
+): { patients: PatientVisit[]; issues: QcIssue[] } {
+  const issuesByLsh = new Map<string, QcIssue[]>()
+  existingIssues.forEach((issue) => {
+    const issues = issuesByLsh.get(issue.lsh) ?? []
+    issues.push(issue)
+    issuesByLsh.set(issue.lsh, issues)
+  })
+  const issues = [...existingIssues]
+  const normalizedPatients = patients.map((patient) => {
+    if (patient.qcStatus !== 'done' || patient.score === undefined) return patient
+    const existing = issuesByLsh.get(patient.lsh) ?? []
+    if (existing.length > 0) {
+      return {
+        ...patient,
+        highCount: existing.filter((issue) => issue.severity === 'high').length,
+        reviewCount: existing.filter((issue) => issue.severity === 'review').length,
+      }
+    }
+    const generated = [
+      ...Array.from({ length: patient.highCount }, (_, index) =>
+        createFallbackIssue(patient, 'high', index),
+      ),
+      ...Array.from({ length: patient.reviewCount }, (_, index) =>
+        createFallbackIssue(patient, 'review', index),
+      ),
+    ]
+    issues.push(...generated)
+    if (generated.length === 0) {
+      return {
+        ...patient,
+        score: patient.score < 100 ? 100 : patient.score,
+      }
+    }
+    return {
+      ...patient,
+      highCount: generated.filter((issue) => issue.severity === 'high').length,
+      reviewCount: generated.filter((issue) => issue.severity === 'review').length,
+    }
+  })
+  return { patients: normalizedPatients, issues }
+}
+
+const normalizedQcData = normalizeQcData(rawPatientVisits, baseQcIssues)
+export const patientVisits = normalizedQcData.patients
+export const qcIssues = normalizedQcData.issues
 
 function createDemoMessages(
   visitType: PatientVisit['visitType'],
@@ -2794,7 +2944,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
-    status: '审核通过',
+    status: '复核通过',
     reviewTime: '2026-12-04 10:06:18',
     reviewer: '王敏',
     reviewNote: '整改内容已核对，本轮通过。',
@@ -3306,6 +3456,215 @@ export const rules: QcRule[] = [
     aiExplanationTemplate: '医嘱单结构或执行链存在缺项，需核对开立、执行和停止信息是否完整。',
     status: '待确认',
   },
+  {
+    id: 'rule-mz-0007',
+    source: '门诊规则',
+    ruleCode: 'MZ-0007',
+    dimension: '门诊主诉与现病史时间一致性',
+    module: '门诊病历',
+    score: '固定 3 分',
+    recordType: '门诊病历',
+    executor: 'M',
+    severity: '高危',
+    modifyMode: '可一键修改',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '关键错误',
+    judgeCondition: '主诉记录的病程时间需与现病史一致',
+    evidenceSources: ['本次记录'],
+    aiExplanationTemplate: '主诉与现病史对症状持续时间的描述不一致。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-mz-0013',
+    source: '门诊规则',
+    ruleCode: 'MZ-0013',
+    dimension: '复诊症状变化与处理意见一致性',
+    module: '门诊病历',
+    score: '固定 3 分',
+    recordType: '门诊病历',
+    executor: 'M',
+    severity: '需复核',
+    modifyMode: '可一键修改',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '逻辑一致性',
+    judgeCondition: '复诊记录的症状变化、诊断与处理意见需保持逻辑一致',
+    evidenceSources: ['本次记录'],
+    aiExplanationTemplate: '复诊症状变化与处理意见之间缺少对应说明。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-mz-0021',
+    source: '门诊规则',
+    ruleCode: 'MZ-0021',
+    dimension: '门诊现病史完整性',
+    module: '门诊病历',
+    score: '固定 3 分',
+    recordType: '门诊病历',
+    executor: 'M',
+    severity: '高危',
+    modifyMode: '可一键修改',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '关键错误',
+    judgeCondition: '门诊现病史需完整记录主要症状及伴随表现',
+    evidenceSources: ['本次记录'],
+    aiExplanationTemplate: '现病史对主要症状描述不完整，缺少相关伴随表现。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-mz-0022',
+    source: '门诊规则',
+    ruleCode: 'MZ-0022',
+    dimension: '复诊处理意见与检查结果关联',
+    module: '门诊病历',
+    score: '固定 3 分',
+    recordType: '门诊病历',
+    executor: 'M',
+    severity: '需复核',
+    modifyMode: '可一键修改',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '逻辑一致性',
+    judgeCondition: '复诊处理意见需引用本次关键检查结果',
+    evidenceSources: ['本次记录', '检查'],
+    aiExplanationTemplate: '本次检查结果未在处理意见中体现。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-mz-0023',
+    source: '门诊规则',
+    ruleCode: 'MZ-0023',
+    dimension: '中医证型与方药一致性',
+    module: '门诊病历',
+    score: '固定 5 分',
+    recordType: '门诊病历',
+    executor: 'M',
+    severity: '高危',
+    modifyMode: '仅建议',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '中医辨证与用药核查',
+    judgeCondition: '中医证型需与四诊信息和方药保持一致',
+    evidenceSources: ['本次记录', '医嘱'],
+    aiExplanationTemplate: '四诊信息、中医证型与方药之间需要进一步核对。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-mz-0027',
+    source: '门诊规则',
+    ruleCode: 'MZ-0027',
+    dimension: '门诊主诉与现病史时间一致性',
+    module: '门诊病历',
+    score: '固定 3 分',
+    recordType: '门诊病历',
+    executor: 'M',
+    severity: '高危',
+    modifyMode: '可一键修改',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '关键错误',
+    judgeCondition: '主诉记录的病程时间需与现病史一致',
+    evidenceSources: ['本次记录'],
+    aiExplanationTemplate: '主诉与现病史对症状持续时间的描述不一致。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-hosp-0024',
+    source: '院内规则',
+    ruleCode: 'HOSP-0024',
+    dimension: '病程记录不得复制既往住院内容',
+    module: '病程记录',
+    score: '固定 5 分',
+    recordType: '住院病历',
+    executor: 'M',
+    severity: '高危',
+    modifyMode: '仅建议',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '复制异常',
+    judgeCondition: '病程记录内容需反映本次住院实际诊疗过程',
+    evidenceSources: ['本次记录'],
+    aiExplanationTemplate: '记录中出现既往住院内容，与本次病程不符。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-hosp-0025',
+    source: '院内规则',
+    ruleCode: 'HOSP-0025',
+    dimension: '出院医嘱与出院诊断一致性',
+    module: '出院记录',
+    score: '固定 3 分',
+    recordType: '住院病历',
+    executor: 'M',
+    severity: '需复核',
+    modifyMode: '可一键修改',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '逻辑一致性',
+    judgeCondition: '出院医嘱需与出院诊断和治疗结果对应',
+    evidenceSources: ['本次记录'],
+    aiExplanationTemplate: '出院诊断与出院医嘱之间缺少对应关系。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-hosp-0026',
+    source: '院内规则',
+    ruleCode: 'HOSP-0026',
+    dimension: '诊断与检查依据关联',
+    module: '入院记录',
+    score: '固定 5 分',
+    recordType: '住院病历',
+    executor: 'M',
+    severity: '高危',
+    modifyMode: '仅建议',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '诊断与检查关联',
+    judgeCondition: '诊断需具有相应检查结果支持',
+    evidenceSources: ['本次记录', '检查', '检验'],
+    aiExplanationTemplate: '当前诊断未引用支持诊断的关键检查结果。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-hosp-0028',
+    source: '院内规则',
+    ruleCode: 'HOSP-0028',
+    dimension: '病程记录反映最新生命体征',
+    module: '病程记录',
+    score: '固定 3 分',
+    recordType: '住院病历',
+    executor: 'M',
+    severity: '需复核',
+    modifyMode: '仅建议',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '逻辑一致性',
+    judgeCondition: '病程记录需反映本次生命体征及病情变化',
+    evidenceSources: ['本次记录'],
+    aiExplanationTemplate: '护理记录中的异常生命体征未在病程记录中体现。',
+    status: '已确认',
+  },
+  {
+    id: 'rule-hosp-0029',
+    source: '院内规则',
+    ruleCode: 'HOSP-0029',
+    dimension: '出院记录诊疗经过完整性',
+    module: '出院记录',
+    score: '固定 3 分',
+    recordType: '住院病历',
+    executor: 'M',
+    severity: '需复核',
+    modifyMode: '仅建议',
+    mappingStatus: '已映射',
+    enabled: true,
+    issueType: '逻辑一致性',
+    judgeCondition: '出院记录需反映主要诊疗经过及关键检查结果',
+    evidenceSources: ['本次记录', '检验', '检查'],
+    aiExplanationTemplate: '诊疗经过未引用住院期间的关键监测结果。',
+    status: '已确认',
+  },
 ]
 
 export const scheduledTasks: ScheduledTask[] = [
@@ -3794,7 +4153,7 @@ export const dictionaryItems: DictionaryItem[] = [
   { id: 'dict-009', category: '修改方式', code: 'readonly', label: '不可修改', sort: 30, enabled: true },
   { id: 'dict-010', category: '整改状态', code: 'todo', label: '待整改', sort: 10, enabled: true },
   { id: 'dict-011', category: '整改状态', code: 'review', label: '已整改待复核', sort: 20, enabled: true },
-  { id: 'dict-012', category: '整改状态', code: 'pass', label: '审核通过', sort: 30, enabled: true },
+  { id: 'dict-012', category: '整改状态', code: 'pass', label: '复核通过', sort: 30, enabled: true },
 ]
 
 export const fieldControls: FieldControlRow[] = [

@@ -13,6 +13,10 @@ import { useAuth } from '../app/AppProviders'
 import { scenarioService } from '../services/scenarioService'
 import type { ScenarioState } from '../mocks/scenarios'
 
+function roleSuffix(roleName: string) {
+  return roleName.split('·').pop() ?? roleName
+}
+
 export function LoginPage() {
   const { session, loading, error, loginWithIdToken, clearError } = useAuth()
   const navigate = useNavigate()
@@ -130,7 +134,7 @@ export function LoginPage() {
                   >
                     <strong>{user.name}</strong>
                     <span>
-                      {user.deptName} · {user.roleName}
+                      {user.deptName} {roleSuffix(user.roleName)}
                     </span>
                     <small>{user.account}</small>
                   </button>
@@ -385,7 +389,7 @@ export function ScenarioPage() {
             className={`identity-card ${scenario.identityId === identity.id ? 'selected' : ''}`}
           >
             <h3>
-              {identity.name} · {identity.roleName}
+              {identity.name} · {roleSuffix(identity.roleName)}
             </h3>
             <p>
               {identity.account} · {identity.deptName}

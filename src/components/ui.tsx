@@ -10,23 +10,30 @@ import type { ReactNode } from 'react'
 
 export function StatusTag({ value }: { value: string }) {
   const className = (() => {
-    if (['已归档', '审核通过', '成功', '已质控', '已完成', '已映射', '启用'].includes(value)) {
+    if (value === '待整改') return 'orange'
+    if (value === '待归档') return 'teal'
+    if (value === '已整改待复核') return 'blue'
+    if (value === '已申诉待复核') return 'teal'
+    if (value.startsWith('待复核') || value.startsWith('待整改')) return 'orange'
+    if (value.startsWith('已归档')) return 'green'
+    if (value.startsWith('已提交')) return 'blue'
+    if (['已归档', '复核通过', '成功', '已质控', '已完成', '已映射', '启用'].includes(value)) {
       return 'green'
     }
     if (
-      ['高危', '失败', '质控失败', '复核退回', '拒绝', '停用', '未映射', '已取消'].includes(value)
+      ['高危', '失败', '质控失败', '拒绝', '停用', '未映射', '已取消'].includes(value)
     ) {
       return 'red'
     }
     if (
-      ['需复核', '待处理', '待整改', '已处理待整改', '整改中', '已申诉待复核', '已整改待复核', '运行中', '排队中', '质控中', '待归档', '部分失败'].includes(
+      ['需复核', '待处理', '已处理待整改', '整改中', '运行中', '排队中', '质控中', '部分失败'].includes(
         value,
       )
     ) {
       return 'orange'
     }
     if (
-      ['已提交', '已提交待质控', '已质控', '已完成', '已开启', '已整改待复核'].includes(
+      ['已提交', '已提交待质控', '已质控', '已完成', '已开启'].includes(
         value,
       )
     ) {

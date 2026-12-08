@@ -76,7 +76,13 @@ export interface EmbedParams {
 export type VisitType = 'outpatient' | 'inpatient'
 export type SubmitStatus = 'unsubmitted' | 'submitted'
 export type ArchiveStatus = 'pending' | 'archived'
-export type QcStatus = 'not_run' | 'running' | 'done' | 'failed' | 'cancelled'
+export type QcStatus =
+  | 'not_run'
+  | 'queued'
+  | 'running'
+  | 'done'
+  | 'failed'
+  | 'cancelled'
 
 export type ProcessStatus =
   | '编辑中/未提交'
@@ -85,7 +91,6 @@ export type ProcessStatus =
   | '已处理待整改'
   | '已申诉待复核'
   | '已整改待复核'
-  | '待归档'
   | '已归档'
 
 export interface PatientVisit {
@@ -313,8 +318,8 @@ export interface RectificationMessage {
     | '待整改'
     | '已申诉待复核'
     | '已整改待复核'
-    | '审核通过'
-    | '复核退回'
+    | '复核通过'
+  reviewResult?: '复核通过' | '退回整改'
   sourceRoundId?: string
   issueIds?: string[]
   reviewTime?: string

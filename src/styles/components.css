@@ -85,6 +85,57 @@
   color: var(--danger-ink);
 }
 
+.btn.batch-submit-btn {
+  border-color: rgba(22, 119, 255, 0.32);
+  background: var(--primary-soft);
+  color: var(--info-ink);
+}
+
+.btn.batch-submit-btn:hover:not(:disabled),
+.btn.batch-submit-btn.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn.batch-qc-btn {
+  border-color: rgba(15, 118, 110, 0.3);
+  background: #e6f7f5;
+  color: #0f766e;
+}
+
+.btn.batch-qc-btn:hover:not(:disabled),
+.btn.batch-qc-btn.is-active {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #fff;
+}
+
+.btn.batch-archive-btn {
+  border-color: rgba(22, 119, 255, 0.32);
+  background: var(--primary-soft);
+  color: var(--info-ink);
+}
+
+.btn.batch-archive-btn:hover:not(:disabled),
+.btn.batch-archive-btn.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn.action-review-btn {
+  border-color: rgba(247, 144, 9, 0.34);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+
+.btn.action-review-btn:hover:not(:disabled) {
+  border-color: var(--warning-ink);
+  background: var(--warning-ink);
+  color: #fff;
+}
+
 .btn:disabled {
   border-color: var(--border-light);
   background: var(--surface-muted);
@@ -190,6 +241,11 @@
 .tag.orange {
   background: var(--warning-soft);
   color: var(--warning-ink);
+}
+
+.tag.teal {
+  background: #e6f7f5;
+  color: #0f766e;
 }
 
 .tag.red {

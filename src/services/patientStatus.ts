@@ -1,0 +1,70 @@
+import type { PatientVisit, RectificationMessage } from '../types'
+
+export type DoctorMainStatus = '未提交' | '已提交' | '待整改' | '待复核' | '已归档'
+
+export type DoctorStatusLabel =
+  | '未提交'
+  | '已提交'
+  | '待整改'
+  | '已整改待复核'
+  | '已申诉待复核'
+  | '已归档'
+
+type DoctorStatusPatient = Pick<PatientVisit, 'submitStatus' | 'archiveStatus'>
+type DoctorStatusRound = Pick<RectificationMessage, 'status' | 'roundNo'>
+
+/**
+ * 医生端主状态只由提交、整改和归档动作决定，质控执行状态不参与计算。
+ */
+export function doctorStatusLabel(
+  patient: DoctorStatusPatient,
+  latestRound?: DoctorStatusRound | null,
+): DoctorStatusLabel {
+  if (patient.archiveStatus === 'archived' && patient.submitStatus === 'submitted') {
+    return '已归档'
+  }
+  if (latestRound?.status === '待整改') {
+    return '待整改'
+  }
+  if (latestRound?.status === '已整改待复核') return '已整改待复核'
+  if (latestRound?.status === '已申诉待复核') return '已申诉待复核'
+  if (patient.submitStatus === 'unsubmitted') return '未提交'
+  return '已提交'
+}
+
+export function resolveDoctorMainStatus(
+  patient: DoctorStatusPatient,
+  latestRound?: DoctorStatusRound | null,
+): DoctorMainStatus {
+  const label = doctorStatusLabel(patient, latestRound)
+  if (label === '已整改待复核' || label === '已申诉待复核') {
+    return '待复核'
+  }
+  return label
+}
+
+export function rectificationStatusLabel(status: RectificationMessage['status']): string {
+  return status
+}
+
+export function rectificationRoundIntro(
+  message: Pick<
+    RectificationMessage,
+    'roundNo' | 'sourceRoundId' | 'note' | 'feedbackTime'
+  >,
+  rounds: RectificationMessage[],
+): { label: '质控整改反馈' | '上轮复核意见'; text: string; time: string } {
+  if (message.roundNo === 1 || !message.sourceRoundId) {
+    return {
+      label: '质控整改反馈',
+      text: message.note,
+      time: message.feedbackTime,
+    }
+  }
+  const sourceRound = rounds.find((round) => round.roundId === message.sourceRoundId)
+  return {
+    label: '上轮复核意见',
+    text: sourceRound?.reviewNote ?? message.note,
+    time: sourceRound?.reviewTime ?? message.feedbackTime,
+  }
+}
