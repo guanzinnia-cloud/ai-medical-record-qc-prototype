@@ -43,7 +43,7 @@ import {
   TablePagination,
 } from '../components/ui'
 import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
-import { EvidenceList, orderEvidence } from '../components/EvidenceList'
+import { EvidenceList, FieldEvidenceList } from '../components/EvidenceList'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { dataService } from '../services/dataService'
 import {
@@ -174,11 +174,22 @@ function voiceRecordTime(value = new Date()) {
 type GeneratedSourceSpec = {
   docName: string
   fieldKey: string
+  contextKind?: 'current' | 'history'
 }
 
 const generatedSourceSpecs: Record<string, GeneratedSourceSpec[]> = {
-  chief_complaint: [{ docName: '入院记录', fieldKey: 'chief_complaint' }],
-  present_illness: [{ docName: '入院记录', fieldKey: 'present_illness' }],
+  chief_complaint: [
+    { docName: '入院记录', fieldKey: 'chief_complaint' },
+    { docName: '入院记录', fieldKey: 'history_chief', contextKind: 'history' },
+  ],
+  present_illness: [
+    { docName: '入院记录', fieldKey: 'present_illness' },
+    {
+      docName: '入院病历（大病历）',
+      fieldKey: 'history_present',
+      contextKind: 'history',
+    },
+  ],
   past_history: [{ docName: '入院记录', fieldKey: 'past_history' }],
   allergy_history: [{ docName: '入院记录', fieldKey: 'allergy_history' }],
   tcm_four_diagnosis: [{ docName: '入院记录', fieldKey: 'tcm_four_diagnosis' }],
@@ -206,6 +217,11 @@ const generatedSourceSpecs: Record<string, GeneratedSourceSpec[]> = {
     { docName: '日常病程记录', fieldKey: 'condition_change' },
     { docName: '日常病程记录', fieldKey: 'lab_review' },
     { docName: '胸部 CT 报告', fieldKey: 'conclusion' },
+    {
+      docName: '入院病历（大病历）',
+      fieldKey: 'history_present',
+      contextKind: 'history',
+    },
   ],
   discharge_advice: [
     { docName: '日常病程记录', fieldKey: 'plan' },
@@ -227,7 +243,9 @@ function buildGeneratedSources(
   return (generatedSourceSpecs[fieldKey] ?? []).flatMap((spec, index) => {
     const sourceDoc =
       documents.find(
-        (doc) => doc.name === spec.docName && doc.contextKind === 'current',
+        (doc) =>
+          doc.name === spec.docName &&
+          doc.contextKind === (spec.contextKind ?? 'current'),
       ) ?? documents.find((doc) => doc.name === spec.docName)
     const sourceField = sourceDoc?.fields.find((field) => field.key === spec.fieldKey)
     if (!sourceDoc || !sourceField?.value.trim()) return []
@@ -253,6 +271,9 @@ function buildGeneratedSources(
         category: sourceDoc.category,
         relation,
         sourceId: sourceDoc.id,
+        contextKind: sourceDoc.contextKind,
+        visitTime: sourceDoc.visitTime,
+        visitKey: sourceDoc.visitKey,
         sourceName: sourceDoc.name,
         sourcePath: `${sourceDoc.name} / ${sourceField.label}`,
         quoteText: sourceField.value,
@@ -1495,9 +1516,8 @@ function DocumentFieldRow({
   editing: boolean
   onChange: (value: string) => void
   highlight?: 'high' | 'review'
-  onSourceClick?: (index: number) => void
+  onSourceClick?: () => void
 }) {
-  const orderedSources = field.sources?.length ? orderEvidence(field.sources) : []
   return (
     <div
       className={`field-row ${highlight ? `field-highlight ${highlight}` : ''}`}
@@ -1505,19 +1525,16 @@ function DocumentFieldRow({
     >
       <label>
         {field.label}
-        {orderedSources.length > 0 && onSourceClick ? (
+        {field.sources?.length && onSourceClick ? (
           <span className="ai-draft-sources">
-            {orderedSources.map((entry) => (
-              <button
-                type="button"
-                className="tag blue field-source-tag"
-                title="查看字段依据"
-                key={entry.item.id}
-                onClick={() => onSourceClick(entry.no - 1)}
-              >
-                依据 {entry.no}
-              </button>
-            ))}
+            <button
+              type="button"
+              className="tag blue field-source-tag"
+              title={`查看字段来源（${field.sources.length} 条）`}
+              onClick={onSourceClick}
+            >
+              来源
+            </button>
           </span>
         ) : null}
       </label>
@@ -1564,7 +1581,6 @@ export function DoctorRecordPage() {
   const [issueFilter, setIssueFilter] = useState<'all' | 'high' | 'review'>('all')
   const [evidenceIssue, setEvidenceIssue] = useState<QcIssue | null>(null)
   const [fieldEvidence, setFieldEvidence] = useState<DocumentField | null>(null)
-  const [fieldEvidenceIndex, setFieldEvidenceIndex] = useState<number | undefined>()
   const [oneClickIssue, setOneClickIssue] = useState<QcIssue | null>(null)
   const [falsePositiveIssue, setFalsePositiveIssue] = useState<QcIssue | null>(null)
   const [falsePositiveReason, setFalsePositiveReason] = useState('')
@@ -2153,10 +2169,9 @@ export function DoctorRecordPage() {
     setFalsePositiveReason('')
   }
 
-  const openFieldSources = (field: DocumentField, index?: number) => {
+  const openFieldSources = (field: DocumentField) => {
     if (!selectedDoc) return
     setFieldEvidence(field)
-    setFieldEvidenceIndex(index)
   }
 
   const submitFalsePositive = async () => {
@@ -2448,7 +2463,7 @@ export function DoctorRecordPage() {
                     onChange={(value) => updateField(field.key, value)}
                     onSourceClick={
                       field.sources?.length
-                        ? (index) => openFieldSources(field, index)
+                        ? () => openFieldSources(field)
                         : undefined
                     }
                     highlight={
@@ -2989,22 +3004,17 @@ export function DoctorRecordPage() {
 
       <Drawer
         open={Boolean(fieldEvidence)}
-        title="字段依据"
-        onClose={() => {
-          setFieldEvidence(null)
-          setFieldEvidenceIndex(undefined)
-        }}
+        title="来源"
+        onClose={() => setFieldEvidence(null)}
       >
         {fieldEvidence ? (
           <div className="evidence-drawer">
             <div className="evidence-head">
+              <span className="tag blue">{selectedDoc?.name ?? '当前文书'}</span>
               <strong>{fieldEvidence.label}</strong>
-              <span>{selectedDoc?.name ?? '当前文书'}</span>
+              <span>{fieldSourceItems.length} 条来源</span>
             </div>
-            <EvidenceList
-              items={fieldSourceItems}
-              highlightIndex={fieldEvidenceIndex}
-            />
+            <FieldEvidenceList items={fieldSourceItems} />
           </div>
         ) : null}
       </Drawer>
@@ -3376,17 +3386,16 @@ export function DoctorRecordPage() {
                   <span>{field.label}</span>
                   <div className="ai-draft-sources">
                     {field.sources?.length
-                      ? orderEvidence(field.sources).map((entry) => (
+                      ? (
                           <button
                             className="tag blue field-source-tag"
                             type="button"
-                            title="查看字段依据"
-                            key={entry.item.id}
-                            onClick={() => openFieldSources(field, entry.no - 1)}
+                            title={`查看字段来源（${field.sources.length} 条）`}
+                            onClick={() => openFieldSources(field)}
                           >
-                            依据 {entry.no}
+                            来源
                           </button>
-                        ))
+                        )
                       : null}
                   </div>
                 </div>

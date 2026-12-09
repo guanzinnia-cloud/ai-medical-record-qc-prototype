@@ -90,8 +90,64 @@ export function orderEvidence(
     }))
 }
 
+function historyContextLabel(item: FieldSourceReference) {
+  const time = item.visitTime ?? ''
+  return [time, item.visitKey].filter(Boolean).join(' · ')
+}
+
+function orderFieldSources(items: FieldSourceReference[]): FieldSourceReference[] {
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => {
+      const leftDirectory = left.item.contextKind === 'history' ? 1 : 0
+      const rightDirectory = right.item.contextKind === 'history' ? 1 : 0
+      if (leftDirectory !== rightDirectory) return leftDirectory - rightDirectory
+      if (leftDirectory === 1) {
+        const visitOrder = (right.item.visitTime ?? '').localeCompare(
+          left.item.visitTime ?? '',
+        )
+        if (visitOrder !== 0) return visitOrder
+      }
+      return (
+        documentOrderIndex(left.item.sourceName) -
+          documentOrderIndex(right.item.sourceName) ||
+        left.index - right.index
+      )
+    })
+    .map(({ item }) => item)
+}
+
 function evidenceText(item: EvidenceItem) {
   return 'text' in item ? item.text : item.quoteText
+}
+
+export function FieldEvidenceList({ items }: { items: FieldSourceReference[] }) {
+  return (
+    <div className="evidence-list evidence-list-flat">
+      {orderFieldSources(items).map((item, index) => {
+        const fieldName = item.sourcePath.split(' / ').at(-1) ?? item.sourceName
+        return (
+          <div className="evidence-item evidence-item-flat" key={item.id}>
+            <span className="evidence-index">{index + 1}</span>
+            <div className="evidence-flat-main">
+              {item.contextKind === 'history' ? (
+                <div className="evidence-context">
+                  <span className="tag teal">历史资料</span>
+                  <span>{historyContextLabel(item)}</span>
+                </div>
+              ) : null}
+              <div className="evidence-source">
+                <strong>
+                  {item.sourceName} · {fieldName}
+                </strong>
+              </div>
+              <p>{item.quoteText}</p>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 export function EvidenceList({
@@ -141,11 +197,13 @@ export function EvidenceList({
                     data-evidence-no={entry.no}
                     key={entry.item.id}
                   >
-                    <div className="evidence-source">
-                      <strong>{entry.fieldName}</strong>
-                      <span className="tag blue">依据 {entry.no}</span>
+                    <span className="evidence-index">{entry.no}</span>
+                    <div className="evidence-flat-main">
+                      <div className="evidence-source">
+                        <strong>{entry.fieldName}</strong>
+                      </div>
+                      <p>{evidenceText(entry.item)}</p>
                     </div>
-                    <p>{evidenceText(entry.item)}</p>
                   </div>
                 ))}
               </div>

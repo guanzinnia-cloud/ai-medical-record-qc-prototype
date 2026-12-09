@@ -203,6 +203,9 @@ export interface FieldSourceReference {
   category?: EvidenceCategory
   relation: EvidenceRelation
   sourceId?: string
+  contextKind?: 'current' | 'history'
+  visitTime?: string
+  visitKey?: string
   sourceName: string
   sourcePath: string
   quoteText: string

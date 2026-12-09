@@ -1,6 +1,12 @@
 import type { PatientVisit, RectificationMessage } from '../types'
 
-export type DoctorMainStatus = '未提交' | '已提交' | '待整改' | '待复核' | '已归档'
+export type DoctorMainStatus =
+  | '未提交'
+  | '已提交'
+  | '待整改'
+  | '待复核'
+  | '复核通过'
+  | '已归档'
 export type ManagementProcessStatus = '待处理' | '待归档'
 
 export type DoctorStatusLabel =
@@ -9,6 +15,7 @@ export type DoctorStatusLabel =
   | '待整改'
   | '已整改待复核'
   | '已申诉待复核'
+  | '复核通过'
   | '已归档'
 
 type DoctorStatusPatient = Pick<PatientVisit, 'submitStatus' | 'archiveStatus'>
@@ -29,6 +36,7 @@ export function doctorStatusLabel(
   }
   if (latestRound?.status === '已整改待复核') return '已整改待复核'
   if (latestRound?.status === '已申诉待复核') return '已申诉待复核'
+  if (latestRound?.status === '复核通过') return '复核通过'
   if (patient.submitStatus === 'unsubmitted') return '未提交'
   return '已提交'
 }
@@ -145,6 +153,5 @@ export function latestIssueAction(
 export function rectificationRoundStatusLabel(
   message: Pick<RectificationMessage, 'status' | 'reviewResult'>,
 ): string {
-  if (message.reviewResult === '退回整改') return '已退回整改'
   return message.status
 }

@@ -2095,12 +2095,51 @@
 }
 
 .evidence-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   width: 100%;
   box-sizing: border-box;
   padding: 9px 10px;
   border: 1px solid var(--border-light);
   border-radius: 8px;
   background: var(--surface-raised);
+}
+
+.evidence-list-flat {
+  display: grid;
+  gap: 8px;
+}
+
+.evidence-flat-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.evidence-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.evidence-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-weak);
+  font-size: 10px;
 }
 
 .evidence-item.evidence-highlight {

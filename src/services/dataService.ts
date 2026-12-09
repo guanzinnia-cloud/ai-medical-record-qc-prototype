@@ -78,7 +78,7 @@ interface PatientOverride {
   unlockBy?: string
 }
 
-const PATIENT_OVERRIDE_KEY = 'qc_mock_patient_overrides_v1'
+const PATIENT_OVERRIDE_KEY = 'qc_mock_patient_overrides_v2'
 const AUDIT_EXTRA_KEY = 'qc_mock_audit_extra_v1'
 const ISSUE_STATUS_KEY = 'qc_mock_issue_status_v1'
 const ISSUE_NOTE_KEY = 'qc_mock_issue_note_v1'
@@ -809,7 +809,7 @@ function beginQcTask(
         }
         const latestPatient = applyPatientOverride(patient)
         if (
-          latestPatient.submitStatus !== 'submitted' ||
+          (isManagementTask && latestPatient.submitStatus !== 'submitted') ||
           (latestPatient.submissionVersion ?? 1) !== task.recordVersion
         ) {
           reject(new ApiError('STATE_INVALID', '病历版本已变化，本次质控结果已丢弃'))

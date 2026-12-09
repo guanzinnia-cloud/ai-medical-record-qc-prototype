@@ -935,19 +935,27 @@ function createDemoPatients(
     const hour = 8 + (index % 8)
     const minute = (index * 7) % 60
     const submitted = index % 5 !== 0
+    const unsubmittedQcStates: PatientVisit['qcStatus'][] = [
+      'not_run',
+      'done',
+      'failed',
+      'not_run',
+      'cancelled',
+      'done',
+      'queued',
+      'running',
+    ]
     let qcStatus: PatientVisit['qcStatus'] = !submitted
-      ? index % 2 === 0
-        ? 'not_run'
-        : 'cancelled'
+      ? unsubmittedQcStates[index % unsubmittedQcStates.length]
       : index % 17 === 0
         ? 'not_run'
-      : index % 23 === 0
-        ? 'queued'
-      : index % 9 === 0
-        ? 'running'
-        : index % 13 === 0
-          ? 'failed'
-          : 'done'
+        : index % 23 === 0
+          ? 'queued'
+          : index % 9 === 0
+            ? 'running'
+            : index % 13 === 0
+              ? 'failed'
+              : 'done'
     if (visitType === 'inpatient' && doctor.id === 'doctor_li') {
       if (index === 20) qcStatus = 'queued'
       if (index === 25) qcStatus = 'running'
@@ -969,7 +977,7 @@ function createDemoPatients(
             : index % 3 === 0
               ? '待处理'
               : '已处理待整改'
-    const hasScore = submitted && qcStatus === 'done'
+    const hasScore = qcStatus === 'done'
 
     return {
       lsh: `${isOutpatient ? 'MZ' : 'ZY'}202611${String(sequence).padStart(5, '0')}`,
@@ -1004,7 +1012,7 @@ function createDemoPatients(
       highCount: hasScore ? index % 4 : 0,
       reviewCount: hasScore ? index % 3 : 0,
       latestQcTime:
-        submitted && ['done', 'running', 'failed'].includes(qcStatus)
+        ['done', 'running', 'failed'].includes(qcStatus)
           ? `2026-12-${String(6 - Math.floor(index / 16)).padStart(2, '0')} ${String(
               9 + (index % 8),
             ).padStart(2, '0')}:${String((index * 3) % 60).padStart(2, '0')}:16`
