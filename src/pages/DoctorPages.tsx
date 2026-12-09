@@ -3931,13 +3931,13 @@ export function DoctorTasksPage() {
                           type="button"
                           onClick={() =>
                             navigate(
-                              `/doctor/records/${task.lsh}?returnTo=${encodeURIComponent(
+                              `/doctor/records/${task.lsh}?panel=rectification&returnTo=${encodeURIComponent(
                                 buildTaskReturnPath(task),
                               )}`,
                             )
                           }
                         >
-                          查看质控详情
+                          查看详情
                         </button>
                       ) : null}
                       {task.status === 'queued' || task.status === 'running' ? (

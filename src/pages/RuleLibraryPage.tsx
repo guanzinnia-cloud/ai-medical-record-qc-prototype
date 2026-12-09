@@ -432,41 +432,6 @@ export function RuleLibraryPage() {
       ),
     [feedback, feedbackExportFilters.dept],
   )
-  const feedbackExportRangeLabel =
-    feedbackExportRangePreset === 'today'
-      ? '今日'
-      : feedbackExportRangePreset === '7d'
-        ? '近 7 日'
-        : feedbackExportRangePreset === '30d'
-          ? '近 30 日'
-          : `${feedbackExportFilters.dateFrom} 至 ${feedbackExportFilters.dateTo}`
-  const feedbackExportSourceLabel =
-    feedbackExportFilters.source === 'all' ? '全部来源' : feedbackExportFilters.source
-  const feedbackExportVisitTypeLabel =
-    feedbackExportFilters.visitType === 'all'
-      ? '全部门诊/住院'
-      : feedbackExportFilters.visitType === 'outpatient'
-        ? '门诊'
-        : '住院'
-  const feedbackExportDeptLabel =
-    feedbackExportFilters.dept === 'all' ? '全部科室' : feedbackExportFilters.dept
-  const feedbackExportDoctorLabel =
-    feedbackExportFilters.doctor === 'all'
-      ? '全部医生'
-      : feedbackExportFilters.doctor
-  const feedbackExportSeverityLabel =
-    feedbackExportFilters.severity === 'all'
-      ? '全部等级'
-      : feedbackExportFilters.severity === 'high'
-        ? '高危'
-        : '需复核'
-  const feedbackExportProcessLabel =
-    feedbackExportFilters.processed === 'all'
-      ? '全部处理状态'
-      : feedbackExportFilters.processed === 'processed'
-        ? '已处理'
-        : '未处理'
-
   const resetImport = () => {
     if (parseTimer.current != null) window.clearTimeout(parseTimer.current)
     parseTimer.current = null
@@ -750,9 +715,6 @@ export function RuleLibraryPage() {
             >
               批量处理
             </button>
-            <span className="muted-text">
-              共 {filteredFeedback.length} 条反馈
-            </span>
             <button
               className="btn"
               type="button"
@@ -761,6 +723,9 @@ export function RuleLibraryPage() {
               <Download size={14} />
               导出规则反馈报表
             </button>
+            <span className="muted-text">
+              共 {filteredFeedback.length} 条反馈
+            </span>
           </div>
           {feedbackBatchMode ? (
             <div className="patient-selection-bar is-active">
@@ -883,7 +848,18 @@ export function RuleLibraryPage() {
                       </td>
                       <td>{record.doctorName}</td>
                       <td>{record.dept}</td>
-                      <td className="strong">{feedbackRule?.dimension ?? record.title}</td>
+                      <td
+                        className="strong"
+                        title={feedbackRule?.dimension ?? record.title}
+                        style={{
+                          maxWidth: 220,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {feedbackRule?.dimension ?? record.title}
+                      </td>
                       <td>
                         <span
                           className={`tag ${
@@ -1139,17 +1115,12 @@ export function RuleLibraryPage() {
                 </select>
               </label>
             </div>
-            <div className="confirm-summary">
-              <div>
-                <span>导出范围</span>
-                <strong>
-                  {feedbackExportRangeLabel} · {feedbackExportSourceLabel} ·{' '}
-                  {feedbackExportVisitTypeLabel} · {feedbackExportDeptLabel} ·{' '}
-                  {feedbackExportDoctorLabel} · {feedbackExportSeverityLabel} ·{' '}
-                  {feedbackExportProcessLabel} · 共 {feedbackExportRows.length} 条
-                </strong>
-              </div>
-            </div>
+            <label className="form-field full">
+              <span>导出格式</span>
+              <select className="select" value="csv" onChange={() => undefined}>
+                <option value="csv">Excel 数据（CSV）</option>
+              </select>
+            </label>
             {feedbackExportRows.length === 0 ? (
               <div className="notice warning" style={{ marginTop: 0 }}>
                 当前筛选条件下暂无规则反馈

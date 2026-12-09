@@ -895,21 +895,21 @@ export function QcOverviewPage() {
                 ))}
               </select>
             </label>
-            {exportMode === 'report' ? (
-              <label className="form-field">
-                <span>导出格式</span>
-                <select
-                  className="select"
-                  value={exportFormat}
-                  onChange={(event) =>
-                    setExportFormat(event.target.value as 'html' | 'csv')
-                  }
-                >
+            <label className="form-field">
+              <span>导出格式</span>
+              <select
+                className="select"
+                value={exportMode === 'issues' ? 'csv' : exportFormat}
+                onChange={(event) =>
+                  setExportFormat(event.target.value as 'html' | 'csv')
+                }
+              >
+                {exportMode === 'report' ? (
                   <option value="html">HTML 报表</option>
-                  <option value="csv">Excel 数据（CSV）</option>
-                </select>
-              </label>
-            ) : null}
+                ) : null}
+                <option value="csv">Excel 数据（CSV）</option>
+              </select>
+            </label>
           </div>
           {exportError ? (
             <div className="notice danger" style={{ marginTop: 0 }}>
