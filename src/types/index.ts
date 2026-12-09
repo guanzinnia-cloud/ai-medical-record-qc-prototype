@@ -149,7 +149,6 @@ export interface DocumentField {
     | '病理'
     | '医嘱'
     | '病案首页'
-    | '规则依据'
   sources?: FieldSourceReference[]
 }
 
@@ -181,8 +180,8 @@ export interface DocumentNode {
 
 export type IssueSeverity = 'high' | 'review'
 export type EvidenceStatus = 'available' | 'missing' | 'insufficient'
-export type EvidenceDirectory = '本次记录' | '历史资料' | '规则依据'
-export type EvidenceCategory = '病历文书' | '检验' | '检查' | '病理' | '病案首页' | '规则依据'
+export type EvidenceDirectory = '本次记录' | '历史资料'
+export type EvidenceCategory = '病历文书' | '检验' | '检查' | '病理' | '病案首页'
 export type EvidenceRelation =
   | '当前文书'
   | '同次其他文书'

@@ -12,19 +12,7 @@ export function issueDeduction(rule?: QcRule) {
 }
 
 export function hasAdditionalIssueEvidence(issue: QcIssue) {
-  const items = issue.evidence.filter((item) => item.directory !== '规则依据')
-  if (items.length === 0) return false
-  if (items.length > 1) return true
-  const normalize = (value: string) =>
-    value.replace(/[\s，。；：、,.;:!?！？"'“”‘’（）()]/g, '').trim()
-  const evidenceText = normalize(items[0].text)
-  const originalText = normalize(issue.original)
-  if (!evidenceText || !originalText) return true
-  return !(
-    evidenceText === originalText ||
-    evidenceText.includes(originalText) ||
-    originalText.includes(evidenceText)
-  )
+  return issue.evidence.length > 0
 }
 
 function IssueOriginal({ text }: { text: string }) {

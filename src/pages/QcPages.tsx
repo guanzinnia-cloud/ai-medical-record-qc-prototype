@@ -58,6 +58,7 @@ import {
   TablePagination,
 } from '../components/ui'
 import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
+import { EvidenceList } from '../components/EvidenceList'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { dataService } from '../services/dataService'
 import { formatDateTime } from '../services/dateTime'
@@ -144,31 +145,6 @@ const issueStatusLabel: Record<QcIssue['status'], string> = {
   fixed: '已一键修改',
   appealed: '已申诉',
   false_positive: '已申诉',
-}
-
-type EvidenceCategory = '病历文书' | '检验' | '检查' | '病理' | '病案首页' | '规则依据'
-
-const evidenceCategoryOrder: EvidenceCategory[] = [
-  '病历文书',
-  '检验',
-  '检查',
-  '病理',
-  '病案首页',
-  '规则依据',
-]
-
-function evidenceCategory(source: QcEvidence): EvidenceCategory {
-  if (source.category) return source.category
-  if (source.relation === '检验报告' || source.type.includes('检验')) return '检验'
-  if (
-    source.relation === '检查报告' ||
-    source.type.includes('检查')
-  ) {
-    return '检查'
-  }
-  if (source.relation === '病理报告' || source.type.includes('病理')) return '病理'
-  if (source.directory === '规则依据') return '规则依据'
-  return '病历文书'
 }
 
 export function QcOverviewPage() {
@@ -2315,12 +2291,6 @@ function QcEvidencePanel({
   rule?: QcRule
   onClose: () => void
 }) {
-  const showEvidenceSources = Boolean(
-    issue?.evidence.some((item) => item.directory !== '规则依据'),
-  )
-  const ruleModule = rule?.module ?? issue?.docName ?? '病历文书'
-  const ruleRecordType =
-    rule?.recordType ?? (issue?.docName.includes('门诊') ? '门诊病历' : '住院病历')
   return (
     <Drawer open={Boolean(issue)} title="问题依据" onClose={onClose}>
       {issue ? (
@@ -2335,67 +2305,7 @@ function QcEvidencePanel({
               {issue.location}
             </span>
           </div>
-          {showEvidenceSources ? (
-            <div className="evidence-source-block">
-              <h3>资料依据</h3>
-              {(['本次记录', '历史资料'] as const).map((section) => {
-                const sectionItems = issue.evidence.filter(
-                  (item) =>
-                    item.directory === section && evidenceCategory(item) !== '规则依据',
-                )
-                if (sectionItems.length === 0) return null
-                const types = Array.from(
-                  new Set(sectionItems.map((item) => item.type || '其他资料')),
-                )
-                return (
-                  <section className="evidence-group" key={section}>
-                    <h4>{section}</h4>
-                    {types.map((type) => (
-                      <div className="evidence-type-group" key={`${section}-${type}`}>
-                        <h5>{type}</h5>
-                        {sectionItems
-                          .filter((item) => (item.type || '其他资料') === type)
-                          .map((item) => (
-                            <div className="evidence-item" key={item.id}>
-                              <div className="evidence-source">
-                                <strong>{item.sourceName}</strong>
-                              </div>
-                              <p>{item.text}</p>
-                              {item.sourcePath ? (
-                                <span className="evidence-meta">{item.sourcePath}</span>
-                              ) : null}
-                            </div>
-                          ))}
-                      </div>
-                    ))}
-                  </section>
-                )
-              })}
-            </div>
-          ) : null}
-          <section className="evidence-group">
-            <h4>规则依据</h4>
-            <div className="rule-basis-card">
-              <dl className="rule-meta-grid">
-                <div>
-                  <dt>规则ID</dt>
-                  <dd>{rule?.ruleCode ?? issue.ruleCode}</dd>
-                </div>
-                <div>
-                  <dt>质控维度</dt>
-                  <dd>{rule?.dimension ?? '未映射规则'}</dd>
-                </div>
-                <div>
-                  <dt>所属分组</dt>
-                  <dd>{ruleModule}</dd>
-                </div>
-                <div>
-                  <dt>适用病历类型</dt>
-                  <dd>{ruleRecordType}</dd>
-                </div>
-              </dl>
-            </div>
-          </section>
+          <EvidenceList items={issue.evidence} fallbackDocName={issue.docName} />
         </div>
       ) : null}
     </Drawer>

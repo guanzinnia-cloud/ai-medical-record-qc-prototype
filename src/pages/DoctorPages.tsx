@@ -2,7 +2,6 @@ import {
   AlertCircle,
   ArrowLeft,
   AudioLines,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -44,6 +43,7 @@ import {
   TablePagination,
 } from '../components/ui'
 import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
+import { EvidenceList, orderEvidence } from '../components/EvidenceList'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { dataService } from '../services/dataService'
 import {
@@ -60,7 +60,6 @@ import type {
   DocumentField,
   DocumentNode,
   DocumentTreeGroup,
-  EvidenceCategory,
   FieldSourceReference,
   PatientVisit,
   QcEvidence,
@@ -343,27 +342,7 @@ function issueSourceLabel(issue: QcIssue): DocumentField['source'] {
   if (issue.evidence.some((item) => item.category === '病理')) return '病理'
   if (issue.evidence.some((item) => item.directory === '历史资料')) return '历史资料'
   if (issue.evidence.some((item) => item.category === '病案首页')) return '病案首页'
-  if (issue.evidence.some((item) => item.directory === '规则依据')) return '规则依据'
   return '本次记录'
-}
-
-function evidenceCategory(source: {
-  directory: string
-  category?: string
-  relation: string
-  type?: string
-}): EvidenceCategory {
-  if (source.category) return source.category as EvidenceCategory
-  if (source.relation === '检验报告' || source.type?.includes('检验')) return '检验'
-  if (
-    source.relation === '检查报告' ||
-    source.type?.includes('检查')
-  ) {
-    return '检查'
-  }
-  if (source.relation === '病理报告' || source.type?.includes('病理')) return '病理'
-  if (source.directory === '规则依据') return '规则依据'
-  return '病历文书'
 }
 
 type VoiceState =
@@ -391,6 +370,54 @@ interface VoiceRecord {
   state: VoiceState
   transcript: string
   fields?: VoiceField[]
+}
+
+const DOCUMENT_SAVED_STORE = 'qc_mock_document_saved_v1'
+const DOCUMENT_DRAFT_STORE = 'qc_mock_document_draft_v1'
+
+type DocumentValues = Record<string, Record<string, string>>
+type VisitDocumentSnapshot = Record<string, DocumentValues>
+
+function readDocumentSnapshot(key: string): VisitDocumentSnapshot {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? '{}') as VisitDocumentSnapshot
+  } catch {
+    return {}
+  }
+}
+
+function writeDocumentSnapshot(key: string, lsh: string, documents: DocumentNode[]) {
+  const all = readDocumentSnapshot(key)
+  all[lsh] = Object.fromEntries(
+    documents.map((doc) => [
+      doc.id,
+      Object.fromEntries(doc.fields.map((field) => [field.key, field.value])),
+    ]),
+  )
+  localStorage.setItem(key, JSON.stringify(all))
+}
+
+function clearDocumentSnapshot(key: string, lsh: string) {
+  const all = readDocumentSnapshot(key)
+  delete all[lsh]
+  localStorage.setItem(key, JSON.stringify(all))
+}
+
+function applyDocumentSnapshot(
+  documents: DocumentNode[],
+  snapshot?: DocumentValues,
+): DocumentNode[] {
+  if (!snapshot) return documents
+  return documents.map((doc) => {
+    const values = snapshot[doc.id]
+    if (!values) return doc
+    return {
+      ...doc,
+      fields: doc.fields.map((field) =>
+        field.key in values ? { ...field, value: values[field.key] } : field,
+      ),
+    }
+  })
 }
 
 function defaultPatientPageSize() {
@@ -1468,9 +1495,9 @@ function DocumentFieldRow({
   editing: boolean
   onChange: (value: string) => void
   highlight?: 'high' | 'review'
-  onSourceClick?: () => void
+  onSourceClick?: (index: number) => void
 }) {
-  const evidenceCount = field.sources?.length ?? 0
+  const orderedSources = field.sources?.length ? orderEvidence(field.sources) : []
   return (
     <div
       className={`field-row ${highlight ? `field-highlight ${highlight}` : ''}`}
@@ -1478,15 +1505,20 @@ function DocumentFieldRow({
     >
       <label>
         {field.label}
-        {evidenceCount > 0 && onSourceClick ? (
-          <button
-            type="button"
-            className="tag blue field-source-tag"
-            title="查看字段依据"
-            onClick={onSourceClick}
-          >
-            依据 {evidenceCount}
-          </button>
+        {orderedSources.length > 0 && onSourceClick ? (
+          <span className="ai-draft-sources">
+            {orderedSources.map((entry) => (
+              <button
+                type="button"
+                className="tag blue field-source-tag"
+                title="查看字段依据"
+                key={entry.item.id}
+                onClick={() => onSourceClick(entry.no - 1)}
+              >
+                依据 {entry.no}
+              </button>
+            ))}
+          </span>
         ) : null}
       </label>
       {editing ? (
@@ -1532,6 +1564,7 @@ export function DoctorRecordPage() {
   const [issueFilter, setIssueFilter] = useState<'all' | 'high' | 'review'>('all')
   const [evidenceIssue, setEvidenceIssue] = useState<QcIssue | null>(null)
   const [fieldEvidence, setFieldEvidence] = useState<DocumentField | null>(null)
+  const [fieldEvidenceIndex, setFieldEvidenceIndex] = useState<number | undefined>()
   const [oneClickIssue, setOneClickIssue] = useState<QcIssue | null>(null)
   const [falsePositiveIssue, setFalsePositiveIssue] = useState<QcIssue | null>(null)
   const [falsePositiveReason, setFalsePositiveReason] = useState('')
@@ -1554,6 +1587,9 @@ export function DoctorRecordPage() {
   const [redoStack, setRedoStack] = useState<DocumentNode[][]>([])
   const [lastSaved, setLastSaved] = useState('10:26')
   const [dirty, setDirty] = useState(false)
+  const documentsRef = useRef<DocumentNode[]>([])
+  const dirtyRef = useRef(false)
+  const restoredDraftRef = useRef(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [aiDraft, setAiDraft] = useState<DocumentField[]>([])
   const [aiRunning, setAiRunning] = useState(false)
@@ -1584,7 +1620,20 @@ export function DoctorRecordPage() {
     ])
       .then(([nextPatient, nextDocuments, nextIssues, nextRules]) => {
         setPatient(nextPatient)
-        setDocuments(nextDocuments)
+        const saved = readDocumentSnapshot(DOCUMENT_SAVED_STORE)[lsh]
+        const draft = readDocumentSnapshot(DOCUMENT_DRAFT_STORE)[lsh]
+        const restored = applyDocumentSnapshot(
+          applyDocumentSnapshot(nextDocuments, saved),
+          draft,
+        )
+        setDocuments(restored)
+        if (draft) {
+          setDirty(true)
+          if (!restoredDraftRef.current) {
+            restoredDraftRef.current = true
+            push('已恢复上次未保存的草稿')
+          }
+        }
         setIssues(nextIssues)
         setRules(nextRules)
         setQcRunState(
@@ -1607,6 +1656,39 @@ export function DoctorRecordPage() {
   }
 
   useEffect(load, [lsh])
+
+  useEffect(() => {
+    documentsRef.current = documents
+  }, [documents])
+
+  useEffect(() => {
+    dirtyRef.current = dirty
+  }, [dirty])
+
+  useEffect(() => {
+    if (loading || !dirty) return
+    const timer = window.setTimeout(() => {
+      writeDocumentSnapshot(DOCUMENT_DRAFT_STORE, lsh, documents)
+    }, 600)
+    return () => window.clearTimeout(timer)
+  }, [documents, dirty, lsh, loading])
+
+  useEffect(() => {
+    const flushDraft = () => {
+      if (dirtyRef.current) {
+        writeDocumentSnapshot(DOCUMENT_DRAFT_STORE, lsh, documentsRef.current)
+      }
+    }
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') flushDraft()
+    }
+    window.addEventListener('pagehide', flushDraft)
+    document.addEventListener('visibilitychange', flushWhenHidden)
+    return () => {
+      window.removeEventListener('pagehide', flushDraft)
+      document.removeEventListener('visibilitychange', flushWhenHidden)
+    }
+  }, [lsh])
 
   useEffect(() => {
     const refresh = () => load()
@@ -1915,6 +1997,13 @@ export function DoctorRecordPage() {
     )
 
   const runQualityControl = async () => {
+    if (dirty) {
+      const saved = await saveDocuments(false)
+      if (!saved) {
+        setQcRunState('failed')
+        return
+      }
+    }
     setQcRunState('running')
     push('已触发 AI 质控，任务运行情况请在左侧质控任务下查看。')
     try {
@@ -2002,14 +2091,17 @@ export function DoctorRecordPage() {
     }, 1200)
   }
 
-  const saveNow = async () => {
-    if (!selectedDoc) return
+  const saveDocuments = async (notify = true) => {
+    if (!selectedDoc) return false
     setSaving(true)
     try {
       await dataService.saveDocument(lsh, selectedDoc.id)
+      writeDocumentSnapshot(DOCUMENT_SAVED_STORE, lsh, documents)
+      clearDocumentSnapshot(DOCUMENT_DRAFT_STORE, lsh)
       setLastSaved(new Date().toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }))
       setDirty(false)
-      push('当前文书已保存')
+      if (notify) push('当前文书已保存')
+      return true
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : '保存失败'
       if (message.includes('版本')) {
@@ -2017,10 +2109,13 @@ export function DoctorRecordPage() {
       } else {
         push(message)
       }
+      return false
     } finally {
       setSaving(false)
     }
   }
+
+  const saveNow = () => saveDocuments(true)
 
   const locateIssue = (issue: QcIssue) => {
     setSelectedDocId(issue.docId)
@@ -2058,9 +2153,10 @@ export function DoctorRecordPage() {
     setFalsePositiveReason('')
   }
 
-  const openFieldSources = (field: DocumentField) => {
+  const openFieldSources = (field: DocumentField, index?: number) => {
     if (!selectedDoc) return
     setFieldEvidence(field)
+    setFieldEvidenceIndex(index)
   }
 
   const submitFalsePositive = async () => {
@@ -2181,7 +2277,7 @@ export function DoctorRecordPage() {
     )
     setDirty(true)
     setVoiceState('applied')
-    push('语音内容已回填并保存到病历')
+    push('语音内容已回填，草稿将自动保存')
   }
 
   useEffect(() => {
@@ -2208,9 +2304,7 @@ export function DoctorRecordPage() {
       ? '请通过整改消息提交'
       : patient.submitStatus === 'submitted'
         ? '已提交，解锁后可再次提交'
-        : dirty
-          ? '请先保存当前修改'
-          : ''
+        : ''
   const returnLabel = returnTo.startsWith('/doctor/messages')
     ? '返回整改与反馈'
     : returnTo.startsWith('/doctor/tasks')
@@ -2326,7 +2420,8 @@ export function DoctorRecordPage() {
                   type="button"
                   disabled={Boolean(submitDisabledReason)}
                   title={submitDisabledReason || undefined}
-                  onClick={() => {
+                  onClick={async () => {
+                    if (dirty && !(await saveDocuments(false))) return
                     setSignOpen(true)
                   }}
                 >
@@ -2353,7 +2448,7 @@ export function DoctorRecordPage() {
                     onChange={(value) => updateField(field.key, value)}
                     onSourceClick={
                       field.sources?.length
-                        ? () => openFieldSources(field)
+                        ? (index) => openFieldSources(field, index)
                         : undefined
                     }
                     highlight={
@@ -2700,7 +2795,8 @@ export function DoctorRecordPage() {
                     title={
                       rectificationNote.trim().length < 4 ? '请填写整改说明' : undefined
                     }
-                    onClick={() => {
+                    onClick={async () => {
+                      if (dirty && !(await saveDocuments(false))) return
                       setRectificationSignOpen(true)
                     }}
                   >
@@ -2875,83 +2971,40 @@ export function DoctorRecordPage() {
               <span className={`tag ${evidenceIssue.severity === 'high' ? 'red' : 'orange'}`}>
                 {evidenceIssue.severity === 'high' ? '高危' : '需复核'}
               </span>
-              <strong>{evidenceIssue.title}</strong>
+              <strong>
+                {ruleByCode.get(evidenceIssue.ruleCode)?.dimension ?? evidenceIssue.title}
+              </strong>
               <span>
                 <em>问题位置</em>
                 {evidenceIssue.location}
               </span>
             </div>
-            {evidenceIssue.evidence.some((item) => item.directory !== '规则依据') ? (
-              <div className="evidence-source-block">
-                <h3>资料依据</h3>
-                {(['本次记录', '历史资料'] as const).map((section) => {
-                  const sectionItems = evidenceIssue.evidence.filter(
-                    (item) =>
-                      item.directory === section && evidenceCategory(item) !== '规则依据',
-                  )
-                  if (sectionItems.length === 0) return null
-                  const types = Array.from(
-                    new Set(sectionItems.map((item) => item.type || '其他资料')),
-                  )
-                  return (
-                    <section className="evidence-group" key={section}>
-                      <h4>{section}</h4>
-                      {types.map((type) => (
-                        <div className="evidence-type-group" key={`${section}-${type}`}>
-                          <h5>{type}</h5>
-                          {sectionItems
-                            .filter((item) => (item.type || '其他资料') === type)
-                            .map((item) => (
-                              <div className="evidence-item" key={item.id}>
-                                <div className="evidence-source">
-                                  <strong>{item.sourceName}</strong>
-                                </div>
-                                <p>{item.text}</p>
-                                {item.sourcePath ? (
-                                  <span className="evidence-meta">{item.sourcePath}</span>
-                                ) : null}
-                              </div>
-                            ))}
-                        </div>
-                      ))}
-                    </section>
-                  )
-                })}
-              </div>
-            ) : null}
+            <EvidenceList
+              items={evidenceIssue.evidence}
+              fallbackDocName={evidenceIssue.docName}
+            />
           </div>
         ) : null}
       </Drawer>
 
-      <Drawer open={Boolean(fieldEvidence)} title="字段依据" onClose={() => setFieldEvidence(null)}>
+      <Drawer
+        open={Boolean(fieldEvidence)}
+        title="字段依据"
+        onClose={() => {
+          setFieldEvidence(null)
+          setFieldEvidenceIndex(undefined)
+        }}
+      >
         {fieldEvidence ? (
           <div className="evidence-drawer">
             <div className="evidence-head">
               <strong>{fieldEvidence.label}</strong>
               <span>{selectedDoc?.name ?? '当前文书'}</span>
             </div>
-            {(['本次记录', '历史资料', '规则依据'] as const).map((directory) => {
-              const items = fieldSourceItems.filter((item) => item.directory === directory)
-              if (items.length === 0) return null
-              return (
-                <section className="evidence-group" key={directory}>
-                  <h4>{directory}</h4>
-                  {items.map((item) => (
-                    <div className="evidence-item" key={item.id}>
-                      <div className="evidence-source">
-                        <strong>{item.sourceName}</strong>
-                        {item.category ? <span className="tag blue">{item.category}</span> : null}
-                      </div>
-                      <p>{item.quoteText}</p>
-                      <span className="evidence-meta">
-                        {item.relation}
-                        {item.sourcePath ? ` · ${item.sourcePath}` : ''}
-                      </span>
-                    </div>
-                  ))}
-                </section>
-              )
-            })}
+            <EvidenceList
+              items={fieldSourceItems}
+              highlightIndex={fieldEvidenceIndex}
+            />
           </div>
         ) : null}
       </Drawer>
@@ -3321,12 +3374,21 @@ export function DoctorRecordPage() {
               <div className="ai-draft-field" key={field.key}>
                 <div className="ai-draft-head">
                   <span>{field.label}</span>
-                  {field.sources?.length ? (
-                    <button className="btn sm" type="button" onClick={() => openFieldSources(field)}>
-                      <BookOpen size={12} />
-                      查看依据
-                    </button>
-                  ) : null}
+                  <div className="ai-draft-sources">
+                    {field.sources?.length
+                      ? orderEvidence(field.sources).map((entry) => (
+                          <button
+                            className="tag blue field-source-tag"
+                            type="button"
+                            title="查看字段依据"
+                            key={entry.item.id}
+                            onClick={() => openFieldSources(field, entry.no - 1)}
+                          >
+                            依据 {entry.no}
+                          </button>
+                        ))
+                      : null}
+                  </div>
                 </div>
                 {field.multiline ? (
                   <textarea
