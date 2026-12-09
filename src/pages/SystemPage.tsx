@@ -83,6 +83,11 @@ function Switch({
   )
 }
 
+function menuOperateKeys(menu: MenuPermissionRow) {
+  if (menu.operateKeys?.length) return menu.operateKeys
+  return menu.operateKey ? [menu.operateKey as PermissionCode] : []
+}
+
 export function SystemPage() {
   const { can, session } = useAuth()
   const { push } = useToast()
@@ -331,7 +336,10 @@ export function SystemPage() {
     rolePermissionKeys.has(menu.viewKey),
   ).length
   const selectedOperateCount = visibleMenus.filter(
-    (menu) => menu.operateKey && rolePermissionKeys.has(menu.operateKey),
+    (menu) => {
+      const keys = menuOperateKeys(menu)
+      return keys.length > 0 && keys.every((key) => rolePermissionKeys.has(key))
+    },
   ).length
 
   const rolePermissionDirty = useMemo(() => {
@@ -370,7 +378,7 @@ export function SystemPage() {
       const next = new Set(current)
       if (next.has(menu.viewKey)) {
         next.delete(menu.viewKey)
-        if (menu.operateKey) next.delete(menu.operateKey)
+        menuOperateKeys(menu).forEach((key) => next.delete(key))
       } else {
         next.add(menu.viewKey)
       }
@@ -379,15 +387,16 @@ export function SystemPage() {
   }
 
   const toggleRoleOperate = (menu: MenuPermissionRow) => {
-    if (!menu.operateKey) return
-    const operateKey = menu.operateKey
+    const operateKeys = menuOperateKeys(menu)
+    if (operateKeys.length === 0) return
     setRolePermissionKeys((current) => {
       const next = new Set(current)
-      if (next.has(operateKey)) {
-        next.delete(operateKey)
+      const allChecked = operateKeys.every((key) => next.has(key))
+      if (allChecked) {
+        operateKeys.forEach((key) => next.delete(key))
       } else {
         next.add(menu.viewKey)
-        next.add(operateKey)
+        operateKeys.forEach((key) => next.add(key))
       }
       return next
     })
@@ -398,9 +407,9 @@ export function SystemPage() {
     visibleMenus.forEach((menu) => {
       if (!rolePermissionKeys.has(menu.viewKey)) return
       permissions.add(menu.viewKey)
-      if (menu.operateKey && rolePermissionKeys.has(menu.operateKey)) {
-        permissions.add(menu.operateKey)
-      }
+      menuOperateKeys(menu).forEach((key) => {
+        if (rolePermissionKeys.has(key)) permissions.add(key)
+      })
     })
     if (
       session?.user.roleCode === selectedRoleCode &&
@@ -975,9 +984,10 @@ export function SystemPage() {
                           </div>
                           {rows.map((menu) => {
                             const viewChecked = rolePermissionKeys.has(menu.viewKey)
-                            const operateChecked = Boolean(
-                              menu.operateKey && rolePermissionKeys.has(menu.operateKey),
-                            )
+                            const operateKeys = menuOperateKeys(menu)
+                            const operateChecked =
+                              operateKeys.length > 0 &&
+                              operateKeys.every((key) => rolePermissionKeys.has(key))
                             return (
                               <div className="system-permission-row" key={menu.id}>
                                 <div className="system-permission-name">
@@ -995,7 +1005,9 @@ export function SystemPage() {
                                 </label>
                                 <label
                                   className={`system-permission-check ${
-                                    !menu.operateKey || !viewChecked ? 'disabled' : ''
+                                    operateKeys.length === 0 || !viewChecked
+                                      ? 'disabled'
+                                      : ''
                                   }`}
                                 >
                                   <input
@@ -1004,7 +1016,7 @@ export function SystemPage() {
                                     disabled={
                                       !canEdit ||
                                       !roleEditing ||
-                                      !menu.operateKey ||
+                                      operateKeys.length === 0 ||
                                       !viewChecked
                                     }
                                     onChange={() => toggleRoleOperate(menu)}

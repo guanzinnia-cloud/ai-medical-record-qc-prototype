@@ -124,7 +124,9 @@ export const rolePermissions: Record<RoleCode, PermissionCode[]> = {
     'doctor.record.edit',
     'doctor.qc.run',
     'doctor.messages.view',
+    'doctor.messages.operate',
     'doctor.tasks.view',
+    'doctor.tasks.operate',
   ],
   doctor_outpatient: [
     'doctor.patients.view',
@@ -132,7 +134,9 @@ export const rolePermissions: Record<RoleCode, PermissionCode[]> = {
     'doctor.record.edit',
     'doctor.qc.run',
     'doctor.messages.view',
+    'doctor.messages.operate',
     'doctor.tasks.view',
+    'doctor.tasks.operate',
   ],
   qc_director: [
     'qc.overview.view',
@@ -172,7 +176,7 @@ export const rolePermissions: Record<RoleCode, PermissionCode[]> = {
   ],
 }
 
-export const ROLE_PERMISSION_OVERRIDE_KEY = 'qc_mock_role_permissions_v2'
+export const ROLE_PERMISSION_OVERRIDE_KEY = 'qc_mock_role_permissions_v3'
 
 export function getRolePermissions(roleCode: RoleCode): PermissionCode[] {
   try {
@@ -4749,26 +4753,18 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     path: '/doctor/patients',
     viewKey: 'doctor.patients.view',
     operateKey: 'doctor.record.edit',
-    roles: { doctor_inpatient: 'operate', doctor_outpatient: 'operate' },
-  },
-  {
-    id: 'perm-record',
-    workbench: 'doctor',
-    module: '医生工作台',
-    menu: '病历质控详情',
-    path: '/doctor/records/:lsh',
-    viewKey: 'doctor.record.view',
-    operateKey: 'doctor.qc.run',
+    operateKeys: ['doctor.record.view', 'doctor.record.edit', 'doctor.qc.run'],
     roles: { doctor_inpatient: 'operate', doctor_outpatient: 'operate' },
   },
   {
     id: 'perm-messages',
     workbench: 'doctor',
     module: '医生工作台',
-    menu: '质控反馈消息',
+    menu: '整改与反馈',
     path: '/doctor/messages',
     viewKey: 'doctor.messages.view',
-    roles: { doctor_inpatient: 'view', doctor_outpatient: 'view' },
+    operateKey: 'doctor.messages.operate',
+    roles: { doctor_inpatient: 'operate', doctor_outpatient: 'operate' },
   },
   {
     id: 'perm-tasks',
@@ -4777,7 +4773,8 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     menu: '质控任务',
     path: '/doctor/tasks',
     viewKey: 'doctor.tasks.view',
-    roles: { doctor_inpatient: 'view', doctor_outpatient: 'view' },
+    operateKey: 'doctor.tasks.operate',
+    roles: { doctor_inpatient: 'operate', doctor_outpatient: 'operate' },
   },
   {
     id: 'perm-overview',

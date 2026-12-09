@@ -10,7 +10,9 @@ export type PermissionCode =
   | 'doctor.record.edit'
   | 'doctor.qc.run'
   | 'doctor.messages.view'
+  | 'doctor.messages.operate'
   | 'doctor.tasks.view'
+  | 'doctor.tasks.operate'
   | 'doctor.templates.view'
   | 'qc.overview.view'
   | 'qc.overview.operate'
@@ -586,6 +588,7 @@ export interface MenuPermissionRow {
   path: string
   viewKey: string
   operateKey?: string
+  operateKeys?: PermissionCode[]
   roles: Partial<Record<RoleCode, 'view' | 'operate' | 'none'>>
 }
 

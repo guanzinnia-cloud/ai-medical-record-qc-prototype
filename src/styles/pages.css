@@ -4010,9 +4010,16 @@
 }
 
 .system-user-table td.actions {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+  display: table-cell;
+  white-space: nowrap;
+}
+
+.system-user-table td.actions > * {
+  vertical-align: middle;
+}
+
+.system-user-table td.actions > * + * {
+  margin-left: 9px;
 }
 
 .system-role-layout {

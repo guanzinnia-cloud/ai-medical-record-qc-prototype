@@ -20,12 +20,12 @@ import type {
 } from '../types'
 
 type OverviewRangePreset = 'today' | '7d' | '30d' | 'custom'
-type OverviewVisitType = 'all' | 'outpatient' | 'inpatient'
+type ExportMode = 'report' | 'issues'
 
 interface ExportFilterState {
   dateFrom: string
   dateTo: string
-  visitType: OverviewVisitType
+  visitType: 'all' | 'outpatient' | 'inpatient'
   dept: string
   doctor: string
 }
@@ -101,6 +101,7 @@ export function QcOverviewPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
+  const [exportMode, setExportMode] = useState<ExportMode>('report')
   const [exportFormat, setExportFormat] = useState<'html' | 'csv'>('html')
   const [exportRangePreset, setExportRangePreset] =
     useState<OverviewRangePreset>('7d')
@@ -154,6 +155,33 @@ export function QcOverviewPage() {
   }, [dateFrom, dateTo, visitType, dept, doctor, granularity])
 
   useEffect(() => {
+    if (!exportOpen) return
+    let alive = true
+    setExportLoading(true)
+    setExportError('')
+    dataService
+      .getOverviewDashboard({
+        ...exportFilters,
+        granularity,
+      })
+      .then((next) => {
+        if (alive) setExportData(next)
+      })
+      .catch((reason) => {
+        if (alive) {
+          setExportData(null)
+          setExportError(reason instanceof Error ? reason.message : '导出数据加载失败')
+        }
+      })
+      .finally(() => {
+        if (alive) setExportLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [exportOpen, exportFilters, granularity])
+
+  useEffect(() => {
     const wrap = ruleTableWrapRef.current
     if (!wrap) return
 
@@ -190,33 +218,6 @@ export function QcOverviewPage() {
     )
   }, [doctorOptions])
 
-  useEffect(() => {
-    if (!exportOpen) return
-    let alive = true
-    setExportLoading(true)
-    setExportError('')
-    dataService
-      .getOverviewDashboard({
-        ...exportFilters,
-        granularity,
-      })
-      .then((next) => {
-        if (alive) setExportData(next)
-      })
-      .catch((reason) => {
-        if (alive) {
-          setExportData(null)
-          setExportError(reason instanceof Error ? reason.message : '导出数据加载失败')
-        }
-      })
-      .finally(() => {
-        if (alive) setExportLoading(false)
-      })
-    return () => {
-      alive = false
-    }
-  }, [exportOpen, exportFilters, granularity])
-
   const applyPreset = (preset: OverviewRangePreset) => {
     setRangePreset(preset)
     if (preset === 'today') {
@@ -231,10 +232,11 @@ export function QcOverviewPage() {
     }
   }
 
-  const openExport = (format: 'html' | 'csv' = 'html') => {
+  const openExport = (mode: ExportMode) => {
+    setExportMode(mode)
     setExportFilters({ dateFrom, dateTo, visitType, dept, doctor })
     setExportRangePreset(rangePreset)
-    setExportFormat(format)
+    setExportFormat(mode === 'issues' ? 'csv' : 'html')
     setExportData(null)
     setExportError('')
     setExportOpen(true)
@@ -272,19 +274,6 @@ export function QcOverviewPage() {
     (currentRulePage - 1) * rulePageSize,
     currentRulePage * rulePageSize,
   )
-
-  const rangeLabel =
-    rangePreset === 'today'
-      ? '今日'
-      : rangePreset === '7d'
-        ? '近7日'
-        : rangePreset === '30d'
-          ? '近30日'
-          : `${dateFrom} 至 ${dateTo}`
-  const deptLabel = dept === 'all' ? '全部科室' : dept
-  const doctorLabel = doctor === 'all' ? '全部医师' : doctor
-  const visitTypeLabel =
-    visitType === 'all' ? '全部门诊/住院' : visitType === 'outpatient' ? '门诊病历' : '住院病历'
 
   const exportRangeLabel =
     exportRangePreset === 'today'
@@ -332,7 +321,7 @@ export function QcOverviewPage() {
     source: OverviewDashboardData,
   ): Array<Array<string | number>> => {
     return [
-      ['报表类型', '质控分析报告'],
+      ['报表类型', '质控分析报表'],
       ...exportScopeRows,
       [],
       ['指标', '数值'],
@@ -401,20 +390,57 @@ export function QcOverviewPage() {
           `<tr><td>${index + 1}</td><td>${escapeHtml(rule.ruleId)}</td><td>${escapeHtml(rule.issueName)}</td><td>${escapeHtml(rule.module)}</td><td>${escapeHtml(rule.recordType)}</td><td>${rule.count}</td></tr>`,
       )
       .join('')
-    const reportTitle = '质控分析报告'
+    const reportTitle = '质控分析报表'
     const reportBody = `<h2>质控指标</h2><div class="metrics">${metricsHtml}</div><h2>质控问题趋势（${escapeHtml(exportGranularityLabel)}）</h2><table><thead><tr><th>时间</th><th>问题总数</th><th>高危问题数</th></tr></thead><tbody>${trendRowsHtml}</tbody></table><h2>高频问题 TOP50</h2><table><thead><tr><th>排名</th><th>规则ID</th><th>问题名称</th><th>所属模块</th><th>适用病历类型</th><th>命中次数</th></tr></thead><tbody>${topRuleRowsHtml}</tbody></table>`
     return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${reportTitle}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:32px;color:#1f2329}h1{font-size:22px;margin:0 0 6px}h2{font-size:15px;margin:24px 0 8px}p{color:#666;font-size:12px}.scope{display:flex;gap:16px;flex-wrap:wrap;color:#666;font-size:12px}.scope strong{color:#1f2329}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}th,td{padding:8px 10px;border-bottom:1px solid #e9edf3;text-align:left}th{background:#f5f7fa}.metrics{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.metric{border:1px solid #e9edf3;border-radius:8px;padding:10px 14px;min-width:120px}.metric span{display:block;color:#888;font-size:11px}.metric strong{display:block;font-size:20px;margin-top:4px}</style></head><body><h1>AI病历质控系统 · ${reportTitle}</h1><div class="scope">${scopeHtml}<span>导出时间：<strong>${formatDateTime()}</strong></span></div>${reportBody}</body></html>`
   }
 
+  const buildAllIssueCsvRows = (
+    source: OverviewDashboardData,
+  ): Array<Array<string | number>> => {
+    return [
+      [
+        '流水号',
+        '患者姓名',
+        '科室',
+        '医师',
+        '质控时间',
+        '就诊类型',
+        '规则ID',
+        '问题名称',
+        '所属模块',
+        '适用病历类型',
+      ],
+      ...source.issueRows.map((issue) => [
+        issue.lsh,
+        issue.patientName,
+        issue.dept,
+        issue.doctorName,
+        issue.qcTime,
+        issue.visitType === 'outpatient' ? '门诊病历' : '住院病历',
+        issue.ruleId,
+        issue.issueName,
+        issue.module,
+        issue.recordType,
+      ]),
+    ]
+  }
+
   const runExport = () => {
     if (!exportData) return
-    const reportName = '质控分析报告'
+    if (exportMode === 'issues') {
+      downloadCsv(
+        `全部问题统计_${exportFilters.dateFrom}_${exportFilters.dateTo}.csv`,
+        buildAllIssueCsvRows(exportData),
+      )
+      push('全部问题统计已导出')
+      setExportOpen(false)
+      return
+    }
+    const reportName = '质控分析报表'
     const filename = `${reportName}_${exportFilters.dateFrom}_${exportFilters.dateTo}`
     if (exportFormat === 'csv') {
-      downloadCsv(
-        `${filename}.csv`,
-        buildExportCsvRows(exportData),
-      )
+      downloadCsv(`${filename}.csv`, buildExportCsvRows(exportData))
     } else {
       const html = buildExportHtml(exportData)
       const blob = new Blob([html], {
@@ -439,10 +465,10 @@ export function QcOverviewPage() {
           <button
             className="btn"
             type="button"
-            onClick={() => openExport()}
+            onClick={() => openExport('report')}
           >
             <Download size={14} />
-            导出报表
+            导出质控分析报表
           </button>
         }
       />
@@ -661,7 +687,7 @@ export function QcOverviewPage() {
             <button
               className="btn sm overview-panel-action"
               type="button"
-              onClick={() => openExport('csv')}
+              onClick={() => openExport('issues')}
               disabled={data.issueRows.length === 0}
             >
               <Download size={12} />
@@ -719,7 +745,7 @@ export function QcOverviewPage() {
       <Modal
         className="overview-export-modal"
         open={exportOpen}
-        title="导出质控分析报告"
+        title={exportMode === 'issues' ? '下载全部问题统计' : '导出质控分析报表'}
         onClose={() => setExportOpen(false)}
         footer={
           <>
@@ -736,7 +762,7 @@ export function QcOverviewPage() {
               disabled={exportLoading || !exportData}
               onClick={runExport}
             >
-              {exportLoading ? '正在加载...' : '导出'}
+              {exportMode === 'issues' ? '下载' : '导出'}
             </button>
           </>
         }
@@ -865,40 +891,27 @@ export function QcOverviewPage() {
                 ))}
               </select>
             </label>
-            <label className="form-field">
-              <span>导出格式</span>
-              <select
-                className="select"
-                value={exportFormat}
-                onChange={(event) =>
-                  setExportFormat(event.target.value as 'html' | 'csv')
-                }
-              >
-                <option value="html">HTML 报表</option>
-                <option value="csv">Excel 数据（CSV）</option>
-              </select>
-            </label>
+            {exportMode === 'report' ? (
+              <label className="form-field">
+                <span>导出格式</span>
+                <select
+                  className="select"
+                  value={exportFormat}
+                  onChange={(event) =>
+                    setExportFormat(event.target.value as 'html' | 'csv')
+                  }
+                >
+                  <option value="html">HTML 报表</option>
+                  <option value="csv">Excel 数据（CSV）</option>
+                </select>
+              </label>
+            ) : null}
           </div>
-          <div className="confirm-summary">
-            <div>
-              <span>导出范围</span>
-              <strong>
-                {exportRangeLabel} · {exportVisitTypeLabel} · {exportDeptLabel} ·{' '}
-                {exportDoctorLabel}
-              </strong>
-            </div>
-          </div>
-          {exportLoading ? (
-            <p className="overview-export-note">正在按所选范围加载导出数据...</p>
-          ) : null}
           {exportError ? (
             <div className="notice danger" style={{ marginTop: 0 }}>
               {exportError}
             </div>
           ) : null}
-          <p className="overview-export-note">
-            质控分析报告包含五项指标、趋势和高频问题 TOP50。CSV 可直接用 Excel 打开。
-          </p>
         </div>
       </Modal>
     </div>
