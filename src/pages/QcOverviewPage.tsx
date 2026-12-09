@@ -21,7 +21,6 @@ import type {
 
 type OverviewRangePreset = 'today' | '7d' | '30d' | 'custom'
 type OverviewVisitType = 'all' | 'outpatient' | 'inpatient'
-type ExportReportType = 'analysis' | 'issues'
 
 interface ExportFilterState {
   dateFrom: string
@@ -103,8 +102,6 @@ export function QcOverviewPage() {
   const [error, setError] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
   const [exportFormat, setExportFormat] = useState<'html' | 'csv'>('html')
-  const [exportReportType, setExportReportType] =
-    useState<ExportReportType>('analysis')
   const [exportRangePreset, setExportRangePreset] =
     useState<OverviewRangePreset>('7d')
   const [exportFilters, setExportFilters] = useState<ExportFilterState>({
@@ -141,6 +138,16 @@ export function QcOverviewPage() {
   }
 
   useEffect(load, [dateFrom, dateTo, visitType, dept, doctor, granularity])
+
+  useEffect(() => {
+    const refresh = () => load()
+    window.addEventListener('qc:patients-changed', refresh)
+    window.addEventListener('qc:tasks-changed', refresh)
+    return () => {
+      window.removeEventListener('qc:patients-changed', refresh)
+      window.removeEventListener('qc:tasks-changed', refresh)
+    }
+  }, [dateFrom, dateTo, visitType, dept, doctor, granularity])
 
   useEffect(() => {
     setRulePage(1)
@@ -224,11 +231,10 @@ export function QcOverviewPage() {
     }
   }
 
-  const openExport = () => {
+  const openExport = (format: 'html' | 'csv' = 'html') => {
     setExportFilters({ dateFrom, dateTo, visitType, dept, doctor })
     setExportRangePreset(rangePreset)
-    setExportReportType('analysis')
-    setExportFormat('html')
+    setExportFormat(format)
     setExportData(null)
     setExportError('')
     setExportOpen(true)
@@ -324,37 +330,7 @@ export function QcOverviewPage() {
 
   const buildExportCsvRows = (
     source: OverviewDashboardData,
-    reportType: ExportReportType,
   ): Array<Array<string | number>> => {
-    if (reportType === 'issues') {
-      return [
-        ['报表类型', '质控问题明细'],
-        ...exportScopeRows,
-        [],
-        [
-          '流水号',
-          '患者',
-          '科室',
-          '医师',
-          '质控完成时间',
-          '规则ID',
-          '问题名称',
-          '所属模块',
-          '适用病历类型',
-        ],
-        ...source.issueRows.map((issue) => [
-          issue.lsh,
-          issue.patientName,
-          issue.dept,
-          issue.doctorName,
-          issue.qcTime,
-          issue.ruleId,
-          issue.issueName,
-          issue.module,
-          issue.recordType,
-        ]),
-      ]
-    }
     return [
       ['报表类型', '质控分析报告'],
       ...exportScopeRows,
@@ -389,7 +365,6 @@ export function QcOverviewPage() {
 
   const buildExportHtml = (
     source: OverviewDashboardData,
-    reportType: ExportReportType,
   ) => {
     const scopeHtml = exportScopeRows
       .map(
@@ -426,33 +401,22 @@ export function QcOverviewPage() {
           `<tr><td>${index + 1}</td><td>${escapeHtml(rule.ruleId)}</td><td>${escapeHtml(rule.issueName)}</td><td>${escapeHtml(rule.module)}</td><td>${escapeHtml(rule.recordType)}</td><td>${rule.count}</td></tr>`,
       )
       .join('')
-    const issueRowsHtml = source.issueRows
-      .map(
-        (issue) =>
-          `<tr><td>${escapeHtml(issue.lsh)}</td><td>${escapeHtml(issue.patientName)}</td><td>${escapeHtml(issue.dept)}</td><td>${escapeHtml(issue.doctorName)}</td><td>${escapeHtml(issue.qcTime)}</td><td>${escapeHtml(issue.ruleId)}</td><td>${escapeHtml(issue.issueName)}</td><td>${escapeHtml(issue.module)}</td><td>${escapeHtml(issue.recordType)}</td></tr>`,
-      )
-      .join('')
-    const reportTitle =
-      reportType === 'analysis' ? '质控分析报告' : '质控问题明细报表'
-    const reportBody =
-      reportType === 'analysis'
-        ? `<h2>质控指标</h2><div class="metrics">${metricsHtml}</div><h2>质控问题趋势（${escapeHtml(exportGranularityLabel)}）</h2><table><thead><tr><th>时间</th><th>问题总数</th><th>高危问题数</th></tr></thead><tbody>${trendRowsHtml}</tbody></table><h2>高频问题 TOP50</h2><table><thead><tr><th>排名</th><th>规则ID</th><th>问题名称</th><th>所属模块</th><th>适用病历类型</th><th>命中次数</th></tr></thead><tbody>${topRuleRowsHtml}</tbody></table>`
-        : `<h2>问题明细</h2><table><thead><tr><th>流水号</th><th>患者</th><th>科室</th><th>医师</th><th>质控完成时间</th><th>规则ID</th><th>问题名称</th><th>所属模块</th><th>适用病历类型</th></tr></thead><tbody>${issueRowsHtml}</tbody></table>`
+    const reportTitle = '质控分析报告'
+    const reportBody = `<h2>质控指标</h2><div class="metrics">${metricsHtml}</div><h2>质控问题趋势（${escapeHtml(exportGranularityLabel)}）</h2><table><thead><tr><th>时间</th><th>问题总数</th><th>高危问题数</th></tr></thead><tbody>${trendRowsHtml}</tbody></table><h2>高频问题 TOP50</h2><table><thead><tr><th>排名</th><th>规则ID</th><th>问题名称</th><th>所属模块</th><th>适用病历类型</th><th>命中次数</th></tr></thead><tbody>${topRuleRowsHtml}</tbody></table>`
     return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${reportTitle}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:32px;color:#1f2329}h1{font-size:22px;margin:0 0 6px}h2{font-size:15px;margin:24px 0 8px}p{color:#666;font-size:12px}.scope{display:flex;gap:16px;flex-wrap:wrap;color:#666;font-size:12px}.scope strong{color:#1f2329}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}th,td{padding:8px 10px;border-bottom:1px solid #e9edf3;text-align:left}th{background:#f5f7fa}.metrics{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.metric{border:1px solid #e9edf3;border-radius:8px;padding:10px 14px;min-width:120px}.metric span{display:block;color:#888;font-size:11px}.metric strong{display:block;font-size:20px;margin-top:4px}</style></head><body><h1>AI病历质控系统 · ${reportTitle}</h1><div class="scope">${scopeHtml}<span>导出时间：<strong>${formatDateTime()}</strong></span></div>${reportBody}</body></html>`
   }
 
   const runExport = () => {
     if (!exportData) return
-    const reportName =
-      exportReportType === 'analysis' ? '质控分析报告' : '质控问题明细'
+    const reportName = '质控分析报告'
     const filename = `${reportName}_${exportFilters.dateFrom}_${exportFilters.dateTo}`
     if (exportFormat === 'csv') {
       downloadCsv(
         `${filename}.csv`,
-        buildExportCsvRows(exportData, exportReportType),
+        buildExportCsvRows(exportData),
       )
     } else {
-      const html = buildExportHtml(exportData, exportReportType)
+      const html = buildExportHtml(exportData)
       const blob = new Blob([html], {
         type: 'text/html;charset=utf-8',
       })
@@ -467,34 +431,6 @@ export function QcOverviewPage() {
     setExportOpen(false)
   }
 
-  const downloadAllIssues = () => {
-    downloadCsv(`质控问题明细_${dateFrom}_${dateTo}.csv`, [
-      [
-        '流水号',
-        '患者',
-        '科室',
-        '医师',
-        '质控完成时间',
-        '规则ID',
-        '问题名称',
-        '所属模块',
-        '适用病历类型',
-      ],
-      ...data.issueRows.map((issue) => [
-        issue.lsh,
-        issue.patientName,
-        issue.dept,
-        issue.doctorName,
-        issue.qcTime,
-        issue.ruleId,
-        issue.issueName,
-        issue.module,
-        issue.recordType,
-      ]),
-    ])
-    push(`已导出 ${data.issueRows.length} 条问题明细`)
-  }
-
   return (
     <div className="page-stack overview-page">
       <PageHeading
@@ -503,7 +439,7 @@ export function QcOverviewPage() {
           <button
             className="btn"
             type="button"
-            onClick={openExport}
+            onClick={() => openExport()}
           >
             <Download size={14} />
             导出报表
@@ -725,7 +661,7 @@ export function QcOverviewPage() {
             <button
               className="btn sm overview-panel-action"
               type="button"
-              onClick={downloadAllIssues}
+              onClick={() => openExport('csv')}
               disabled={data.issueRows.length === 0}
             >
               <Download size={12} />
@@ -796,7 +732,7 @@ export function QcOverviewPage() {
       <Modal
         className="overview-export-modal"
         open={exportOpen}
-        title="导出质控报表"
+        title="导出质控分析报告"
         onClose={() => setExportOpen(false)}
         footer={
           <>
@@ -819,24 +755,6 @@ export function QcOverviewPage() {
         }
       >
         <div className="detail-stack">
-          <div className="form-field full">
-            <span>报表类型</span>
-            <div className="segmented">
-              {[
-                { key: 'analysis' as const, label: '质控分析报告' },
-                { key: 'issues' as const, label: '问题明细报表' },
-              ].map((item) => (
-                <button
-                  key={item.key}
-                  className={exportReportType === item.key ? 'active' : ''}
-                  type="button"
-                  onClick={() => setExportReportType(item.key)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
           <div className="form-field full">
             <span>就诊类型</span>
             <div className="segmented">
@@ -992,7 +910,7 @@ export function QcOverviewPage() {
             </div>
           ) : null}
           <p className="overview-export-note">
-            质控分析报告包含五项指标、趋势和高频问题 TOP50；问题明细报表导出所选范围内的全部问题。CSV 可直接用 Excel 打开。
+            质控分析报告包含五项指标、趋势和高频问题 TOP50。CSV 可直接用 Excel 打开。
           </p>
         </div>
       </Modal>

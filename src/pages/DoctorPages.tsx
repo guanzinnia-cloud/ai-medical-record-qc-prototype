@@ -43,11 +43,16 @@ import {
   Modal,
   StatusTag,
 } from '../components/ui'
+import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
+import { QcIssueContent } from '../components/QcIssueContent'
 import { dataService } from '../services/dataService'
+import { pageWindow } from '../services/pagination'
 import {
   canRunDoctorQc,
   doctorStatusLabel,
+  latestIssueAction,
   rectificationRoundIntro,
+  rectificationRoundStatusLabel,
   rectificationStatusLabel,
   resolveDoctorMainStatus,
 } from '../services/patientStatus'
@@ -57,6 +62,7 @@ import type {
   DocumentNode,
   DocumentTreeGroup,
   EvidenceCategory,
+  FieldSourceReference,
   PatientVisit,
   QcEvidence,
   QcIssue,
@@ -167,7 +173,102 @@ function voiceRecordTime(value = new Date()) {
   return `${parts[0]}-${parts[1]}-${parts[2]} ${parts[3]}:${parts[4]}`
 }
 
-function buildGeneratedDraft(doc: DocumentNode, patient: PatientVisit | null): DocumentField[] {
+type GeneratedSourceSpec = {
+  docName: string
+  fieldKey: string
+}
+
+const generatedSourceSpecs: Record<string, GeneratedSourceSpec[]> = {
+  chief_complaint: [{ docName: '入院记录', fieldKey: 'chief_complaint' }],
+  present_illness: [{ docName: '入院记录', fieldKey: 'present_illness' }],
+  past_history: [{ docName: '入院记录', fieldKey: 'past_history' }],
+  allergy_history: [{ docName: '入院记录', fieldKey: 'allergy_history' }],
+  tcm_four_diagnosis: [{ docName: '入院记录', fieldKey: 'tcm_four_diagnosis' }],
+  tcm_diagnosis: [{ docName: '入院记录', fieldKey: 'tcm_diagnosis' }],
+  tcm_syndrome: [{ docName: '入院记录', fieldKey: 'tcm_syndrome' }],
+  treatment_principle: [{ docName: '入院记录', fieldKey: 'treatment_principle' }],
+  prescription: [{ docName: '入院记录', fieldKey: 'prescription' }],
+  condition_change: [{ docName: '日常病程记录', fieldKey: 'condition_change' }],
+  lab_review: [
+    { docName: '日常病程记录', fieldKey: 'lab_review' },
+    { docName: '血常规报告', fieldKey: 'result' },
+    { docName: '胸部 CT 报告', fieldKey: 'conclusion' },
+  ],
+  plan: [{ docName: '日常病程记录', fieldKey: 'plan' }],
+  case_summary: [{ docName: '首次病程记录', fieldKey: 'case_summary' }],
+  initial_diagnosis: [{ docName: '首次病程记录', fieldKey: 'initial_diagnosis' }],
+  treatment_plan: [{ docName: '首次病程记录', fieldKey: 'treatment_plan' }],
+  admission_diagnosis: [
+    { docName: '首次病程记录', fieldKey: 'initial_diagnosis' },
+    { docName: '入院记录', fieldKey: 'tcm_diagnosis' },
+  ],
+  course_summary: [
+    { docName: '入院记录', fieldKey: 'present_illness' },
+    { docName: '首次病程记录', fieldKey: 'treatment_plan' },
+    { docName: '日常病程记录', fieldKey: 'condition_change' },
+    { docName: '日常病程记录', fieldKey: 'lab_review' },
+    { docName: '胸部 CT 报告', fieldKey: 'conclusion' },
+  ],
+  discharge_advice: [
+    { docName: '日常病程记录', fieldKey: 'plan' },
+    { docName: '阶段小结', fieldKey: 'next_plan' },
+    { docName: '上级医师查房记录', fieldKey: 'round_plan' },
+  ],
+  followup_plan: [
+    { docName: '日常病程记录', fieldKey: 'plan' },
+    { docName: '阶段小结', fieldKey: 'next_plan' },
+  ],
+}
+
+function buildGeneratedSources(
+  targetDoc: DocumentNode,
+  fieldKey: string,
+  documents: DocumentNode[],
+): FieldSourceReference[] {
+  const seen = new Set<string>()
+  return (generatedSourceSpecs[fieldKey] ?? []).flatMap((spec, index) => {
+    const sourceDoc =
+      documents.find(
+        (doc) => doc.name === spec.docName && doc.contextKind === 'current',
+      ) ?? documents.find((doc) => doc.name === spec.docName)
+    const sourceField = sourceDoc?.fields.find((field) => field.key === spec.fieldKey)
+    if (!sourceDoc || !sourceField?.value.trim()) return []
+    const uniqueKey = `${sourceDoc.id}|${sourceField.key}|${sourceField.value}`
+    if (seen.has(uniqueKey)) return []
+    seen.add(uniqueKey)
+    const relation: FieldSourceReference['relation'] =
+      sourceDoc.id === targetDoc.id
+        ? '当前文书'
+        : sourceDoc.contextKind === 'history'
+          ? '历史文书'
+          : sourceDoc.category === '检验'
+            ? '检验报告'
+            : sourceDoc.category === '检查'
+              ? '检查报告'
+              : sourceDoc.category === '病理'
+                ? '病理报告'
+                : '同次其他文书'
+    return [
+      {
+        id: `ai-source-${targetDoc.id}-${fieldKey}-${index + 1}`,
+        directory: sourceDoc.contextKind === 'history' ? '历史资料' : '本次记录',
+        category: sourceDoc.category,
+        relation,
+        sourceId: sourceDoc.id,
+        sourceName: sourceDoc.name,
+        sourcePath: `${sourceDoc.name} / ${sourceField.label}`,
+        quoteText: sourceField.value,
+        status: 'available' as const,
+      },
+    ]
+  })
+}
+
+function buildGeneratedDraft(
+  doc: DocumentNode,
+  patient: PatientVisit | null,
+  documents: DocumentNode[],
+): DocumentField[] {
   const generatedValues: Record<string, string> = {
     chief_complaint:
       patient?.lsh === 'MZ20261206002'
@@ -216,58 +317,23 @@ function buildGeneratedDraft(doc: DocumentNode, patient: PatientVisit | null): D
       generatedValues[field.key] ||
       field.value ||
       `${field.label}：根据当前患者本次就诊资料整理，待医生核对。`
-    const source =
-      field.key === 'past_history' || field.key === 'allergy_history'
-        ? '历史资料'
-        : field.key === 'lab_review'
+    const sources = buildGeneratedSources(doc, field.key, documents)
+    const source: DocumentField['source'] = sources.some(
+      (item) => item.directory === '历史资料',
+    )
+      ? '历史资料'
+      : sources.some((item) => item.category === '检验')
+        ? '检验'
+        : sources.some((item) => item.category === '检查')
           ? '检查'
-          : field.key === 'prescription'
-            ? '医嘱'
+          : sources.some((item) => item.category === '病理')
+            ? '病理'
             : '本次记录'
     return {
       ...field,
       value,
       source,
-      sources: [
-        {
-          id: `ai-source-${doc.id}-${field.key}`,
-          directory:
-            source === '历史资料'
-              ? '历史资料'
-              : source === '检查'
-                ? '本次记录'
-                : source === '医嘱'
-                  ? '规则依据'
-                  : '本次记录',
-          category:
-            source === '历史资料'
-              ? '病历文书'
-              : source === '检查'
-                ? '检查'
-                : source === '医嘱'
-                  ? '规则依据'
-                  : '病历文书',
-          relation:
-            source === '历史资料'
-              ? '历史文书'
-              : source === '检查'
-                ? '检查报告'
-                : source === '医嘱'
-                  ? '医嘱'
-                  : '当前文书',
-          sourceName:
-            source === '历史资料'
-              ? '既往住院记录'
-              : source === '检查'
-                ? '胸部 CT 报告'
-                : source === '医嘱'
-                  ? '中药医嘱'
-                  : doc.name,
-          sourcePath: field.label,
-          quoteText: value,
-          status: 'available',
-        },
-      ],
+      sources,
     }
   })
 }
@@ -365,16 +431,16 @@ function DoctorTablePagination({
           第 {page} / {pageCount} 页
         </span>
         <span className="page-numbers">
-          {Array.from({ length: pageCount }, (_, index) => (
+          {pageWindow(page, pageCount).map((pageNumber) => (
             <button
-              key={index}
-              className={`page-number ${page === index + 1 ? 'active' : ''}`}
+              key={pageNumber}
+              className={`page-number ${page === pageNumber ? 'active' : ''}`}
               type="button"
-              aria-label={`第${index + 1}页`}
-              aria-current={page === index + 1 ? 'page' : undefined}
-              onClick={() => onPageChange(index + 1)}
+              aria-label={`第${pageNumber}页`}
+              aria-current={page === pageNumber ? 'page' : undefined}
+              onClick={() => onPageChange(pageNumber)}
             >
-              {index + 1}
+              {pageNumber}
             </button>
           ))}
         </span>
@@ -509,8 +575,6 @@ export function DoctorPatientsPage() {
     pageSize: Number(searchParams.get('pageSize')) || defaultPatientPageSize(),
   }))
   const [batchSubmitOpen, setBatchSubmitOpen] = useState(false)
-  const [batchSubmitSignature, setBatchSubmitSignature] = useState(false)
-  const [batchSubmitRunning, setBatchSubmitRunning] = useState(false)
   const [batchQcOpen, setBatchQcOpen] = useState(false)
   const [unlockTarget, setUnlockTarget] = useState<PatientVisit | null>(null)
   const [unlockReason, setUnlockReason] = useState('')
@@ -1185,7 +1249,6 @@ export function DoctorPatientsPage() {
                       return
                     }
                     if (batchSubmitPatients.length > 0) {
-                      setBatchSubmitSignature(false)
                       setBatchSubmitOpen(true)
                       return
                     }
@@ -1296,20 +1359,27 @@ export function DoctorPatientsPage() {
                   第 {table.getState().pagination.pageIndex + 1} / {table.getPageCount()} 页
                 </span>
                 <span className="page-numbers">
-                  {Array.from({ length: table.getPageCount() }, (_, index) => (
+                  {pageWindow(
+                    table.getState().pagination.pageIndex + 1,
+                    table.getPageCount(),
+                  ).map((pageNumber) => (
                     <button
-                      key={index}
+                      key={pageNumber}
                       className={`page-number ${
-                        table.getState().pagination.pageIndex === index ? 'active' : ''
+                        table.getState().pagination.pageIndex === pageNumber - 1
+                          ? 'active'
+                          : ''
                       }`}
                       type="button"
-                      aria-label={`第${index + 1}页`}
+                      aria-label={`第${pageNumber}页`}
                       aria-current={
-                        table.getState().pagination.pageIndex === index ? 'page' : undefined
+                        table.getState().pagination.pageIndex === pageNumber - 1
+                          ? 'page'
+                          : undefined
                       }
-                      onClick={() => table.setPageIndex(index)}
+                      onClick={() => table.setPageIndex(pageNumber - 1)}
                     >
-                      {index + 1}
+                      {pageNumber}
                     </button>
                   ))}
                 </span>
@@ -1337,103 +1407,35 @@ export function DoctorPatientsPage() {
         )}
       </section>
 
-      <Modal
+      <ElectronicSignatureModal
         open={batchSubmitOpen}
-        title="电子签名并提交"
-        onClose={() => {
+        action="submit-records"
+        actionLabel="提交"
+        signerName={session?.user.name ?? '-'}
+        signerRole={session?.user.roleName}
+        recordIds={batchSubmitPatients.map((patient) => patient.lsh)}
+        details={[
+          { label: '签名事项', value: '提交病历' },
+          { label: '提交病历', value: `${batchSubmitPatients.length} 份` },
+        ]}
+        records={batchSubmitPatients.map((patient) => ({
+          name: patient.name,
+          lsh: patient.lsh,
+          dept: patient.dept,
+          doctorName: patient.doctorName,
+        }))}
+        onClose={() => setBatchSubmitOpen(false)}
+        onSigned={async () => {
+          for (const patient of batchSubmitPatients) {
+            await dataService.submitPatient(patient.lsh)
+          }
+          push(`已完成 ${batchSubmitPatients.length} 份病历的电子签名并提交`)
           setBatchSubmitOpen(false)
-          setBatchSubmitSignature(false)
+          setRowSelection({})
+          setBatchMode(null)
+          load()
         }}
-        footer={
-          <>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                setBatchSubmitOpen(false)
-                setBatchSubmitSignature(false)
-              }}
-            >
-              取消
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={!batchSubmitSignature || batchSubmitRunning}
-              onClick={async () => {
-                if (!batchSubmitSignature) return
-                setBatchSubmitRunning(true)
-                try {
-                  for (const patient of batchSubmitPatients) {
-                    await dataService.submitPatient(patient.lsh)
-                  }
-                  push(`已完成 ${batchSubmitPatients.length} 份病历的电子签名并提交`)
-                  setBatchSubmitOpen(false)
-                  setBatchSubmitSignature(false)
-                  setRowSelection({})
-                  setBatchMode(null)
-                  load()
-                } catch (reason) {
-                  push(reason instanceof Error ? reason.message : '批量提交失败')
-                } finally {
-                  setBatchSubmitRunning(false)
-                }
-              }}
-            >
-              {batchSubmitRunning ? '提交中' : '确认签名并提交'}
-            </button>
-          </>
-        }
-      >
-        <div className="detail-stack">
-          <div className="confirm-summary">
-            <div>
-              <span>提交病历</span>
-              <strong>{batchSubmitPatients.length} 份</strong>
-            </div>
-            <div>
-              <span>签名医师</span>
-              <strong>{session?.user.name ?? '-'} · 医院个人数字证书</strong>
-            </div>
-            <div>
-              <span>提交后</span>
-              <strong>病历进入待质控，医生不可直接改写正式病历。</strong>
-            </div>
-          </div>
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>患者</th>
-                  <th>流水号</th>
-                  <th>科室</th>
-                  <th>{doctorColumnLabel}</th>
-                  <th>{session?.user.visitScope === 'outpatient' ? '就诊时间' : '入院时间'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {batchSubmitPatients.map((patient) => (
-                  <tr key={patient.lsh}>
-                    <td>{patient.name}</td>
-                    <td>{patient.lsh}</td>
-                    <td>{patient.dept}</td>
-                    <td>{patient.doctorName}</td>
-                    <td>{patient.visitTime}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <label className="check-line">
-            <input
-              type="checkbox"
-              checked={batchSubmitSignature}
-              onChange={(event) => setBatchSubmitSignature(event.target.checked)}
-            />
-            <span>确认以上病历内容真实完整，并使用本人电子签名提交。</span>
-          </label>
-        </div>
-      </Modal>
+      />
 
       <ConfirmDialog
         open={batchQcOpen}
@@ -1515,15 +1517,6 @@ export function DoctorPatientsPage() {
                 onChange={(event) => setUnlockReason(event.target.value)}
               />
             </label>
-            <div className="notice warning">
-              <LockOpen size={15} />
-              <span>
-                解锁后病历状态退回未提交；已完成质控得分、问题结果和审计记录保持不变。
-                {unlockTarget.qcStatus === 'queued' || unlockTarget.qcStatus === 'running'
-                  ? ' 管理端该病历的排队中或运行中质控任务会同时取消，迟到的质控结果不会写回。'
-                  : ''}
-              </span>
-            </div>
           </div>
         ) : null}
       </Modal>
@@ -1554,8 +1547,8 @@ export function DoctorPatientsPage() {
               </strong>
             </div>
             <div>
-              <span>影响范围</span>
-              <strong>退回编辑中/未提交并移出管理端当前列表；已完成质控结果保留，排队中或运行中的管理端任务取消，原因记为“医生已解锁退回”。</strong>
+              <span>处理结果</span>
+              <strong>退回未提交</strong>
             </div>
           </div>
         ) : null}
@@ -1577,15 +1570,7 @@ function DocumentFieldRow({
   highlight?: 'high' | 'review'
   onSourceClick?: () => void
 }) {
-  const sourceLabels = Array.from(
-    new Set(
-      field.sources?.length
-        ? field.sources.map((source) => source.sourceName)
-        : field.source
-          ? [field.source]
-          : [],
-    ),
-  )
+  const evidenceCount = field.sources?.length ?? 0
   return (
     <div
       className={`field-row ${highlight ? `field-highlight ${highlight}` : ''}`}
@@ -1593,23 +1578,16 @@ function DocumentFieldRow({
     >
       <label>
         {field.label}
-        {sourceLabels.map((label) =>
-          onSourceClick ? (
-            <button
-              key={label}
-              type="button"
-              className="tag blue field-source-tag"
-              title="查看字段依据"
-              onClick={onSourceClick}
-            >
-              {label}
-            </button>
-          ) : (
-            <span key={label} className="tag blue" style={{ marginLeft: 6, height: 18 }}>
-              {label}
-            </span>
-          ),
-        )}
+        {evidenceCount > 0 && onSourceClick ? (
+          <button
+            type="button"
+            className="tag blue field-source-tag"
+            title="查看字段依据"
+            onClick={onSourceClick}
+          >
+            依据 {evidenceCount}
+          </button>
+        ) : null}
       </label>
       {editing ? (
         field.multiline ? (
@@ -1626,17 +1604,24 @@ function DocumentFieldRow({
 
 export function DoctorRecordPage() {
   const { lsh = '' } = useParams()
+  const { session } = useAuth()
   const { push } = useToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const returnTo = searchParams.get('returnTo') ?? '/doctor/patients'
+  const rectificationContext =
+    searchParams.get('panel') === 'rectification' ||
+    returnTo.includes('/doctor/messages')
   const [patient, setPatient] = useState<PatientVisit | null>(null)
   const [documents, setDocuments] = useState<DocumentNode[]>([])
   const [issues, setIssues] = useState<QcIssue[]>([])
   const [rules, setRules] = useState<QcRule[]>([])
   const [selectedDocId, setSelectedDocId] = useState('')
   const [assistTab, setAssistTab] = useState<'qc' | 'rectification' | 'voice'>(
-    searchParams.get('panel') === 'rectification' ? 'rectification' : 'qc',
+    searchParams.get('panel') === 'rectification' ||
+      (searchParams.get('returnTo') ?? '').includes('/doctor/messages')
+      ? 'rectification'
+      : 'qc',
   )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -1674,7 +1659,6 @@ export function DoctorRecordPage() {
   const [aiRunning, setAiRunning] = useState(false)
   const [aiElapsed, setAiElapsed] = useState(0)
   const [signOpen, setSignOpen] = useState(false)
-  const [signConfirmed, setSignConfirmed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [conflictOpen, setConflictOpen] = useState(false)
   const [issueAction, setIssueAction] = useState<{
@@ -1685,10 +1669,9 @@ export function DoctorRecordPage() {
   const [rectificationActions, setRectificationActions] = useState<
     Record<string, 'fixed' | 'appealed'>
   >({})
+  const [rectificationReasons, setRectificationReasons] = useState<Record<string, string>>({})
   const [rectificationNote, setRectificationNote] = useState('')
   const [rectificationSignOpen, setRectificationSignOpen] = useState(false)
-  const [rectificationSignConfirmed, setRectificationSignConfirmed] = useState(false)
-  const [submittingRound, setSubmittingRound] = useState(false)
 
   const load = () => {
     setLoading(true)
@@ -1724,6 +1707,16 @@ export function DoctorRecordPage() {
   }
 
   useEffect(load, [lsh])
+
+  useEffect(() => {
+    const refresh = () => load()
+    window.addEventListener('qc:patients-changed', refresh)
+    window.addEventListener('qc:messages-changed', refresh)
+    return () => {
+      window.removeEventListener('qc:patients-changed', refresh)
+      window.removeEventListener('qc:messages-changed', refresh)
+    }
+  }, [lsh])
 
   useEffect(() => {
     if (!highlight) return
@@ -1799,8 +1792,6 @@ export function DoctorRecordPage() {
     () => new Map(rules.map((rule) => [rule.ruleCode, rule])),
     [rules],
   )
-  const issueDimension = (issue: QcIssue) =>
-    ruleByCode.get(issue.ruleCode)?.dimension || issue.issueType
   const openIssues = issues.filter((issue) => issue.status === 'open')
   const documentOrder = new Map(documents.map((doc, index) => [doc.id, index]))
   const sortedIssues = [...openIssues].sort((a, b) => {
@@ -1844,6 +1835,18 @@ export function DoctorRecordPage() {
         return (documentOrder.get(a.docId) ?? 0) - (documentOrder.get(b.docId) ?? 0)
       })
     : []
+  const issueStateOf = (issueId: string) => {
+    const localStatus = rectificationActions[issueId]
+    if (localStatus) {
+      return {
+        status: localStatus,
+        reason: rectificationReasons[issueId],
+        at: '',
+        roundNo: relatedRound?.roundNo ?? 0,
+      }
+    }
+    return latestIssueAction(patientRounds, issueId)
+  }
   const editing = Boolean(
     selectedDoc?.editable &&
       patient?.archiveStatus !== 'archived' &&
@@ -1859,44 +1862,40 @@ export function DoctorRecordPage() {
   const voiceSupported =
     patient?.visitType === 'outpatient' &&
     ['门诊初诊记录', '门诊复诊记录', '门急诊记录'].includes(selectedDoc?.name ?? '')
-  const assistTabs = [
-    { key: 'qc' as const, label: 'AI质控' },
-    ...(relatedRound ? [{ key: 'rectification' as const, label: '整改消息' }] : []),
-    ...(voiceSupported
-      ? [{ key: 'voice' as const, label: voiceEditable ? '语音录入' : '语音记录' }]
-      : []),
-  ]
+  const hasActiveRound = Boolean(
+    relatedRound &&
+      ['待整改', '已整改待复核', '已申诉待复核'].includes(relatedRound.status),
+  )
+  const assistTabs =
+    hasActiveRound || (rectificationContext && relatedRound)
+    ? [
+        {
+          key: 'rectification' as const,
+          label: hasActiveRound ? '整改消息' : '整改记录',
+        },
+      ]
+    : [
+        { key: 'qc' as const, label: 'AI质控' },
+        ...(patientRounds.length > 0
+          ? [{ key: 'rectification' as const, label: '整改记录' }]
+          : []),
+        ...(voiceSupported && (voiceEditable || voiceRecords.length > 0)
+          ? [{ key: 'voice' as const, label: voiceEditable ? '语音录入' : '语音记录' }]
+          : []),
+      ]
+  const assistTabKeys = assistTabs.map((tab) => tab.key).join('|')
+  useEffect(() => {
+    if (!assistTabs.some((tab) => tab.key === assistTab)) {
+      setAssistTab(assistTabs[0]?.key ?? 'qc')
+    }
+  }, [assistTab, assistTabKeys, assistTabs])
   const qcRunning = qcRunState === 'running'
   const qcLockedReason = isArchived
     ? '病历已归档，不可重新质控'
     : ['待整改', '已整改待复核', '已申诉待复核'].includes(relatedRound?.status ?? '')
       ? '整改或复核中的病历不可重新质控'
       : ''
-  const fieldSourceItems = fieldEvidence
-    ? fieldEvidence.sources?.length
-      ? fieldEvidence.sources
-      : [
-          {
-            id: `field-source-${selectedDoc?.id ?? 'doc'}-${fieldEvidence.key}`,
-            directory: '本次记录' as const,
-            category: '病历文书' as const,
-            relation: '当前文书' as const,
-            sourceName: selectedDoc?.name ?? '当前文书',
-            sourcePath: fieldEvidence.label,
-            quoteText: fieldEvidence.value,
-            status: 'available' as const,
-          },
-        ]
-    : []
-  const evidenceRule = evidenceIssue ? ruleByCode.get(evidenceIssue.ruleCode) : undefined
-  const showEvidenceSources =
-    Boolean(evidenceIssue?.evidence.some((item) => item.directory !== '规则依据')) &&
-    evidenceRule?.executor !== 'R'
-  const ruleModule = evidenceRule?.module ?? evidenceIssue?.docName ?? '病历文书'
-  const ruleRecordType =
-    evidenceRule?.recordType ??
-    (evidenceIssue?.docName.includes('门诊') ? '门诊病历' : '住院病历')
-
+  const fieldSourceItems = fieldEvidence?.sources ?? []
   const currentDocuments = documents.filter((doc) => doc.contextKind === 'current')
   const historyDocuments = documents.filter((doc) => doc.contextKind === 'history')
   const historyVisits = Array.from(
@@ -2098,7 +2097,7 @@ export function DoctorRecordPage() {
     setAiElapsed(0)
     setAiOpen(true)
     window.setTimeout(() => {
-      setAiDraft(buildGeneratedDraft(selectedDoc, patient))
+      setAiDraft(buildGeneratedDraft(selectedDoc, patient, documents))
       setAiRunning(false)
     }, 1200)
   }
@@ -2173,7 +2172,7 @@ export function DoctorRecordPage() {
           item.id === falsePositiveIssue.id
             ? {
                 ...item,
-                status: 'false_positive',
+                status: 'appealed',
                 falsePositiveReason: falsePositiveReason.trim(),
               }
             : item,
@@ -2181,9 +2180,9 @@ export function DoctorRecordPage() {
       )
       setFalsePositiveIssue(null)
       setFalsePositiveReason('')
-      push('误报已反馈')
+      push('申诉已记录')
     } catch (reason) {
-      push(reason instanceof Error ? reason.message : '误报反馈失败，请重试')
+      push(reason instanceof Error ? reason.message : '申诉提交失败，请重试')
     }
   }
 
@@ -2294,13 +2293,18 @@ export function DoctorRecordPage() {
   if (loading) return <LoadingState label="正在加载病历" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
 
-  const processLabel = doctorStatusLabel(patient, relatedRound)
-  const hasActiveRound = ['待整改', '已整改待复核', '已申诉待复核'].includes(
+  const processLabel =
+    isArchived
+      ? '已归档'
+      : rectificationContext && relatedRound
+        ? rectificationRoundStatusLabel(relatedRound)
+        : doctorStatusLabel(patient, relatedRound)
+  const hasActiveRectification = ['待整改', '已整改待复核', '已申诉待复核'].includes(
     relatedRound?.status ?? '',
   )
   const submitDisabledReason = isArchived
     ? '病历已归档'
-    : hasActiveRound
+    : hasActiveRectification
       ? '请通过整改消息提交'
       : patient.submitStatus === 'submitted'
         ? '已提交，解锁后可再次提交'
@@ -2342,7 +2346,7 @@ export function DoctorRecordPage() {
               {patient.bedNo ? <span>{patient.bedNo}</span> : null}
             </div>
           </div>
-          <div className="record-main" style={{ display: 'block' }}>
+          <div className="record-main single-pane">
             <div className="doc-tree" style={{ borderRight: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 6px 8px' }}>
                 <strong style={{ fontSize: 12 }}>文书目录</strong>
@@ -2423,7 +2427,6 @@ export function DoctorRecordPage() {
                   disabled={Boolean(submitDisabledReason)}
                   title={submitDisabledReason || undefined}
                   onClick={() => {
-                    setSignConfirmed(false)
                     setSignOpen(true)
                   }}
                 >
@@ -2449,7 +2452,7 @@ export function DoctorRecordPage() {
                     editing={editing && Boolean(selectedDoc.editable)}
                     onChange={(value) => updateField(field.key, value)}
                     onSourceClick={
-                      field.source || field.sources?.length
+                      field.sources?.length
                         ? () => openFieldSources(field)
                         : undefined
                     }
@@ -2487,10 +2490,7 @@ export function DoctorRecordPage() {
 
           {assistTab === 'qc' ? (
             <div className="assist-body">
-              <div
-                className="quality-metrics"
-                style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
-              >
+              <div className="quality-metrics">
                 <button
                   className={`quality-metric red ${issueFilter === 'high' ? 'active' : ''}`}
                   type="button"
@@ -2509,6 +2509,10 @@ export function DoctorRecordPage() {
                   <strong>{reviewCount}</strong>
                   <span>需复核</span>
                 </button>
+                <div className="quality-metric green">
+                  <strong>{qcRunning ? '…' : patient?.score ?? '-'}</strong>
+                  <span>质控得分</span>
+                </div>
               </div>
               <div className="toolbar" style={{ marginTop: 9 }}>
                 <button
@@ -2584,79 +2588,51 @@ export function DoctorRecordPage() {
                     key={issue.id}
                     className={`issue-card ${issue.severity === 'review' ? 'review' : ''}`}
                   >
-                    <div className="issue-title">
-                      <span className={`tag ${issue.severity === 'high' ? 'red' : 'orange'}`}>
-                        {issue.severity === 'high' ? '高危' : '需复核'}
-                      </span>
-                      <span>{issue.title}</span>
-                    </div>
-                    <div className="issue-location-row">
-                      <span className="issue-location">
-                        <em>问题位置</em>
-                        {issue.location}
-                      </span>
-                      {issue.evidence.length > 0 || issue.ruleBasis ? (
-                        <button className="btn sm" type="button" onClick={() => setEvidenceIssue(issue)}>
-                          <BookOpen size={12} />
-                          查看依据
-                        </button>
-                      ) : null}
-                    </div>
-                    <div className="issue-copy">
-                      <div className="issue-dimension">质控维度：{issueDimension(issue)}</div>
-                      {ruleByCode.get(issue.ruleCode)?.executor !== 'R' && issue.aiExplanation ? (
-                        <div>
-                          <strong style={{ color: 'var(--text)' }}>AI判断说明：</strong>
-                          {issue.aiExplanation}
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="issue-copy">
-                      <strong style={{ color: 'var(--text)' }}>原文：</strong>
-                      {issue.original}
-                    </div>
-                    <div className="issue-copy">
-                      <strong style={{ color: 'var(--text)' }}>AI整改建议：</strong>
-                      {issue.suggestion}
-                    </div>
-                    <div className="issue-actions">
-                      <button className="btn sm" type="button" onClick={() => locateIssue(issue)}>
-                        <LocateFixed size={12} />
-                        定位原文
-                      </button>
-                      <button
-                        className="btn sm"
-                        type="button"
-                        disabled={isArchived || !issue.modifiable || !issue.targetFieldKey}
-                        title={
-                          isArchived
-                            ? '病历已归档'
-                            : !issue.modifiable
-                            ? '当前问题仅提供建议'
-                            : !issue.targetFieldKey
-                              ? '当前问题未开放字段修改'
-                              : undefined
-                        }
-                        onClick={() => setOneClickIssue(issue)}
-                      >
-                        一键修改
-                      </button>
-                      <button
-                        className="btn sm"
-                        type="button"
-                        disabled={isArchived || issue.status !== 'open'}
-                        title={
-                          isArchived
-                            ? '病历已归档'
-                            : issue.status !== 'open'
-                              ? '当前问题已处理'
-                              : undefined
-                        }
-                        onClick={() => openFalsePositive(issue)}
-                      >
-                        反馈误报
-                      </button>
-                    </div>
+                    <QcIssueContent
+                      issue={issue}
+                      rule={ruleByCode.get(issue.ruleCode)}
+                      onEvidence={() => setEvidenceIssue(issue)}
+                      actions={
+                        <>
+                          <button className="btn sm" type="button" onClick={() => locateIssue(issue)}>
+                            <LocateFixed size={12} />
+                            定位原文
+                          </button>
+                          <button
+                            className="btn sm"
+                            type="button"
+                            disabled={isArchived || !issue.modifiable || !issue.targetFieldKey}
+                            title={
+                              isArchived
+                                ? '病历已归档'
+                                : !issue.modifiable
+                                  ? '当前问题仅提供建议'
+                                  : !issue.targetFieldKey
+                                    ? '当前问题未开放字段修改'
+                                    : undefined
+                            }
+                            onClick={() => setOneClickIssue(issue)}
+                          >
+                            一键修改
+                          </button>
+                          <button
+                            className="btn sm"
+                            type="button"
+                            disabled={isArchived || issue.status !== 'open'}
+                            title={
+                              isArchived
+                                ? '病历已归档'
+                                : issue.status !== 'open'
+                                  ? '当前问题已处理'
+                                  : undefined
+                            }
+                            onClick={() => openFalsePositive(issue)}
+                          >
+                            申诉
+                          </button>
+                        </>
+                      }
+                    />
                   </article>
                 ))
               )}
@@ -2664,149 +2640,139 @@ export function DoctorRecordPage() {
           ) : null}
 
           {assistTab === 'rectification' ? (
-            <div className="assist-body">
-              {relatedRound ? (
-                <div className="rectify-panel">
-                  <div className="rectify-summary">
-                    <div>
-                      <span>流水号</span>
-                      <strong>{relatedRound.lsh}</strong>
+            <div className="assist-body rectify-body">
+              <div className="rectify-scroll">
+                {relatedRound ? (
+                  <div className="rectify-panel">
+                  <div className="quality-metrics">
+                    <div className="quality-metric red">
+                      <strong>
+                        {roundIssues.filter((issue) => issue.severity === 'high').length}
+                      </strong>
+                      <span>高危</span>
                     </div>
-                    <div>
-                      <span>患者姓名</span>
-                      <strong>{relatedRound.patientName}</strong>
+                    <div className="quality-metric orange">
+                      <strong>
+                        {roundIssues.filter((issue) => issue.severity === 'review').length}
+                      </strong>
+                      <span>需复核</span>
                     </div>
-                    <div>
-                      <span>整改状态</span>
-                      <StatusTag value={rectificationStatusLabel(relatedRound.status)} />
-                    </div>
-                    <div>
-                      <span>科室</span>
-                      <strong>{patient.dept}</strong>
-                    </div>
-                    <div>
-                      <span>{relatedRoundIntro?.label === '质控整改反馈' ? '反馈时间' : '复核时间'}</span>
-                      <strong>{relatedRoundIntro?.time ?? relatedRound.feedbackTime}</strong>
-                    </div>
-                    <div>
-                      <span>整改轮次</span>
-                      <strong>第 {relatedRound.roundNo} 轮</strong>
+                    <div className="quality-metric green">
+                      <strong>{patient.score ?? '-'}</strong>
+                      <span>质控得分</span>
                     </div>
                   </div>
-                  <div className="notice" style={{ alignItems: 'flex-start' }}>
-                    <ClipboardCheck size={15} />
-                    <div>
-                      <strong style={{ color: 'var(--text)' }}>
-                        {relatedRoundIntro?.label}
-                      </strong>
-                      <div style={{ marginTop: 4 }}>{relatedRoundIntro?.text}</div>
-                    </div>
+                  <div className="rectification-history">
+                    <section className="rectification-history-card">
+                      <header>
+                        <strong>第 {relatedRound.roundNo} 轮</strong>
+                        <StatusTag value={rectificationRoundStatusLabel(relatedRound)} />
+                        <time>
+                          {relatedRoundIntro?.time ?? relatedRound.feedbackTime}
+                        </time>
+                      </header>
+                      <div className="rectification-history-row">
+                        <span>{relatedRoundIntro?.label ?? '质控反馈'}</span>
+                        <p>{relatedRoundIntro?.text ?? relatedRound.note}</p>
+                      </div>
+                      {relatedRound.doctorNote ? (
+                        <div className="rectification-history-row">
+                          <span>医生整改说明</span>
+                          <p>{relatedRound.doctorNote}</p>
+                          <time>{relatedRound.doctorSubmitTime ?? '-'}</time>
+                        </div>
+                      ) : null}
+                      {relatedRound.reviewNote ? (
+                        <div className="rectification-history-row">
+                          <span>复核意见</span>
+                          <p>{relatedRound.reviewNote}</p>
+                          <time>{relatedRound.reviewTime ?? '-'}</time>
+                        </div>
+                      ) : null}
+                    </section>
                   </div>
                   {roundIssues.map((issue) => {
                     const marked =
                       issue.marked || Boolean(relatedRound.markedIssueIds?.includes(issue.id))
+                    const issueState = issueStateOf(issue.id)
                     return (
                       <article
                         key={issue.id}
                         className={`rectify-issue ${marked ? 'marked' : ''}`}
                       >
-                        <div className="issue-title">
-                          {marked ? (
-                            <span className="marked-check" title="质控人员标注的重点问题">
-                              <AlertCircle size={13} />
-                            </span>
-                          ) : null}
-                          <span
-                            className={`tag ${issue.severity === 'high' ? 'red' : 'orange'}`}
-                          >
-                            {issue.severity === 'high' ? '高危' : '需复核'}
-                          </span>
-                          <span>{issue.title}</span>
-                        </div>
-                        <div className="issue-location-row">
-                          <span className="issue-location">
-                            <em>问题位置</em>
-                            {issue.location}
-                          </span>
-                          {issue.evidence.length > 0 || issue.ruleBasis ? (
-                            <button
-                              className="btn sm"
-                              type="button"
-                              onClick={() => setEvidenceIssue(issue)}
-                            >
-                              <BookOpen size={12} />
-                              查看依据
-                            </button>
-                          ) : null}
-                        </div>
-                        <div className="issue-copy">
-                          <div className="issue-dimension">质控维度：{issueDimension(issue)}</div>
-                          {ruleByCode.get(issue.ruleCode)?.executor !== 'R' &&
-                          issue.aiExplanation ? (
-                            <div>
-                              <strong style={{ color: 'var(--text)' }}>AI判断说明：</strong>
-                              {issue.aiExplanation}
-                            </div>
-                          ) : null}
-                        </div>
-                        <div className="issue-copy">
-                          <strong style={{ color: 'var(--text)' }}>原文：</strong>
-                          {issue.original}
-                        </div>
-                        <div className="issue-copy">
-                          <strong style={{ color: 'var(--text)' }}>AI整改建议：</strong>
-                          {issue.suggestion}
-                        </div>
-                        {rectificationEditable ? (
-                          <div className="issue-actions">
-                            <button
-                              className="btn sm"
-                              type="button"
-                              disabled={Boolean(rectificationActions[issue.id])}
-                              onClick={() => locateIssue(issue)}
-                            >
-                              <LocateFixed size={12} />
-                              定位原文
-                            </button>
-                            <button
-                              className="btn sm"
-                              type="button"
-                              disabled={
-                                Boolean(rectificationActions[issue.id]) ||
-                                !issue.modifiable ||
-                                !issue.targetFieldKey
-                              }
-                              title={
-                                !issue.modifiable
-                                  ? '当前问题仅提供建议'
-                                  : !issue.targetFieldKey
-                                    ? '当前问题未开放字段修改'
-                                    : undefined
-                              }
-                              onClick={() => setOneClickIssue(issue)}
-                            >
-                              <CheckCircle2 size={12} />
-                              一键修改
-                            </button>
-                            <button
-                              className="btn sm"
-                              type="button"
-                              disabled={Boolean(rectificationActions[issue.id])}
-                              onClick={() => {
-                                setIssueAction({ issue, mode: 'appeal' })
-                                setIssueActionNote('')
-                              }}
-                            >
-                              <XCircle size={12} />
-                              申诉
-                            </button>
+                        <QcIssueContent
+                          issue={issue}
+                          rule={ruleByCode.get(issue.ruleCode)}
+                          onEvidence={() => setEvidenceIssue(issue)}
+                          leading={
+                            marked ? (
+                              <span className="marked-check" title="质控人员标注的重点问题">
+                                <AlertCircle size={13} />
+                              </span>
+                            ) : null
+                          }
+                          actions={
+                            <>
+                              <button
+                                className="btn sm"
+                                type="button"
+                                onClick={() => locateIssue(issue)}
+                              >
+                                <LocateFixed size={12} />
+                                定位原文
+                              </button>
+                              {issueState ? (
+                                <span
+                                  className={`tag ${
+                                    issueState.status === 'fixed' ? 'green' : 'orange'
+                                  }`}
+                                >
+                                  {issueState.status === 'fixed' ? '已一键修改' : '已申诉'}
+                                </span>
+                              ) : rectificationEditable ? (
+                                <>
+                                  <button
+                                    className="btn sm"
+                                    type="button"
+                                    disabled={!issue.modifiable || !issue.targetFieldKey}
+                                    title={
+                                      !issue.modifiable
+                                        ? '当前问题仅提供建议'
+                                        : !issue.targetFieldKey
+                                          ? '当前问题未开放字段修改'
+                                          : undefined
+                                    }
+                                    onClick={() => setOneClickIssue(issue)}
+                                  >
+                                    <CheckCircle2 size={12} />
+                                    一键修改
+                                  </button>
+                                  <button
+                                    className="btn sm"
+                                    type="button"
+                                    onClick={() => {
+                                      setIssueAction({ issue, mode: 'appeal' })
+                                      setIssueActionNote('')
+                                    }}
+                                  >
+                                    <XCircle size={12} />
+                                    申诉
+                                  </button>
+                                </>
+                              ) : null}
+                            </>
+                          }
+                        />
+                        {issueState?.status === 'appealed' ? (
+                          <div className="issue-copy">
+                            <strong style={{ color: 'var(--text)' }}>申诉说明：</strong>
+                            {issueState.reason || '医生已提交申诉'}
                           </div>
                         ) : null}
                       </article>
                     )
                   })}
-                  {rectificationEditable ? (
-                    <>
+                    {rectificationEditable ? (
                       <label className="form-field">
                         <span>
                           整改说明 <span style={{ color: 'var(--danger)' }}>*</span>
@@ -2819,37 +2785,29 @@ export function DoctorRecordPage() {
                           onChange={(event) => setRectificationNote(event.target.value)}
                         />
                       </label>
-                      <button
-                        className="btn primary sm"
-                        type="button"
-                        disabled={rectificationNote.trim().length < 4 || submittingRound}
-                        title={
-                          rectificationNote.trim().length < 4 ? '请填写整改说明' : undefined
-                        }
-                        onClick={() => {
-                          setRectificationSignConfirmed(false)
-                          setRectificationSignOpen(true)
-                        }}
-                      >
-                        {submittingRound ? '提交中' : '提交本轮整改'}
-                      </button>
-                    </>
-                  ) : (
-                    <div className="notice" style={{ display: 'block' }}>
-                      <strong style={{ color: 'var(--text)' }}>医生整改说明</strong>
-                      <div style={{ marginTop: 4 }}>{relatedRound.doctorNote ?? '未填写'}</div>
-                      {relatedRound.reviewTime ? (
-                        <div className="muted-text" style={{ marginTop: 6 }}>
-                          审核人：{relatedRound.reviewer ?? '-'} · {relatedRound.reviewTime}
-                          {relatedRound.reviewNote ? ` · ${relatedRound.reviewNote}` : ''}
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
+                    ) : null}
+                  </div>
+                ) : (
+                  <EmptyState title="暂无整改消息" description="当前病历没有待处理的整改轮次。" />
+                )}
+              </div>
+              {rectificationEditable ? (
+                <div className="rectify-footer">
+                  <button
+                    className="btn primary sm"
+                    type="button"
+                    disabled={rectificationNote.trim().length < 4}
+                    title={
+                      rectificationNote.trim().length < 4 ? '请填写整改说明' : undefined
+                    }
+                    onClick={() => {
+                      setRectificationSignOpen(true)
+                    }}
+                  >
+                    提交本轮整改
+                  </button>
                 </div>
-              ) : (
-                <EmptyState title="暂无整改消息" description="当前病历没有待处理的整改轮次。" />
-              )}
+              ) : null}
             </div>
           ) : null}
 
@@ -3023,7 +2981,7 @@ export function DoctorRecordPage() {
                 {evidenceIssue.location}
               </span>
             </div>
-            {showEvidenceSources ? (
+            {evidenceIssue.evidence.some((item) => item.directory !== '规则依据') ? (
               <div className="evidence-source-block">
                 <h3>资料依据</h3>
                 {(['本次记录', '历史资料'] as const).map((section) => {
@@ -3061,34 +3019,11 @@ export function DoctorRecordPage() {
                 })}
               </div>
             ) : null}
-            <section className="evidence-group" key="规则依据">
-              <h4>规则依据</h4>
-              <div className="rule-basis-card">
-                <dl className="rule-meta-grid">
-                  <div>
-                    <dt>规则ID</dt>
-                    <dd>{evidenceRule?.ruleCode ?? evidenceIssue.ruleCode}</dd>
-                  </div>
-                  <div>
-                    <dt>质控维度</dt>
-                    <dd>{evidenceRule?.dimension ?? '未映射规则'}</dd>
-                  </div>
-                  <div>
-                    <dt>所属分组</dt>
-                    <dd>{ruleModule}</dd>
-                  </div>
-                  <div>
-                    <dt>适用病历类型</dt>
-                    <dd>{ruleRecordType}</dd>
-                  </div>
-                </dl>
-              </div>
-            </section>
           </div>
         ) : null}
       </Drawer>
 
-      <Drawer open={Boolean(fieldEvidence)} title="字段来源" onClose={() => setFieldEvidence(null)}>
+      <Drawer open={Boolean(fieldEvidence)} title="字段依据" onClose={() => setFieldEvidence(null)}>
         {fieldEvidence ? (
           <div className="evidence-drawer">
             <div className="evidence-head">
@@ -3130,7 +3065,7 @@ export function DoctorRecordPage() {
           if (!oneClickIssue) return
           const issue = oneClickIssue
           if (!applyIssueFieldFix(issue)) return
-          if (relatedRound?.roundId === issue.roundId) {
+          if (roundIssues.some((item) => item.id === issue.id)) {
             setRectificationActions((current) => ({ ...current, [issue.id]: 'fixed' }))
           }
           setOneClickIssue(null)
@@ -3145,7 +3080,7 @@ export function DoctorRecordPage() {
                 <strong>{oneClickIssue.title}</strong>
               </div>
               <div>
-                <span>文书定位</span>
+                <span>问题位置</span>
                 <strong>{oneClickIssue.location}</strong>
               </div>
             </div>
@@ -3167,7 +3102,7 @@ export function DoctorRecordPage() {
 
       <Modal
         open={Boolean(falsePositiveIssue)}
-        title="反馈误报"
+        title="问题申诉"
         onClose={() => setFalsePositiveIssue(null)}
         footer={
           <>
@@ -3180,7 +3115,7 @@ export function DoctorRecordPage() {
               disabled={falsePositiveReason.trim().length < 4}
               onClick={submitFalsePositive}
             >
-              提交反馈
+              确认申诉
             </button>
           </>
         }
@@ -3193,7 +3128,7 @@ export function DoctorRecordPage() {
                 <strong>{falsePositiveIssue.title}</strong>
               </div>
               <div>
-                <span>文书定位</span>
+                <span>问题位置</span>
                 <strong>{falsePositiveIssue.location}</strong>
               </div>
             </div>
@@ -3203,13 +3138,13 @@ export function DoctorRecordPage() {
             </div>
             <label className="form-field">
               <span>
-                误报说明 <span style={{ color: 'var(--danger)' }}>*</span>
+                申诉说明 <span style={{ color: 'var(--danger)' }}>*</span>
               </span>
               <textarea
                 className="input"
                 style={{ minHeight: 96, padding: 9 }}
                 value={falsePositiveReason}
-                placeholder="请说明判断为误报的依据"
+                placeholder="请说明不认可该问题的依据"
                 onChange={(event) => setFalsePositiveReason(event.target.value)}
               />
             </label>
@@ -3344,7 +3279,7 @@ export function DoctorRecordPage() {
               className="btn primary"
               type="button"
               disabled={issueAction?.mode === 'appeal' && issueActionNote.trim().length < 4}
-              onClick={() => {
+              onClick={async () => {
                 if (!issueAction) return
                 const { issue, mode } = issueAction
                 if (mode === 'modify') {
@@ -3361,13 +3296,25 @@ export function DoctorRecordPage() {
                   setRectificationActions((current) => ({ ...current, [issue.id]: 'fixed' }))
                   push('修改已应用，请核对后保存')
                 } else {
+                  const reason = issueActionNote.trim()
+                  try {
+                    await dataService.updateIssueStatus(
+                      issue.id,
+                      'appealed',
+                      reason,
+                      relatedRound?.roundId,
+                    )
+                  } catch (error) {
+                    push(error instanceof Error ? error.message : '申诉提交失败，请重试')
+                    return
+                  }
                   setIssues((current) =>
                     current.map((item) =>
                       item.id === issue.id ? { ...item, status: 'appealed' } : item,
                     ),
                   )
-                  void dataService.updateIssueStatus(issue.id, 'appealed').catch(() => undefined)
                   setRectificationActions((current) => ({ ...current, [issue.id]: 'appealed' }))
+                  setRectificationReasons((current) => ({ ...current, [issue.id]: reason }))
                   push('申诉已记录，提交本轮整改后进入复核')
                 }
                 setIssueAction(null)
@@ -3383,10 +3330,13 @@ export function DoctorRecordPage() {
             <div className="confirm-summary">
               <div>
                 <span>问题</span>
-                <strong>{issueAction.issue.title}</strong>
+                <strong>
+                  {ruleByCode.get(issueAction.issue.ruleCode)?.dimension ??
+                    issueAction.issue.title}
+                </strong>
               </div>
               <div>
-                <span>文书定位</span>
+                <span>问题位置</span>
                 <strong>{issueAction.issue.location}</strong>
               </div>
             </div>
@@ -3510,141 +3460,70 @@ export function DoctorRecordPage() {
         </div>
       </Modal>
 
-      <Modal
+      <ElectronicSignatureModal
         open={signOpen}
-        title="电子签名并提交"
+        action="submit-record"
+        actionLabel="提交"
+        signerName={session?.user.name ?? patient.doctorName}
+        signerRole={session?.user.roleName}
+        recordIds={[lsh]}
+        details={[
+          { label: '签名事项', value: '提交病历' },
+          { label: '病历', value: `${patient.name} · ${patient.lsh}` },
+        ]}
         onClose={() => setSignOpen(false)}
-        footer={
-          <>
-            <button className="btn" type="button" onClick={() => setSignOpen(false)}>
-              取消
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={!signConfirmed}
-              onClick={async () => {
-                try {
-                  const next = await dataService.submitPatient(lsh)
-                  setPatient(next)
-                  setDirty(false)
-                  setSignOpen(false)
-                  push('电子签名完成，病历已提交')
-                } catch (reason) {
-                  push(reason instanceof Error ? reason.message : '提交失败')
-                }
-              }}
-            >
-              确认签名并提交
-            </button>
-          </>
-        }
-      >
-        <div className="detail-stack">
-          <div className="confirm-summary">
-            <div>
-              <span>提交对象</span>
-              <strong>
-                {patient.name} · {patient.lsh}
-              </strong>
-            </div>
-            <div>
-              <span>签名医师</span>
-              <strong>{patient.doctorName} · 医院个人数字证书</strong>
-            </div>
-            <div>
-              <span>影响范围</span>
-              <strong>提交后进入待质控，医生不可直接改写正式病历。</strong>
-            </div>
-          </div>
-          <label className="check-line">
-            <input
-              type="checkbox"
-              checked={signConfirmed}
-              onChange={(event) => setSignConfirmed(event.target.checked)}
-            />
-            <span>确认文书内容真实完整，并使用本人电子签名提交。</span>
-          </label>
-        </div>
-      </Modal>
+        onSigned={async () => {
+          const next = await dataService.submitPatient(lsh)
+          setPatient(next)
+          setDirty(false)
+          setSignOpen(false)
+          push('电子签名完成，病历已提交')
+        }}
+      />
 
-      <Modal
+      <ElectronicSignatureModal
         open={rectificationSignOpen}
-        title="电子签名并提交整改"
+        action="submit-rectification"
+        actionLabel="提交"
+        signerName={session?.user.name ?? patient.doctorName}
+        signerRole={session?.user.roleName}
+        recordIds={[lsh]}
+        details={[
+          { label: '签名事项', value: '提交整改' },
+          { label: '病历', value: `${patient.name} · ${patient.lsh}` },
+          { label: '整改说明', value: rectificationNote },
+        ]}
         onClose={() => setRectificationSignOpen(false)}
-        footer={
-          <>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => setRectificationSignOpen(false)}
-            >
-              取消
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={!rectificationSignConfirmed || submittingRound}
-              onClick={async () => {
-                if (!relatedRound) return
-                const hasAppealed = Object.values(rectificationActions).includes('appealed')
-                const nextStatus = hasAppealed ? '已申诉待复核' : '已整改待复核'
-                setSubmittingRound(true)
-                try {
-                  const next = await dataService.submitRectification(
-                    relatedRound.id,
-                    nextStatus,
-                    rectificationNote,
-                  )
-                  setMessages((current) =>
-                    current.map((message) => (message.id === next.id ? next : message)),
-                  )
-                  setPatient((current) =>
-                    current ? { ...current, processStatus: nextStatus } : current,
-                  )
-                  setRectificationActions({})
-                  setRectificationNote('')
-                  setRectificationSignOpen(false)
-                  push('整改已提交，等待质控复核')
-                } catch (reason) {
-                  push(reason instanceof Error ? reason.message : '整改提交失败')
-                } finally {
-                  setSubmittingRound(false)
-                }
-              }}
-            >
-              {submittingRound ? '提交中' : '确认签名并提交'}
-            </button>
-          </>
-        }
-      >
-        <div className="detail-stack">
-          <div className="confirm-summary">
-            <div>
-              <span>提交对象</span>
-              <strong>
-                {patient.name} · {patient.lsh}
-              </strong>
-            </div>
-            <div>
-              <span>整改说明</span>
-              <strong>{rectificationNote}</strong>
-            </div>
-            <div>
-              <span>签名医师</span>
-              <strong>{patient.doctorName} · 医院个人数字证书</strong>
-            </div>
-          </div>
-          <label className="check-line">
-            <input
-              type="checkbox"
-              checked={rectificationSignConfirmed}
-              onChange={(event) => setRectificationSignConfirmed(event.target.checked)}
-            />
-            <span>确认本轮整改内容真实完整，并使用本人电子签名提交复核。</span>
-          </label>
-        </div>
-      </Modal>
+        onSigned={async () => {
+          if (!relatedRound) return
+          const hasAppealed = Object.values(rectificationActions).includes('appealed')
+          const nextStatus = hasAppealed ? '已申诉待复核' : '已整改待复核'
+          const issueActions = Object.entries(rectificationActions).map(
+            ([issueId, action]) => ({
+              issueId,
+              action,
+              reason: action === 'appealed' ? rectificationReasons[issueId] : undefined,
+            }),
+          )
+          const next = await dataService.submitRectification(
+            relatedRound.id,
+            nextStatus,
+            rectificationNote,
+            issueActions,
+          )
+          setMessages((current) =>
+            current.map((message) => (message.id === next.id ? next : message)),
+          )
+          setPatient((current) =>
+            current ? { ...current, processStatus: nextStatus } : current,
+          )
+          setRectificationActions({})
+          setRectificationReasons({})
+          setRectificationNote('')
+          setRectificationSignOpen(false)
+          push('整改已提交，等待质控复核')
+        }}
+      />
 
       <ConfirmDialog
         open={conflictOpen}
@@ -3687,11 +3566,18 @@ export function DoctorMessagesPage() {
     session?.user.visitScope === 'outpatient' ? '接诊医师' : '经治医师'
 
   useEffect(() => {
-    dataService
-      .listMessages()
-      .then(setMessages)
-      .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
-      .finally(() => setLoading(false))
+    const loadMessages = () => {
+      dataService
+        .listMessages()
+        .then(setMessages)
+        .catch((reason) =>
+          setError(reason instanceof Error ? reason.message : '加载失败'),
+        )
+        .finally(() => setLoading(false))
+    }
+    loadMessages()
+    window.addEventListener('qc:messages-changed', loadMessages)
+    return () => window.removeEventListener('qc:messages-changed', loadMessages)
   }, [])
 
   const roundsByLsh = new Map<string, RectificationMessage[]>()
@@ -3826,6 +3712,7 @@ export function DoctorMessagesPage() {
                   <th>质控反馈说明</th>
                   <th>质控反馈时间</th>
                   <th>整改轮次</th>
+                  <th>标注问题数</th>
                   <th>{doctorColumnLabel}</th>
                   <th>整改状态</th>
                   <th>最新提交时间</th>
@@ -3843,6 +3730,7 @@ export function DoctorMessagesPage() {
                     <td>{message.note}</td>
                     <td>{message.feedbackTime}</td>
                     <td>第 {message.roundNo} 轮</td>
+                    <td>{message.markedIssueIds?.length ?? 0}</td>
                     <td>{message.doctorName}</td>
                     <td>
                       <StatusTag value={rectificationStatusLabel(message.status)} />
@@ -3923,6 +3811,21 @@ export function DoctorTasksPage() {
     failed: '失败',
     cancelled: '已取消',
   }
+  const displayTaskStatus = (task: QcTask) => {
+    if (task.status !== 'cancelled') return statusLabel[task.status]
+    if (task.cancelReasonCode === 'doctor_unlock' || task.cancelReason?.includes('解锁')) {
+      return '已取消 · 医生解锁'
+    }
+    if (task.cancelReasonCode === 'manual_cancel' || task.cancelReason?.includes('取消')) {
+      return '已取消 · 手动取消'
+    }
+    return '已取消'
+  }
+  const canRetryTask = (task: QcTask) =>
+    task.status === 'failed' ||
+    (task.status === 'cancelled' &&
+      task.cancelReasonCode !== 'doctor_unlock' &&
+      !task.cancelReason?.includes('解锁'))
   const tabs = [
     { key: 'all', label: '全部', count: tasks.length },
     {
@@ -4039,7 +3942,7 @@ export function DoctorTasksPage() {
                     <td className="strong">{task.lsh}</td>
                     <td>{task.patientName}</td>
                     <td>
-                      <StatusTag value={statusLabel[task.status]} />
+                      <StatusTag value={displayTaskStatus(task)} />
                     </td>
                     <td>{task.triggerTime}</td>
                     <td>{task.score ?? '-'}</td>
@@ -4075,7 +3978,7 @@ export function DoctorTasksPage() {
                           取消任务
                         </button>
                       ) : null}
-                      {task.status === 'failed' || task.status === 'cancelled' ? (
+                      {canRetryTask(task) ? (
                         <button
                           className="btn sm"
                           type="button"

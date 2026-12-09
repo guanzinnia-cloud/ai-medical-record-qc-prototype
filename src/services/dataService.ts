@@ -17,6 +17,7 @@ import {
   qcTasks,
   rectificationMessages,
   ROLE_PERMISSION_OVERRIDE_KEY,
+  ruleFeedbackRecords,
   roleRows,
   rules,
   scheduledRuns,
@@ -44,7 +45,9 @@ import type {
   RoleCode,
   RoleRow,
   RoleScope,
+  RuleFeedbackRecord,
   ScheduledRun,
+  ScheduledRunRecord,
   ScheduledTask,
   SystemUserRow,
   TemplateItem,
@@ -60,6 +63,7 @@ interface PatientOverride {
   archiveSource?: PatientVisit['archiveSource']
   processStatus?: PatientVisit['processStatus']
   qcStatus?: PatientVisit['qcStatus']
+  submissionVersion?: number
   score?: number
   highCount?: number
   reviewCount?: number
@@ -75,11 +79,14 @@ const PATIENT_OVERRIDE_KEY = 'qc_mock_patient_overrides_v1'
 const AUDIT_EXTRA_KEY = 'qc_mock_audit_extra_v1'
 const ISSUE_STATUS_KEY = 'qc_mock_issue_status_v1'
 const ISSUE_NOTE_KEY = 'qc_mock_issue_note_v1'
+const ISSUE_CREATED_KEY = 'qc_mock_issue_created_v1'
+const RULE_FEEDBACK_KEY = 'qc_mock_rule_feedback_v1'
 const MESSAGE_OVERRIDE_KEY = 'qc_mock_message_overrides_v2'
 const TASK_OVERRIDE_KEY = 'qc_mock_task_overrides_v1'
 const TASK_CREATED_KEY = 'qc_mock_task_created_v1'
 const SCHEDULED_TASK_OVERRIDE_KEY = 'qc_mock_scheduled_tasks_v1'
 const SCHEDULED_RUN_CREATED_KEY = 'qc_mock_scheduled_runs_created_v1'
+const SCHEDULED_RUN_RECORD_OVERRIDE_KEY = 'qc_mock_scheduled_run_record_overrides_v1'
 const SYSTEM_USER_OVERRIDE_KEY = 'qc_mock_system_user_overrides_v1'
 const ROLE_OVERRIDE_KEY = 'qc_mock_roles_v1'
 
@@ -170,6 +177,9 @@ function applyPatientOverride(patient: PatientVisit): PatientVisit {
         })()
       : storedOverride
   const merged = { ...patient, ...override }
+  if (merged.submissionVersion == null) {
+    merged.submissionVersion = 1
+  }
   if (merged.score != null && merged.score >= 100) {
     merged.score = 99
   }
@@ -217,6 +227,86 @@ function applyIssueOverrides(issues: QcIssue[]): QcIssue[] {
         }
       : issue,
   )
+}
+
+function readCreatedIssues(): QcIssue[] {
+  try {
+    return JSON.parse(localStorage.getItem(ISSUE_CREATED_KEY) ?? '[]') as QcIssue[]
+  } catch {
+    return []
+  }
+}
+
+function writeCreatedIssues(lsh: string, issues: QcIssue[]) {
+  const current = readCreatedIssues().filter((issue) => issue.lsh !== lsh)
+  localStorage.setItem(
+    ISSUE_CREATED_KEY,
+    JSON.stringify([...current, ...issues].slice(-500)),
+  )
+}
+
+function hydrateCreatedIssues() {
+  readCreatedIssues().forEach((issue) => {
+    if (!qcIssues.some((item) => item.id === issue.id)) qcIssues.push(issue)
+  })
+}
+
+hydrateCreatedIssues()
+
+function readRuleFeedback(): RuleFeedbackRecord[] {
+  const stored = localStorage.getItem(RULE_FEEDBACK_KEY)
+  if (stored == null) return ruleFeedbackRecords.map((record) => ({ ...record }))
+  try {
+    return JSON.parse(stored) as RuleFeedbackRecord[]
+  } catch {
+    return ruleFeedbackRecords.map((record) => ({ ...record }))
+  }
+}
+
+function writeRuleFeedback(records: RuleFeedbackRecord[]) {
+  localStorage.setItem(RULE_FEEDBACK_KEY, JSON.stringify(records.slice(0, 500)))
+}
+
+function appendRuleFeedback(
+  issue: QcIssue,
+  reason: string,
+  source: RuleFeedbackRecord['source'],
+  session: AuthSession,
+  roundNo?: number,
+) {
+  const trimmedReason = reason.trim()
+  if (!trimmedReason) return
+  const existing = readRuleFeedback()
+  if (
+    existing.some(
+      (record) =>
+        record.issueId === issue.id &&
+        record.source === source &&
+        (record.roundNo ?? 0) === (roundNo ?? 0) &&
+        record.reason === trimmedReason,
+    )
+  ) {
+    return
+  }
+  const patient = patientVisits.find((item) => item.lsh === issue.lsh)
+  const record: RuleFeedbackRecord = {
+    id: `rule-feedback-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+    time: formatDateTime(),
+    source,
+    doctorId: session.user.id,
+    doctorName: session.user.name,
+    dept: patient?.dept ?? '-',
+    lsh: issue.lsh,
+    issueId: issue.id,
+    ruleCode: issue.ruleCode,
+    title: issue.title,
+    severity: issue.severity,
+    original: issue.original,
+    aiExplanation: issue.aiExplanation,
+    reason: trimmedReason,
+    roundNo,
+  }
+  writeRuleFeedback([record, ...existing])
 }
 
 function readMessageOverrides(): Record<string, Partial<RectificationMessage>> {
@@ -480,21 +570,77 @@ function writeCreatedScheduledRun(run: ScheduledRun) {
   )
 }
 
+function readScheduledRunRecordOverrides(): Record<
+  string,
+  Record<string, Partial<ScheduledRunRecord>>
+> {
+  try {
+    return JSON.parse(localStorage.getItem(SCHEDULED_RUN_RECORD_OVERRIDE_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+function writeScheduledRunRecordOverride(
+  runId: string,
+  recordId: string,
+  patch: Partial<ScheduledRunRecord>,
+) {
+  const current = readScheduledRunRecordOverrides()
+  current[runId] = {
+    ...current[runId],
+    [recordId]: { ...current[runId]?.[recordId], ...patch },
+  }
+  localStorage.setItem(SCHEDULED_RUN_RECORD_OVERRIDE_KEY, JSON.stringify(current))
+}
+
+function applyScheduledRunRecordOverrides(run: ScheduledRun): ScheduledRun {
+  const runOverrides = readScheduledRunRecordOverrides()[run.id]
+  if (!runOverrides) return run
+  return {
+    ...run,
+    records: run.records.map((record) =>
+      runOverrides[record.id] ? { ...record, ...runOverrides[record.id] } : record,
+    ),
+  }
+}
+
 function listMergedScheduledRuns(): ScheduledRun[] {
-  return [...readCreatedScheduledRuns(), ...scheduledRuns].sort((a, b) =>
-    (b.startedAt || b.scheduledAt).localeCompare(a.startedAt || a.scheduledAt),
-  )
+  return [...readCreatedScheduledRuns(), ...scheduledRuns]
+    .map(applyScheduledRunRecordOverrides)
+    .sort((a, b) =>
+      (b.startedAt || b.scheduledAt).localeCompare(a.startedAt || a.scheduledAt),
+    )
 }
 
 function cancelOpenTasksForPatient(lsh: string) {
+  const cancelledAt = formatDateTime()
   applyTaskOverrides(qcTasks)
     .filter((task) => task.lsh === lsh && (task.status === 'queued' || task.status === 'running'))
     .forEach((task) =>
       writeTaskOverride(task.id, {
         status: 'cancelled',
-        cancelReason: '医生已解锁退回',
+        cancelReason: '医生解锁退回',
+        cancelReasonCode: 'doctor_unlock',
+        cancelledAt,
       }),
     )
+  listMergedScheduledRuns().forEach((run) => {
+    run.records
+      .filter(
+        (record) =>
+          record.lsh === lsh &&
+          (record.status === 'queued' || record.status === 'running'),
+      )
+      .forEach((record) =>
+        writeScheduledRunRecordOverride(run.id, record.id, {
+          status: 'cancelled',
+          cancelReason: '医生解锁退回',
+          cancelReasonCode: 'doctor_unlock',
+          cancelledAt,
+        }),
+      )
+  })
 }
 
 function notifyQcDataChanged() {
@@ -511,11 +657,18 @@ function computeQcRunResult(lsh: string, patient: PatientVisit): QcRunResult & {
   )
   if (issues.length === 0) {
     const seed = Array.from(lsh).reduce((sum, char) => sum + char.charCodeAt(0), 0)
-    const severity = seed % 2 === 0 ? 'high' : 'review'
-    const count = (seed % 3) + 1
+    const severityPattern: QcIssue['severity'][] = [
+      'high',
+      'review',
+      'high',
+      'review',
+      'high',
+      'review',
+    ]
+    const count = (seed % 3) + 4
     const stamp = Date.now()
     issues = Array.from({ length: count }, (_, index) => {
-      const issue = createFallbackIssue(patient, severity, index)
+      const issue = createFallbackIssue(patient, severityPattern[index], index)
       return {
         ...issue,
         id: `${issue.id}-${stamp}-${index + 1}`,
@@ -525,6 +678,7 @@ function computeQcRunResult(lsh: string, patient: PatientVisit): QcRunResult & {
         })),
       }
     })
+    writeCreatedIssues(lsh, issues)
     qcIssues.push(...issues)
   }
   const high = issues.filter((issue) => issue.severity === 'high').length
@@ -532,6 +686,29 @@ function computeQcRunResult(lsh: string, patient: PatientVisit): QcRunResult & {
   const score =
     Math.max(60, Math.min(99, 100 - high * 5 - review * 2))
   return { issues, score, high, review, latestQcTime: formatDateTime() }
+}
+
+function createFallbackIssuesByCount(
+  patient: PatientVisit,
+  highCount: number,
+  reviewCount: number,
+): QcIssue[] {
+  const stamp = Date.now()
+  return [
+    ...Array.from({ length: highCount }, (_, index) =>
+      createFallbackIssue(patient, 'high', index),
+    ),
+    ...Array.from({ length: reviewCount }, (_, index) =>
+      createFallbackIssue(patient, 'review', index),
+    ),
+  ].map((issue, index) => ({
+    ...issue,
+    id: `${issue.id}-restore-${stamp}-${index + 1}`,
+    evidence: issue.evidence.map((evidence) => ({
+      ...evidence,
+      id: `${evidence.id}-restore-${stamp}-${index + 1}`,
+    })),
+  }))
 }
 
 function beginQcTask(
@@ -586,6 +763,7 @@ function beginQcTask(
     triggerTime,
     highCount: 0,
     issueCount: 0,
+    recordVersion: current.submissionVersion ?? 1,
   }
   writeCreatedTask(task)
   writePatientOverride(lsh, { qcStatus: 'queued' })
@@ -612,6 +790,14 @@ function beginQcTask(
         const finishedTask = applyTaskOverrides(qcTasks).find((item) => item.id === task.id)
         if (!finishedTask || finishedTask.status === 'cancelled') {
           reject(new ApiError('STATE_INVALID', '质控任务已取消'))
+          return
+        }
+        const latestPatient = applyPatientOverride(patient)
+        if (
+          latestPatient.submitStatus !== 'submitted' ||
+          (latestPatient.submissionVersion ?? 1) !== task.recordVersion
+        ) {
+          reject(new ApiError('STATE_INVALID', '病历版本已变化，本次质控结果已丢弃'))
           return
         }
         const result = computeQcRunResult(lsh, current)
@@ -747,7 +933,7 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
           qcTime: patient?.latestQcTime ?? '',
           visitType: patient?.visitType ?? 'inpatient',
           ruleId: issue.ruleCode || '未映射',
-          issueName: issue.title,
+          issueName: rule?.dimension ?? issue.title,
           module: rule?.module ?? issue.docName ?? '病历文书',
           recordType:
             rule?.recordType ??
@@ -888,8 +1074,29 @@ export const dataService = {
       if (readScenario().failureMode === 'empty') return []
       const patient = patientVisits.find((item) => item.lsh === lsh)
       if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
-      assertPatientScope(session, applyPatientOverride(patient))
-      return applyIssueOverrides(qcIssues.filter((issue) => issue.lsh === lsh))
+      const current = applyPatientOverride(patient)
+      assertPatientScope(session, current)
+      const matched = applyIssueOverrides(qcIssues.filter((issue) => issue.lsh === lsh))
+      if (
+        matched.length > 0 ||
+        current.qcStatus !== 'done' ||
+        ((current.highCount ?? 0) === 0 && (current.reviewCount ?? 0) === 0)
+      ) {
+        return matched
+      }
+      const latestTask = applyTaskOverrides(qcTasks)
+        .filter((task) => task.lsh === lsh && task.status === 'done')
+        .sort((a, b) => b.triggerTime.localeCompare(a.triggerTime))[0]
+      const highCount = Math.max(current.highCount ?? 0, latestTask?.highCount ?? 0)
+      const reviewCount = Math.max(
+        current.reviewCount ?? 0,
+        Math.max(0, (latestTask?.issueCount ?? 0) - highCount),
+      )
+      if (highCount === 0 && reviewCount === 0) return matched
+      const restored = createFallbackIssuesByCount(current, highCount, reviewCount)
+      writeCreatedIssues(lsh, restored)
+      qcIssues.push(...restored)
+      return restored
     })
   },
 
@@ -1000,19 +1207,52 @@ export const dataService = {
         writeTaskOverride(task.id, {
           status: 'cancelled',
           cancelReason: '质控人员取消质控',
+          cancelReasonCode: 'manual_cancel',
+          cancelledAt: formatDateTime(),
         })
       }
       appendAudit('取消AI质控', lsh, session.user.name, session.user.roleName)
+      notifyQcDataChanged()
       return applyPatientOverride(patient)
     })
   },
 
-  async updateIssueStatus(issueId: string, status: QcIssue['status']): Promise<void> {
-    requireSession()
+  async updateIssueStatus(
+    issueId: string,
+    status: QcIssue['status'],
+    reason?: string,
+    roundId?: string,
+  ): Promise<void> {
+    const session = requireSession()
     await simulate(() => {
       const statuses = readIssueStatuses()
       statuses[issueId] = status
       localStorage.setItem(ISSUE_STATUS_KEY, JSON.stringify(statuses))
+      if (status === 'appealed' && reason?.trim()) {
+        let notes: Record<string, string> = {}
+        try {
+          notes = JSON.parse(localStorage.getItem(ISSUE_NOTE_KEY) ?? '{}')
+        } catch {
+          notes = {}
+        }
+        notes[issueId] = reason.trim()
+        localStorage.setItem(ISSUE_NOTE_KEY, JSON.stringify(notes))
+        const issue = qcIssues.find((item) => item.id === issueId)
+        if (issue) {
+          const round = roundId
+            ? applyMessageOverrides(rectificationMessages).find(
+                (item) => item.roundId === roundId,
+              )
+            : undefined
+          appendRuleFeedback(
+            issue,
+            reason,
+            round ? '整改申诉' : '自主质控',
+            session,
+            round?.roundNo,
+          )
+        }
+      }
     })
   },
 
@@ -1020,7 +1260,7 @@ export const dataService = {
     const session = requireSession()
     await simulate(() => {
       const statuses = readIssueStatuses()
-      statuses[issueId] = 'false_positive'
+      statuses[issueId] = 'appealed'
       localStorage.setItem(ISSUE_STATUS_KEY, JSON.stringify(statuses))
       let notes: Record<string, string> = {}
       try {
@@ -1030,7 +1270,11 @@ export const dataService = {
       }
       notes[issueId] = reason
       localStorage.setItem(ISSUE_NOTE_KEY, JSON.stringify(notes))
-      appendAudit('反馈误报', issueId, session.user.name, session.user.roleName)
+      const issue = qcIssues.find((item) => item.id === issueId)
+      if (issue) {
+        appendRuleFeedback(issue, reason, '自主质控', session)
+      }
+      appendAudit('自主质控申诉', issueId, session.user.name, session.user.roleName)
     })
   },
 
@@ -1073,7 +1317,42 @@ export const dataService = {
     return simulate(() => {
       const task = applyTaskOverrides(qcTasks).find((item) => item.id === taskId)
       if (!task) throw new ApiError('NOT_FOUND', '质控任务不存在')
-      const patch: Partial<QcTask> = { status, cancelReason }
+      let patch: Partial<QcTask> = { status, cancelReason }
+      if (status === 'queued') {
+        if (task.status !== 'failed' && task.status !== 'cancelled') {
+          throw new ApiError('STATE_INVALID', '当前任务状态不可重试')
+        }
+        if (
+          task.cancelReasonCode === 'doctor_unlock' ||
+          task.cancelReason?.includes('解锁')
+        ) {
+          throw new ApiError('STATE_INVALID', '病历已解锁退回，请重新发起质控')
+        }
+        const patient = patientVisits.find((item) => item.lsh === task.lsh)
+        if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
+        const current = applyPatientOverride(patient)
+        if (current.submitStatus !== 'submitted' || current.archiveStatus === 'archived') {
+          throw new ApiError('STATE_INVALID', '病历当前不可质控，请稍后重新发起')
+        }
+        if ((current.submissionVersion ?? 1) !== (task.recordVersion ?? 1)) {
+          throw new ApiError('STATE_INVALID', '病历版本已变化，请重新发起质控')
+        }
+        patch = {
+          status: 'queued',
+          cancelReason: undefined,
+          cancelReasonCode: undefined,
+          cancelledAt: undefined,
+        }
+        writePatientOverride(task.lsh, { qcStatus: 'queued' })
+      }
+      if (status === 'cancelled') {
+        patch = {
+          status: 'cancelled',
+          cancelReason: cancelReason || '质控人员手动取消',
+          cancelReasonCode: 'manual_cancel',
+          cancelledAt: formatDateTime(),
+        }
+      }
       writeTaskOverride(taskId, patch)
       appendAudit(
         status === 'cancelled' ? '取消质控任务' : '重试质控任务',
@@ -1147,9 +1426,9 @@ export const dataService = {
       if (hasActiveRound) {
         throw new ApiError('STATE_INVALID', '当前已有待整改或待复核轮次')
       }
-      const issueIds = qcIssues.filter((issue) => issue.lsh === lsh).map(
-        (issue) => issue.id,
-      )
+      const issueIds = applyIssueOverrides(qcIssues)
+        .filter((issue) => issue.lsh === lsh && issue.status === 'open')
+        .map((issue) => issue.id)
       const message = createRound(
         {
           lsh,
@@ -1166,6 +1445,7 @@ export const dataService = {
       writeMessageOverride(message.id, message)
       writePatientOverride(lsh, { processStatus: '已处理待整改' })
       appendAudit('发起整改', message.roundId, session.user.name, session.user.roleName)
+      notifyQcDataChanged()
       return message
     })
   },
@@ -1174,6 +1454,11 @@ export const dataService = {
     messageId: string,
     status: RectificationMessage['status'],
     doctorNote: string,
+    issueActions: Array<{
+      issueId: string
+      action: 'fixed' | 'appealed'
+      reason?: string
+    }> = [],
   ): Promise<RectificationMessage> {
     const session = requireSession()
     return simulate(() => {
@@ -1191,6 +1476,16 @@ export const dataService = {
         status,
         doctorSubmitTime: nowText(),
         doctorNote: doctorNote.trim(),
+        issueStates: Object.fromEntries(
+          issueActions.map((action) => [
+            action.issueId,
+            {
+              status: action.action,
+              reason: action.reason?.trim(),
+              at: nowText(),
+            },
+          ]),
+        ),
       }
       writeMessageOverride(message.id, patch)
       writePatientOverride(message.lsh, {
@@ -1199,7 +1494,22 @@ export const dataService = {
             ? status
             : '已处理待整改',
       })
+      issueActions
+        .filter((action) => action.action === 'appealed' && action.reason?.trim())
+        .forEach((action) => {
+          const issue = qcIssues.find((item) => item.id === action.issueId)
+          if (issue) {
+            appendRuleFeedback(
+              issue,
+              action.reason ?? '',
+              '整改申诉',
+              session,
+              message.roundNo,
+            )
+          }
+        })
       appendAudit('提交整改', message.roundId, session.user.name, session.user.roleName)
+      notifyQcDataChanged()
       return { ...message, ...patch }
     })
   },
@@ -1254,12 +1564,24 @@ export const dataService = {
           archiveSource: 'review_passed',
         })
       }
+      if (message.lsh && note.trim()) {
+        writeRuleFeedback(
+          readRuleFeedback().map((record) =>
+            record.lsh === message.lsh &&
+            record.source === '整改申诉' &&
+            record.roundNo === message.roundNo
+              ? { ...record, reviewNote: note.trim() }
+              : record,
+          ),
+        )
+      }
       appendAudit(
         action === '复核通过' ? '整改复核通过' : '退回整改',
         message.roundId,
         session.user.name,
         session.user.roleName,
       )
+      notifyQcDataChanged()
       return { ...message, ...patch }
     })
   },
@@ -1451,9 +1773,33 @@ export const dataService = {
 
   async listRules(): Promise<QcRule[]> {
     requireSession()
+    return simulate(() => rules.map((rule) => ({ ...rule })))
+  },
+
+  async listRuleFeedback(): Promise<RuleFeedbackRecord[]> {
+    requireSession()
     return simulate(() =>
-      rules.map((rule) => (rule.priority === 'P1' ? { ...rule, enabled: false } : rule)),
+      readRuleFeedback().sort((a, b) => b.time.localeCompare(a.time)),
     )
+  },
+
+  async updateRuleFeedbackReview(
+    lsh: string,
+    roundNo: number,
+    reviewNote: string,
+  ): Promise<void> {
+    requireSession()
+    await simulate(() => {
+      writeRuleFeedback(
+        readRuleFeedback().map((record) =>
+          record.lsh === lsh &&
+          record.source === '整改申诉' &&
+          record.roundNo === roundNo
+            ? { ...record, reviewNote: reviewNote.trim() }
+            : record,
+        ),
+      )
+    })
   },
 
   async listSystemUsers() {
@@ -1781,8 +2127,10 @@ export const dataService = {
         processStatus: '已提交待质控',
         qcStatus: 'not_run',
         archiveSource: undefined,
+        submissionVersion: (current.submissionVersion ?? 1) + 1,
       })
       appendAudit('电子签名并提交病历', lsh, session.user.name, '医生')
+      notifyQcDataChanged()
       return applyPatientOverride(patient)
     })
   },
@@ -1802,8 +2150,7 @@ export const dataService = {
       if (current.archiveStatus === 'archived') {
         throw new ApiError('ARCHIVED', '已归档病历不可解锁')
       }
-      const allowed: PatientVisit['processStatus'][] = ['已提交待质控', '待处理']
-      if (!allowed.includes(current.processStatus)) {
+      if (current.submitStatus !== 'submitted') {
         throw new ApiError('STATE_INVALID', '当前流程状态不可解锁')
       }
       const hasActiveRound = applyMessageOverrides(rectificationMessages).some(
@@ -1821,6 +2168,7 @@ export const dataService = {
       writePatientOverride(lsh, {
         submitStatus: 'unsubmitted',
         processStatus: '编辑中/未提交',
+        submissionVersion: (current.submissionVersion ?? 1) + 1,
         qcStatus:
           current.qcStatus === 'queued' || current.qcStatus === 'running'
             ? 'cancelled'
@@ -1835,6 +2183,7 @@ export const dataService = {
         session.user.name,
         session.user.roleName,
       )
+      notifyQcDataChanged()
       return applyPatientOverride(patient)
     })
   },
@@ -1876,6 +2225,7 @@ export const dataService = {
         archiveOperator: session.user.name,
       })
       appendAudit('电子签名并归档', lsh, session.user.name, session.user.roleName)
+      notifyQcDataChanged()
       return applyPatientOverride(patient)
     })
   },

@@ -6,7 +6,7 @@ import { ApiError, simulate } from './apiClient'
 const SESSION_KEY = 'qc_auth_session_v2'
 
 function persistSession(session: AuthSession) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
 }
 
 function parseSession(raw: string | null): AuthSession | null {
@@ -14,7 +14,7 @@ function parseSession(raw: string | null): AuthSession | null {
   try {
     const session = JSON.parse(raw) as AuthSession
     if (!session?.expiresAt || new Date(session.expiresAt).getTime() <= Date.now()) {
-      localStorage.removeItem(SESSION_KEY)
+      sessionStorage.removeItem(SESSION_KEY)
       return null
     }
     const user = users.find((item) => item.id === session.user?.id)
@@ -29,14 +29,14 @@ function parseSession(raw: string | null): AuthSession | null {
       menus: refreshed.menus,
     }
   } catch {
-    localStorage.removeItem(SESSION_KEY)
+    sessionStorage.removeItem(SESSION_KEY)
     return null
   }
 }
 
 export const authService = {
   getSession(): AuthSession | null {
-    return parseSession(localStorage.getItem(SESSION_KEY))
+    return parseSession(sessionStorage.getItem(SESSION_KEY))
   },
 
   async loginWithIdToken(identity: string, etoken: string): Promise<AuthSession> {
@@ -108,10 +108,10 @@ export const authService = {
   },
 
   logout() {
-    localStorage.removeItem(SESSION_KEY)
+    sessionStorage.removeItem(SESSION_KEY)
   },
 
   clearSession() {
-    localStorage.removeItem(SESSION_KEY)
+    sessionStorage.removeItem(SESSION_KEY)
   },
 }

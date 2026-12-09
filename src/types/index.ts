@@ -116,6 +116,7 @@ export interface PatientVisit {
   archiveSource?: 'direct' | 'review_passed'
   qcStatus: QcStatus
   processStatus: ProcessStatus
+  submissionVersion?: number
   score?: number
   highCount: number
   reviewCount: number
@@ -265,7 +266,10 @@ export interface QcTask {
   score?: number
   highCount: number
   issueCount: number
+  recordVersion?: number
   cancelReason?: string
+  cancelReasonCode?: 'doctor_unlock' | 'manual_cancel' | 'service_timeout'
+  cancelledAt?: string
 }
 
 export type AiGenerationStatus =
@@ -330,6 +334,33 @@ export interface RectificationMessage {
   doctorSubmitTime?: string
   doctorNote?: string
   markedIssueIds?: string[]
+  issueStates?: Record<
+    string,
+    {
+      status: 'fixed' | 'appealed'
+      reason?: string
+      at: string
+    }
+  >
+}
+
+export interface RuleFeedbackRecord {
+  id: string
+  time: string
+  source: '自主质控' | '整改申诉'
+  doctorId: string
+  doctorName: string
+  dept: string
+  lsh: string
+  issueId: string
+  ruleCode: string
+  title: string
+  severity: IssueSeverity
+  original: string
+  aiExplanation: string
+  reason: string
+  roundNo?: number
+  reviewNote?: string
 }
 
 export interface TemplateItem {
@@ -347,21 +378,11 @@ export interface QcRule {
   ruleCode: string
   dimension: string
   module: string
-  score: string
   recordType: string
-  executor: 'R' | 'M' | 'H'
-  severity: '高危' | '需复核'
-  modifyMode: '可一键修改' | '仅建议' | '不可修改'
-  mappingStatus: '已映射' | '未映射'
+  businessEvent?: string
+  score: string
+  executor: string
   enabled: boolean
-  priority?: 'P0' | 'P1' | 'P2'
-  issueType?: QcIssue['issueType']
-  parentRequirement?: string
-  promptId?: string
-  judgeCondition?: string
-  evidenceSources?: string[]
-  aiExplanationTemplate?: string
-  status?: string
 }
 
 export interface ScheduledTask {
@@ -396,6 +417,10 @@ export interface ScheduledRunRecord {
   score?: number
   highCount: number
   issueCount: number
+  recordVersion?: number
+  cancelReason?: string
+  cancelReasonCode?: 'doctor_unlock' | 'manual_cancel' | 'service_timeout'
+  cancelledAt?: string
 }
 
 export interface ScheduledRun {

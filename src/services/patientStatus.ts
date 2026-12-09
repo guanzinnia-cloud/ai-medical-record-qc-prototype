@@ -105,18 +105,46 @@ export function rectificationRoundIntro(
     'roundNo' | 'sourceRoundId' | 'note' | 'feedbackTime'
   >,
   rounds: RectificationMessage[],
-): { label: '质控整改反馈' | '上轮复核意见'; text: string; time: string } {
+): { label: '质控反馈' | '复核意见'; text: string; time: string } {
   if (message.roundNo === 1 || !message.sourceRoundId) {
     return {
-      label: '质控整改反馈',
+      label: '质控反馈',
       text: message.note,
       time: message.feedbackTime,
     }
   }
   const sourceRound = rounds.find((round) => round.roundId === message.sourceRoundId)
   return {
-    label: '上轮复核意见',
+    label: '复核意见',
     text: sourceRound?.reviewNote ?? message.note,
     time: sourceRound?.reviewTime ?? message.feedbackTime,
   }
+}
+
+export type IssueActionState = {
+  status: 'fixed' | 'appealed'
+  reason?: string
+  at: string
+  roundNo: number
+}
+
+export function latestIssueAction(
+  rounds: RectificationMessage[],
+  issueId: string,
+): IssueActionState | null {
+  const ordered = rounds
+    .slice()
+    .sort((a, b) => b.roundNo - a.roundNo || b.feedbackTime.localeCompare(a.feedbackTime))
+  for (const round of ordered) {
+    const state = round.issueStates?.[issueId]
+    if (state) return { ...state, roundNo: round.roundNo }
+  }
+  return null
+}
+
+export function rectificationRoundStatusLabel(
+  message: Pick<RectificationMessage, 'status' | 'reviewResult'>,
+): string {
+  if (message.reviewResult === '退回整改') return '已退回整改'
+  return message.status
 }

@@ -16,6 +16,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth, useToast } from '../app/AppProviders'
 import { EmptyState, ErrorState, LoadingState, Modal, StatusTag } from '../components/ui'
 import { dataService } from '../services/dataService'
+import { pageWindow } from '../services/pagination'
 import type {
   MenuPermissionRow,
   OrgCampusRow,
@@ -108,16 +109,16 @@ function TableFooter({
           第 {page} / {pageCount} 页
         </span>
         <span className="page-numbers">
-          {Array.from({ length: pageCount }, (_, index) => (
+          {pageWindow(page, pageCount).map((pageNumber) => (
             <button
-              key={index}
-              className={`page-number ${page === index + 1 ? 'active' : ''}`}
+              key={pageNumber}
+              className={`page-number ${page === pageNumber ? 'active' : ''}`}
               type="button"
-              aria-label={`第${index + 1}页`}
-              aria-current={page === index + 1 ? 'page' : undefined}
-              onClick={() => onPageChange(index + 1)}
+              aria-label={`第${pageNumber}页`}
+              aria-current={page === pageNumber ? 'page' : undefined}
+              onClick={() => onPageChange(pageNumber)}
             >
-              {index + 1}
+              {pageNumber}
             </button>
           ))}
         </span>

@@ -44,6 +44,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer)
   }, [session])
 
+  useEffect(() => {
+    const syncAcrossTabs = (event: StorageEvent) => {
+      if (!event.key?.startsWith('qc_')) return
+      if (event.key.includes('message')) {
+        window.dispatchEvent(new CustomEvent('qc:messages-changed'))
+        window.dispatchEvent(new Event('qc:patients-changed'))
+      } else if (event.key.includes('task')) {
+        window.dispatchEvent(new Event('qc:tasks-changed'))
+        window.dispatchEvent(new Event('qc:patients-changed'))
+      } else if (event.key.includes('patient')) {
+        window.dispatchEvent(new Event('qc:patients-changed'))
+      } else if (event.key.includes('scheduled')) {
+        window.dispatchEvent(new Event('qc:scheduled-runs-changed'))
+      } else if (event.key.includes('rule')) {
+        window.dispatchEvent(new CustomEvent('qc:rules-changed'))
+      }
+    }
+    window.addEventListener('storage', syncAcrossTabs)
+    return () => window.removeEventListener('storage', syncAcrossTabs)
+  }, [])
+
   const loginWithIdToken = useCallback(async (identity: string, etoken: string) => {
     setLoading(true)
     setError(null)

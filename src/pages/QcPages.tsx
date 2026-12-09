@@ -9,6 +9,8 @@ import {
   CalendarClock,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   Clock3,
   Download,
@@ -54,13 +56,18 @@ import {
   Modal,
   StatusTag,
 } from '../components/ui'
+import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
+import { QcIssueContent } from '../components/QcIssueContent'
 import { dataService } from '../services/dataService'
 import { formatDateTime } from '../services/dateTime'
+import { pageWindow } from '../services/pagination'
 import {
   canArchiveManagementRecord,
   canRerunManagementQc,
+  latestIssueAction,
   managementProcessStatus,
   rectificationRoundIntro,
+  rectificationRoundStatusLabel,
 } from '../services/patientStatus'
 import type {
   DocumentNode,
@@ -71,6 +78,7 @@ import type {
   QcRule,
   QcTask,
   RectificationMessage,
+  RuleFeedbackRecord,
   ScheduledRun,
   ScheduledTask,
 } from '../types'
@@ -132,10 +140,10 @@ function downloadCsv(filename: string, rows: Array<Array<string | number>>) {
 }
 
 const issueStatusLabel: Record<QcIssue['status'], string> = {
-  open: '未反馈',
-  fixed: '已修改',
+  open: '',
+  fixed: '已一键修改',
   appealed: '已申诉',
-  false_positive: '误报已反馈',
+  false_positive: '已申诉',
 }
 
 type EvidenceCategory = '病历文书' | '检验' | '检查' | '病理' | '病案首页' | '规则依据'
@@ -455,6 +463,28 @@ const qcTaskStatusLabel: Record<QcTask['status'], string> = {
   done: '已完成',
   failed: '失败',
   cancelled: '已取消',
+}
+
+function qcTaskDisplayLabel(task: Pick<QcTask, 'status' | 'cancelReason' | 'cancelReasonCode'>) {
+  if (task.status !== 'cancelled') return qcTaskStatusLabel[task.status]
+  if (task.cancelReasonCode === 'doctor_unlock' || task.cancelReason?.includes('解锁')) {
+    return '已取消 · 医生解锁'
+  }
+  if (task.cancelReasonCode === 'manual_cancel' || task.cancelReason?.includes('手动')) {
+    return '已取消 · 手动取消'
+  }
+  return '已取消'
+}
+
+function canRetryQcTask(
+  task: Pick<QcTask, 'status' | 'cancelReason' | 'cancelReasonCode'>,
+) {
+  if (task.status === 'failed') return true
+  return (
+    task.status === 'cancelled' &&
+    task.cancelReasonCode !== 'doctor_unlock' &&
+    !task.cancelReason?.includes('解锁')
+  )
 }
 
 const scheduledRunStatusLabel: Record<ScheduledRun['status'], string> = {
@@ -787,7 +817,7 @@ export function QcTasksPage() {
                     <td className="strong">{task.lsh}</td>
                     <td>{task.patientName}</td>
                     <td>
-                      <StatusTag value={qcTaskStatusLabel[task.status]} />
+                      <StatusTag value={qcTaskDisplayLabel(task)} />
                     </td>
                     <td>{task.triggerTime}</td>
                     <td>{task.score ?? '-'}</td>
@@ -823,7 +853,7 @@ export function QcTasksPage() {
                           取消任务
                         </button>
                       ) : null}
-                      {task.status === 'failed' || task.status === 'cancelled' ? (
+                      {canRetryQcTask(task) ? (
                         <button
                           className="btn sm"
                           type="button"
@@ -1911,7 +1941,13 @@ export function QcScheduledRunPage() {
     ).toFixed(1)
   })()
   const highTotal = run.records.reduce((sum, record) => sum + record.highCount, 0)
-  const processed = Math.min(run.totalCount, run.successCount + run.failedCount)
+  const cancelledCount = run.records.filter(
+    (record) => record.status === 'cancelled',
+  ).length
+  const processed = Math.min(
+    run.totalCount,
+    run.successCount + run.failedCount + cancelledCount,
+  )
   const statusTabs = [
     { key: 'all', label: '全部', count: run.records.length },
     {
@@ -2044,6 +2080,10 @@ export function QcScheduledRunPage() {
             <strong className="run-count failed">{run.failedCount}</strong>
           </div>
           <div>
+            <span>取消</span>
+            <strong>{cancelledCount}</strong>
+          </div>
+          <div>
             <span>高危问题总数</span>
             <strong>{highTotal}</strong>
           </div>
@@ -2119,7 +2159,7 @@ export function QcScheduledRunPage() {
                     <td>{record.dept}</td>
                     <td>{record.doctorName}</td>
                     <td>
-                      <StatusTag value={qcTaskStatusLabel[record.status]} />
+                      <StatusTag value={qcTaskDisplayLabel(record)} />
                     </td>
                     <td>{record.score ?? '-'}</td>
                     <td>
@@ -2173,624 +2213,7 @@ export function QcScheduledRunPage() {
   )
 }
 
-const emptyRule = {
-  source: '院内规则',
-  ruleCode: '',
-  dimension: '',
-  module: '入院记录',
-  score: '固定 3 分',
-  recordType: '住院病历',
-  executor: 'M' as QcRule['executor'],
-  severity: '需复核' as QcRule['severity'],
-  modifyMode: '仅建议' as QcRule['modifyMode'],
-  mappingStatus: '已映射' as QcRule['mappingStatus'],
-  priority: 'P0' as NonNullable<QcRule['priority']>,
-  issueType: '关键错误' as NonNullable<QcRule['issueType']>,
-  parentRequirement: '',
-  promptId: 'P-02',
-  judgeCondition: '',
-}
-
-const ruleIssueTypes: Array<NonNullable<QcRule['issueType']>> = [
-  '关键错误',
-  '复制异常',
-  '逻辑一致性',
-  '中医辨证与用药核查',
-  '已做检查未记录',
-  '诊断与检查关联',
-  '前后不一致',
-]
-
-export function QcRulesPage() {
-  const { can } = useAuth()
-  const { push } = useToast()
-  const canOperate = can('qc.rules.operate')
-  const [rules, setRules] = useState<QcRule[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [moduleFilter, setModuleFilter] = useState('all')
-  const [severityFilter, setSeverityFilter] = useState('all')
-  const [mappingTarget, setMappingTarget] = useState<QcRule | null>(null)
-  const [editTarget, setEditTarget] = useState<QcRule | null>(null)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [importOpen, setImportOpen] = useState(false)
-  const [fileName, setFileName] = useState('')
-  const [form, setForm] = useState({ ...emptyRule })
-
-  const load = () => {
-    setLoading(true)
-    dataService
-      .listRules()
-      .then(setRules)
-      .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(load, [])
-
-  const modules = useMemo(() => Array.from(new Set(rules.map((rule) => rule.module))), [rules])
-  const filtered = useMemo(() => {
-    const keyword = search.trim().toLowerCase()
-    return rules.filter(
-      (rule) =>
-        (!keyword ||
-          rule.dimension.toLowerCase().includes(keyword) ||
-          rule.ruleCode.toLowerCase().includes(keyword)) &&
-        (moduleFilter === 'all' || rule.module === moduleFilter) &&
-        (severityFilter === 'all' || rule.severity === severityFilter),
-    )
-  }, [moduleFilter, rules, search, severityFilter])
-
-  const openCreate = () => {
-    setForm({ ...emptyRule })
-    setCreateOpen(true)
-  }
-
-  const openEdit = (rule: QcRule) => {
-    setForm({
-      source: rule.source,
-      ruleCode: rule.ruleCode,
-      dimension: rule.dimension,
-      module: rule.module,
-      score: rule.score,
-      recordType: rule.recordType,
-      executor: rule.executor,
-      severity: rule.severity,
-      modifyMode: rule.modifyMode,
-      mappingStatus: rule.mappingStatus,
-      priority: rule.priority ?? 'P0',
-      issueType: rule.issueType ?? '关键错误',
-      parentRequirement: rule.parentRequirement ?? '',
-      promptId: rule.promptId ?? '',
-      judgeCondition: rule.judgeCondition ?? '',
-    })
-    setEditTarget(rule)
-  }
-
-  const saveRule = () => {
-    if (!form.ruleCode.trim() || !form.dimension.trim()) {
-      push('请填写规则编号和质控维度')
-      return
-    }
-    if (editTarget) {
-      setRules((current) =>
-        current.map((rule) =>
-          rule.id === editTarget.id
-            ? {
-                ...rule,
-                ...form,
-                ruleCode: form.ruleCode.trim(),
-                dimension: form.dimension.trim(),
-                enabled: form.priority === 'P1' || form.mappingStatus !== '已映射' ? false : rule.enabled,
-              }
-            : rule,
-        ),
-      )
-      push('规则已更新')
-      setEditTarget(null)
-      return
-    }
-    setRules((current) => [
-      ...current,
-      {
-        id: `rule-${Date.now()}`,
-        ...form,
-        ruleCode: form.ruleCode.trim(),
-        dimension: form.dimension.trim(),
-        enabled: false,
-        status: '待确认',
-      },
-    ])
-    push('规则已新增，完成确认和映射后方可启用')
-    setCreateOpen(false)
-  }
-
-  if (loading) return <LoadingState label="正在加载质控规则" />
-  if (error) return <ErrorState description={error} onRetry={load} />
-
-  const enabledCount = rules.filter((rule) => rule.enabled).length
-  const unmapped = rules.filter((rule) => rule.mappingStatus === '未映射').length
-  const highCount = rules.filter((rule) => rule.severity === '高危').length
-
-  return (
-    <div className="page-stack">
-      <PageHeading
-        title="质控规则管理"
-        actions={
-          <>
-            <button
-              className="btn"
-              type="button"
-              disabled={!canOperate}
-              title={!canOperate ? '当前角色仅可查看' : undefined}
-              onClick={() => {
-                setFileName('')
-                setImportOpen(true)
-              }}
-            >
-              <Import size={14} />
-              导入规则
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={!canOperate}
-              title={!canOperate ? '当前角色仅可查看' : undefined}
-              onClick={openCreate}
-            >
-              <Plus size={14} />
-              新增规则
-            </button>
-          </>
-        }
-      />
-
-      <div className="metric-grid">
-        <div className="metric-card">
-          <span>规则总数</span>
-          <strong>{rules.length}</strong>
-        </div>
-        <div className="metric-card success">
-          <span>已启用</span>
-          <strong>{enabledCount}</strong>
-        </div>
-        <div className="metric-card danger">
-          <span>高危规则</span>
-          <strong>{highCount}</strong>
-        </div>
-        <div className="metric-card warning">
-          <span>未映射</span>
-          <strong>{unmapped}</strong>
-        </div>
-        <div className="metric-card">
-          <span>已映射</span>
-          <strong>{rules.length - unmapped}</strong>
-        </div>
-      </div>
-
-      <section className="panel">
-        <div className="filter-row">
-          <div className="search-field">
-            <Search size={15} />
-            <input
-              className="input"
-              placeholder="规则编号 / 质控维度"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-          <select className="select" value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}>
-            <option value="all">全部文书模块</option>
-            {modules.map((module) => (
-              <option key={module} value={module}>
-                {module}
-              </option>
-            ))}
-          </select>
-          <select className="select" value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}>
-            <option value="all">全部问题等级</option>
-            <option value="高危">高危</option>
-            <option value="需复核">需复核</option>
-          </select>
-          <span className="muted-text" style={{ marginLeft: 'auto' }}>
-            共 {filtered.length} 条规则
-          </span>
-        </div>
-
-        {filtered.length === 0 ? (
-          <EmptyState title="暂无规则" />
-        ) : (
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>规则编号</th>
-                  <th>优先级</th>
-                  <th>质控维度</th>
-                  <th>问题类型</th>
-                  <th>来源</th>
-                  <th>文书模块</th>
-                  <th>记录类型</th>
-                  <th>分值</th>
-                  <th>等级</th>
-                  <th>修改方式</th>
-                  <th>Prompt</th>
-                  <th>映射状态</th>
-                  <th>启用</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((rule) => (
-                  <tr key={rule.id}>
-                    <td className="strong">{rule.ruleCode}</td>
-                    <td>
-                      <span className={`tag ${rule.priority === 'P1' ? 'orange' : 'blue'}`}>
-                        {rule.priority ?? 'P0'}
-                      </span>
-                    </td>
-                    <td>{rule.dimension}</td>
-                    <td>{rule.issueType ?? '—'}</td>
-                    <td>{rule.source}</td>
-                    <td>{rule.module}</td>
-                    <td>{rule.recordType}</td>
-                    <td>{rule.score}</td>
-                    <td>
-                      <span className={`tag ${rule.severity === '高危' ? 'red' : 'orange'}`}>
-                        {rule.severity}
-                      </span>
-                    </td>
-                    <td>{rule.modifyMode}</td>
-                    <td>{rule.promptId ?? '—'}</td>
-                    <td>
-                      <StatusTag value={rule.mappingStatus} />
-                    </td>
-                    <td>
-                      <Switch
-                        checked={rule.enabled}
-                        disabled={
-                          !canOperate || rule.priority === 'P1' || rule.mappingStatus !== '已映射'
-                        }
-                        label={`${rule.enabled ? '停用' : '启用'}${rule.ruleCode}`}
-                        onChange={() => {
-                          if (rule.priority === 'P1') {
-                            push('P1规则当前仅记录规则资产，未开放启用')
-                            return
-                          }
-                          if (rule.mappingStatus !== '已映射') {
-                            push('未映射规则不得启用')
-                            return
-                          }
-                          setRules((current) =>
-                            current.map((item) =>
-                              item.id === rule.id ? { ...item, enabled: !item.enabled } : item,
-                            ),
-                          )
-                          push(rule.enabled ? '规则已停用' : '规则已启用')
-                        }}
-                      />
-                    </td>
-                    <td className="actions">
-                      <button className="btn sm" type="button" onClick={() => setMappingTarget(rule)}>
-                        查看映射
-                      </button>
-                      {canOperate ? (
-                        <button className="btn sm" type="button" onClick={() => openEdit(rule)}>
-                          <Pencil size={12} />
-                          编辑
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <Modal
-        open={Boolean(mappingTarget)}
-        title="规则映射"
-        onClose={() => setMappingTarget(null)}
-        footer={
-          <button className="btn" type="button" onClick={() => setMappingTarget(null)}>
-            关闭
-          </button>
-        }
-      >
-        {mappingTarget ? (
-          <div className="detail-stack">
-            <div className="detail-summary">
-              <div>
-                <span>规则编号</span>
-                <strong>{mappingTarget.ruleCode}</strong>
-              </div>
-              <div>
-                <span>优先级</span>
-                <strong>{mappingTarget.priority ?? 'P0'}</strong>
-              </div>
-              <div>
-                <span>问题类型</span>
-                <strong>{mappingTarget.issueType ?? '—'}</strong>
-              </div>
-              <div>
-                <span>问题等级</span>
-                <StatusTag value={mappingTarget.severity} />
-              </div>
-              <div>
-                <span>修改方式</span>
-                <strong>{mappingTarget.modifyMode}</strong>
-              </div>
-              <div>
-                <span>映射状态</span>
-                <StatusTag value={mappingTarget.mappingStatus} />
-              </div>
-            </div>
-            <div className="mapping-grid">
-              <div>
-                <span>文书模块</span>
-                <strong>{mappingTarget.module}</strong>
-              </div>
-              <div>
-                <span>定位字段</span>
-                <strong>
-                  {mappingTarget.module === '入院记录'
-                    ? '现病史 / 中医诊断 / 治则治法'
-                    : mappingTarget.module === '日常病程记录'
-                      ? '检查结果 / 病情变化'
-                      : '主要诊断 / 诊疗经过'}
-                </strong>
-              </div>
-              <div>
-                <span>证据来源</span>
-                <strong>本次记录文书、检验、检查、病理与医嘱证据</strong>
-              </div>
-              <div>
-                <span>执行角色</span>
-                <strong>
-                  {mappingTarget.executor === 'R'
-                    ? '规则引擎'
-                    : mappingTarget.executor === 'M'
-                      ? '模型判断'
-                      : '规则与模型协同'}
-                </strong>
-              </div>
-              <div>
-                <span>父需求</span>
-                <strong>{mappingTarget.parentRequirement ?? '—'}</strong>
-              </div>
-              <div>
-                <span>Prompt</span>
-                <strong>{mappingTarget.promptId ?? '—'}</strong>
-              </div>
-              <div>
-                <span>判断条件</span>
-                <strong>{mappingTarget.judgeCondition ?? '待补充'}</strong>
-              </div>
-              <div>
-                <span>AI判断说明</span>
-                <strong>{mappingTarget.aiExplanationTemplate ?? '待补充'}</strong>
-              </div>
-            </div>
-            <div className="detail-summary">
-              <div>
-                <span>证据来源</span>
-                <strong>{mappingTarget.evidenceSources?.join('、') || '待补充'}</strong>
-              </div>
-              <div>
-                <span>确认状态</span>
-                <strong>{mappingTarget.status ?? '待确认'}</strong>
-              </div>
-            </div>
-            <div className="notice warning">
-              <TriangleAlert size={15} />
-              <span>
-                P1规则当前仅记录规则资产，不参与原型质控；未完成字段映射或修改方式确认的规则不会参与质控。
-              </span>
-            </div>
-          </div>
-        ) : null}
-      </Modal>
-
-      <Modal
-        open={createOpen || Boolean(editTarget)}
-        title={editTarget ? '编辑规则' : '新增规则'}
-        onClose={() => {
-          setCreateOpen(false)
-          setEditTarget(null)
-        }}
-        footer={
-          <>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                setCreateOpen(false)
-                setEditTarget(null)
-              }}
-            >
-              取消
-            </button>
-            <button className="btn primary" type="button" onClick={saveRule}>
-              保存
-            </button>
-          </>
-        }
-      >
-        <div className="form-grid">
-          <label className="form-field">
-            <span>规则编号</span>
-            <input
-              className="input"
-              value={form.ruleCode}
-              onChange={(event) => setForm({ ...form, ruleCode: event.target.value })}
-            />
-          </label>
-          <label className="form-field">
-            <span>来源</span>
-            <input
-              className="input"
-              value={form.source}
-              onChange={(event) => setForm({ ...form, source: event.target.value })}
-            />
-          </label>
-          <label className="form-field">
-            <span>优先级</span>
-            <select
-              className="select"
-              value={form.priority}
-              onChange={(event) =>
-                setForm({ ...form, priority: event.target.value as NonNullable<QcRule['priority']> })
-              }
-            >
-              <option value="P0">P0</option>
-              <option value="P1">P1</option>
-              <option value="P2">P2</option>
-            </select>
-          </label>
-          <label className="form-field">
-            <span>问题类型</span>
-            <select
-              className="select"
-              value={form.issueType}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  issueType: event.target.value as NonNullable<QcRule['issueType']>,
-                })
-              }
-            >
-              {ruleIssueTypes.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>父需求</span>
-            <input
-              className="input"
-              value={form.parentRequirement}
-              onChange={(event) => setForm({ ...form, parentRequirement: event.target.value })}
-            />
-          </label>
-          <label className="form-field">
-            <span>Prompt</span>
-            <input
-              className="input"
-              value={form.promptId}
-              onChange={(event) => setForm({ ...form, promptId: event.target.value })}
-            />
-          </label>
-          <label className="form-field full">
-            <span>质控维度</span>
-            <input
-              className="input"
-              value={form.dimension}
-              onChange={(event) => setForm({ ...form, dimension: event.target.value })}
-            />
-          </label>
-          <label className="form-field full">
-            <span>判断条件</span>
-            <input
-              className="input"
-              value={form.judgeCondition}
-              onChange={(event) => setForm({ ...form, judgeCondition: event.target.value })}
-            />
-          </label>
-          <label className="form-field">
-            <span>文书模块</span>
-            <select className="select" value={form.module} onChange={(event) => setForm({ ...form, module: event.target.value })}>
-              <option>入院记录</option>
-              <option>日常病程记录</option>
-              <option>出院记录</option>
-              <option>病案首页</option>
-              <option>通用</option>
-            </select>
-          </label>
-          <label className="form-field">
-            <span>问题等级</span>
-            <select
-              className="select"
-              value={form.severity}
-              onChange={(event) => setForm({ ...form, severity: event.target.value as QcRule['severity'] })}
-            >
-              <option value="高危">高危</option>
-              <option value="需复核">需复核</option>
-            </select>
-          </label>
-          <label className="form-field">
-            <span>修改方式</span>
-            <select
-              className="select"
-              value={form.modifyMode}
-              onChange={(event) =>
-                setForm({ ...form, modifyMode: event.target.value as QcRule['modifyMode'] })
-              }
-            >
-              <option value="可一键修改">可一键修改</option>
-              <option value="仅建议">仅建议</option>
-              <option value="不可修改">不可修改</option>
-            </select>
-          </label>
-          <label className="form-field">
-            <span>映射状态</span>
-            <select
-              className="select"
-              value={form.mappingStatus}
-              onChange={(event) =>
-                setForm({ ...form, mappingStatus: event.target.value as QcRule['mappingStatus'] })
-              }
-            >
-              <option value="已映射">已映射</option>
-              <option value="未映射">未映射</option>
-            </select>
-          </label>
-        </div>
-      </Modal>
-
-      <Modal
-        open={importOpen}
-        title="导入规则"
-        onClose={() => setImportOpen(false)}
-        footer={
-          <>
-            <button className="btn" type="button" onClick={() => setImportOpen(false)}>
-              取消
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={!fileName}
-              onClick={() => {
-                setImportOpen(false)
-                push('规则文件已进入解析，完成后可在列表核对')
-              }}
-            >
-              开始导入
-            </button>
-          </>
-        }
-      >
-        <div className="detail-stack">
-          <label className="upload-box">
-            <Import size={20} />
-            <span>{fileName || '选择规则文件'}</span>
-            <input
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={(event) => setFileName(event.target.files?.[0]?.name ?? '')}
-            />
-          </label>
-          <div className="muted-text">导入后需核对规则编号、问题等级、修改方式与文书字段映射，确认后方可启用。</div>
-        </div>
-      </Modal>
-    </div>
-  )
-}
+export { RuleLibraryPage as QcRulesPage } from './RuleLibraryPage'
 
 type QcMainTab = 'pending' | 'issues' | 'rectify' | 'archived'
 
@@ -2892,16 +2315,16 @@ function QcTablePagination({
           第 {page} / {pageCount} 页
         </span>
         <span className="page-numbers">
-          {Array.from({ length: pageCount }, (_, index) => (
+          {pageWindow(page, pageCount).map((pageNumber) => (
             <button
-              key={index}
-              className={`page-number ${page === index + 1 ? 'active' : ''}`}
+              key={pageNumber}
+              className={`page-number ${page === pageNumber ? 'active' : ''}`}
               type="button"
-              aria-label={`第${index + 1}页`}
-              aria-current={page === index + 1 ? 'page' : undefined}
-              onClick={() => onPageChange(index + 1)}
+              aria-label={`第${pageNumber}页`}
+              aria-current={page === pageNumber ? 'page' : undefined}
+              onClick={() => onPageChange(pageNumber)}
             >
-              {index + 1}
+              {pageNumber}
             </button>
           ))}
         </span>
@@ -2937,9 +2360,9 @@ function QcEvidencePanel({
   rule?: QcRule
   onClose: () => void
 }) {
-  const showEvidenceSources =
-    Boolean(issue?.evidence.some((item) => item.directory !== '规则依据')) &&
-    rule?.executor !== 'R'
+  const showEvidenceSources = Boolean(
+    issue?.evidence.some((item) => item.directory !== '规则依据'),
+  )
   const ruleModule = rule?.module ?? issue?.docName ?? '病历文书'
   const ruleRecordType =
     rule?.recordType ?? (issue?.docName.includes('门诊') ? '门诊病历' : '住院病历')
@@ -2951,7 +2374,7 @@ function QcEvidencePanel({
             <span className={`tag ${issue.severity === 'high' ? 'red' : 'orange'}`}>
               {issue.severity === 'high' ? '高危' : '需复核'}
             </span>
-            <strong>{issue.title}</strong>
+            <strong>{rule?.dimension ?? issue.title}</strong>
             <span>
               <em>问题位置</em>
               {issue.location}
@@ -3025,7 +2448,7 @@ function QcEvidencePanel({
 }
 
 export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
-  const { can } = useAuth()
+  const { can, session } = useAuth()
   const { push } = useToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -3107,9 +2530,6 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
   const [batchMode, setBatchMode] = useState<'qc' | 'archive' | null>(null)
   const [qcConfirmOpen, setQcConfirmOpen] = useState(false)
   const [archiveTargets, setArchiveTargets] = useState<PatientVisit[]>([])
-  const [archiveSkipped, setArchiveSkipped] = useState(0)
-  const [archiveSignature, setArchiveSignature] = useState(false)
-  const [archiveRunning, setArchiveRunning] = useState(false)
   const [evidenceIssue, setEvidenceIssue] = useState<QcIssue | null>(null)
   const [recordPage, setRecordPage] = useState(Number(searchParams.get('page')) || 1)
   const focusHandledRef = useRef('')
@@ -3587,23 +3007,18 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
   }
 
   const archive = async () => {
-    if (!archiveTargets.length || !archiveSignature) return
-    setArchiveRunning(true)
+    if (!archiveTargets.length) return
     try {
       for (const record of archiveTargets) {
         await dataService.archivePatient(record.lsh)
       }
       push(`已完成电子签名并归档 ${archiveTargets.length} 份病历`)
       setArchiveTargets([])
-      setArchiveSkipped(0)
-      setArchiveSignature(false)
       setSelected([])
       setBatchMode(null)
       load()
     } catch (reason) {
       push(reason instanceof Error ? reason.message : '归档失败')
-    } finally {
-      setArchiveRunning(false)
     }
   }
 
@@ -3640,20 +3055,6 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
         : batchMode === 'qc'
           ? `已选 ${qcEligibleRecords.length} 份可重新质控的病历。`
           : `已选 ${selectedRecords.length} 份可归档病历。`
-  const archiveIssueSummary = archiveTargets.reduce(
-    (summary, record) => {
-      const open = scopedIssues.filter(
-        (issue) => issue.lsh === record.lsh && issue.status === 'open',
-      )
-      return {
-        high: summary.high + open.filter((issue) => issue.severity === 'high').length,
-        review: summary.review + open.filter((issue) => issue.severity === 'review').length,
-        total: summary.total + open.length,
-      }
-    },
-    { high: 0, review: 0, total: 0 },
-  )
-
   return (
     <div className="page-stack qc-records-page">
       <PageHeading title={title} />
@@ -4025,10 +3426,6 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
                     return
                   }
                   if (archiveEligibleRecords.length > 0) {
-                    setArchiveSignature(false)
-                    setArchiveSkipped(
-                      selectedRecords.length - archiveEligibleRecords.length,
-                    )
                     setArchiveTargets(archiveEligibleRecords)
                     return
                   }
@@ -4103,7 +3500,7 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
                       <th>提交时间</th>
                       <th>处理状态</th>
                       <th>质控状态</th>
-                      <th>复核结果</th>
+                      <th>最新复核意见</th>
                       <th>最新质控时间</th>
                       <th>质控得分</th>
                       <th>高危</th>
@@ -4135,12 +3532,16 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
                           <StatusTag value={managementProcessStatus(record)} />
                         </td>
                         <td><StatusTag value={qcStatusLabel(record.qcStatus)} /></td>
-                        <td>
-                          {latestByLsh.get(record.lsh)?.status === '复核通过' ? (
-                            <StatusTag value="复核通过" />
-                          ) : (
-                            '-'
-                          )}
+                        <td
+                          title={latestByLsh.get(record.lsh)?.reviewNote ?? undefined}
+                          style={{
+                            maxWidth: 180,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {latestByLsh.get(record.lsh)?.reviewNote ?? '-'}
                         </td>
                         <td>{latestQcTimeLabel(record)}</td>
                         <td>{record.qcStatus === 'done' ? record.score ?? '-' : '-'}</td>
@@ -4195,8 +3596,6 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
                                   type="button"
                                   disabled={!canOperate}
                                   onClick={() => {
-                                    setArchiveSignature(false)
-                                    setArchiveSkipped(0)
                                     setArchiveTargets([record])
                                   }}
                                 >
@@ -4482,102 +3881,28 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
         </div>
       </ConfirmDialog>
 
-      <Modal
+      <ElectronicSignatureModal
         open={archiveTargets.length > 0}
-        title="电子签名并归档"
+        action="archive-records"
+        actionLabel="归档"
+        signerName={session?.user.name ?? '-'}
+        signerRole={session?.user.roleName}
+        recordIds={archiveTargets.map((record) => record.lsh)}
+        details={[
+          { label: '签名事项', value: '归档病历' },
+          { label: '归档病历', value: `${archiveTargets.length} 份` },
+        ]}
+        records={archiveTargets.map((record) => ({
+          name: record.name,
+          lsh: record.lsh,
+          dept: record.dept,
+          doctorName: record.doctorName,
+        }))}
         onClose={() => {
           setArchiveTargets([])
-          setArchiveSkipped(0)
-          setArchiveSignature(false)
         }}
-        footer={
-          <>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                setArchiveTargets([])
-                setArchiveSkipped(0)
-                setArchiveSignature(false)
-              }}
-            >
-              取消
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={!archiveSignature || archiveRunning}
-              onClick={archive}
-            >
-              {archiveRunning ? '归档中' : '确认签名并归档'}
-            </button>
-          </>
-        }
-      >
-        <div className="detail-stack">
-          {archiveSkipped > 0 ? (
-            <div className="notice warning">
-              <TriangleAlert size={15} />
-              <span>
-                已跳过 {archiveSkipped} 份未完成质控或处于整改/复核中的病历，仅归档符合条件的病历。
-              </span>
-            </div>
-          ) : null}
-          <div className="confirm-summary">
-            <div>
-              <span>归档病历</span>
-              <strong>{archiveTargets.length} 份</strong>
-            </div>
-            <div>
-              <span>未关闭问题</span>
-              <strong>{archiveIssueSummary.total} 项（高危 {archiveIssueSummary.high} / 需复核 {archiveIssueSummary.review}）</strong>
-            </div>
-            <div>
-              <span>归档后</span>
-              <strong>病历只读，不再允许编辑与重新质控。</strong>
-            </div>
-          </div>
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>患者</th>
-                  <th>流水号</th>
-                  <th>科室</th>
-                  <th>医师</th>
-                  <th>质控得分</th>
-                  <th>未关闭问题</th>
-                </tr>
-              </thead>
-              <tbody>
-                {archiveTargets.map((record) => {
-                  const open = scopedIssues.filter(
-                    (issue) => issue.lsh === record.lsh && issue.status === 'open',
-                  )
-                  return (
-                    <tr key={record.lsh}>
-                      <td>{record.name}</td>
-                      <td>{record.lsh}</td>
-                      <td>{record.dept}</td>
-                      <td>{record.doctorName}</td>
-                      <td>{record.score ?? '-'}</td>
-                      <td>{open.length}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <label className="check-line">
-            <input
-              type="checkbox"
-              checked={archiveSignature}
-              onChange={(event) => setArchiveSignature(event.target.checked)}
-            />
-            <span>确认以本人电子签名执行本次归档。</span>
-          </label>
-        </div>
-      </Modal>
+        onSigned={archive}
+      />
 
       <QcEvidencePanel issue={evidenceIssue} onClose={() => setEvidenceIssue(null)} />
     </div>
@@ -4664,7 +3989,11 @@ function QcDocumentTree({
       if (category !== '病历文书') {
         return (
           <details className="tree-disclosure level-2 tree-category" key={category} open>
-            <summary className="tree-disclosure-toggle">{category}</summary>
+            <summary className="tree-disclosure-toggle">
+              <ChevronDown size={13} className="tree-chevron-open" />
+              <ChevronRight size={13} className="tree-chevron-closed" />
+              <span>{category}</span>
+            </summary>
             <div className="tree-disclosure-children">{renderDocButtons(categoryDocs)}</div>
           </details>
         )
@@ -4676,11 +4005,19 @@ function QcDocumentTree({
       )
       return (
         <details className="tree-disclosure level-2 tree-category" key={category} open>
-          <summary className="tree-disclosure-toggle">{category}</summary>
+          <summary className="tree-disclosure-toggle">
+            <ChevronDown size={13} className="tree-chevron-open" />
+            <ChevronRight size={13} className="tree-chevron-closed" />
+            <span>{category}</span>
+          </summary>
           <div className="tree-disclosure-children">
             {modules.map((module) => (
               <details className="tree-disclosure level-3 tree-module" key={module} open>
-                <summary className="tree-disclosure-toggle">{module}</summary>
+                <summary className="tree-disclosure-toggle">
+                  <ChevronDown size={13} className="tree-chevron-open" />
+                  <ChevronRight size={13} className="tree-chevron-closed" />
+                  <span>{module}</span>
+                </summary>
                 <div className="tree-disclosure-children">
                   {renderDocButtons(categoryDocs.filter((doc) => doc.module === module))}
                 </div>
@@ -4697,17 +4034,29 @@ function QcDocumentTree({
         <strong style={{ fontSize: 12 }}>文书目录</strong>
       </div>
       <details className="tree-disclosure level-1 tree-group" open>
-        <summary className="tree-disclosure-toggle">本次记录</summary>
+        <summary className="tree-disclosure-toggle">
+          <ChevronDown size={13} className="tree-chevron-open" />
+          <ChevronRight size={13} className="tree-chevron-closed" />
+          <span>本次记录</span>
+        </summary>
         <div className="tree-disclosure-children">{renderDocs(current)}</div>
       </details>
       <details className="tree-disclosure level-1 tree-group">
-        <summary className="tree-disclosure-toggle">历史资料</summary>
+        <summary className="tree-disclosure-toggle">
+          <ChevronRight size={13} className="tree-chevron-closed" />
+          <ChevronDown size={13} className="tree-chevron-open" />
+          <span>历史资料</span>
+        </summary>
         <div className="tree-disclosure-children">
           {historyGroups.length > 0 ? (
             historyGroups.map(([visitKey, docs]) => (
               <details className="tree-disclosure level-2 tree-visit" key={visitKey}>
                 <summary className="tree-disclosure-toggle">
-                  {docs[0]?.visitTime} · {docs[0]?.dept} · {visitKey}
+                  <ChevronRight size={13} className="tree-chevron-closed" />
+                  <ChevronDown size={13} className="tree-chevron-open" />
+                  <span>
+                    {docs[0]?.visitTime} · {docs[0]?.dept} · {visitKey}
+                  </span>
                 </summary>
                 <div className="tree-disclosure-children">{renderDocs(docs)}</div>
               </details>
@@ -4723,6 +4072,7 @@ function QcDocumentTree({
 
 export function QcRecordPage() {
   const { lsh = '' } = useParams()
+  const { session } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { push } = useToast()
@@ -4744,7 +4094,10 @@ export function QcRecordPage() {
   const [markedIssueIds, setMarkedIssueIds] = useState<string[]>([])
   const [feedbackNote, setFeedbackNote] = useState('')
   const [evidenceIssue, setEvidenceIssue] = useState<QcIssue | null>(null)
-  const [confirm, setConfirm] = useState<'return' | 'reject' | 'approve' | null>(null)
+  const [confirm, setConfirm] = useState<
+    'return' | 'reject' | 'approve' | null
+  >(null)
+  const [signArchiveOpen, setSignArchiveOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -4791,6 +4144,16 @@ export function QcRecordPage() {
   useEffect(load, [lsh, roundId, focusIssueId])
 
   useEffect(() => {
+    const refresh = () => load()
+    window.addEventListener('qc:patients-changed', refresh)
+    window.addEventListener('qc:messages-changed', refresh)
+    return () => {
+      window.removeEventListener('qc:patients-changed', refresh)
+      window.removeEventListener('qc:messages-changed', refresh)
+    }
+  }, [lsh, roundId, focusIssueId])
+
+  useEffect(() => {
     if (!highlight?.fieldKey || highlight.docId !== selectedDocId) return
     const timer = window.setTimeout(() => setHighlight(null), 8000)
     requestAnimationFrame(() => {
@@ -4812,21 +4175,44 @@ export function QcRecordPage() {
   }
 
   const round = rounds.find((item) => item.roundId === roundId) ?? rounds[0]
-  const roundIssues = round
-    ? issues
-        .filter((issue) =>
-          round.issueIds?.length ? round.issueIds.includes(issue.id) : issue.lsh === lsh,
-        )
-        .sort((a, b) => Number(b.severity === 'high') - Number(a.severity === 'high'))
-    : issues
-  const roundHistory = rounds
-    .slice()
-    .sort((a, b) => b.roundNo - a.roundNo || b.feedbackTime.localeCompare(a.feedbackTime))
+  const reviewableRound = Boolean(
+    round && ['已整改待复核', '已申诉待复核'].includes(round.status),
+  )
+  const canFirstReturn = !round && ['rectification', 'review'].includes(context)
+  const actionMode: 'return' | 'review' | 'readonly' = reviewableRound
+    ? 'review'
+    : canFirstReturn
+      ? 'return'
+      : 'readonly'
+  const roundIssues = (round
+    ? issues.filter((issue) =>
+        round.issueIds?.length ? round.issueIds.includes(issue.id) : issue.lsh === lsh,
+      )
+    : issues.filter((issue) => issue.status === 'open')
+  ).sort((a, b) => Number(b.severity === 'high') - Number(a.severity === 'high'))
   const selectedDoc = documents.find((doc) => doc.id === selectedDocId)
   const highCount = roundIssues.filter((issue) => issue.severity === 'high').length
   const reviewCount = roundIssues.filter((issue) => issue.severity === 'review').length
-  const canEditNote = context === 'rectification' || context === 'review'
-  const canMark = context === 'rectification' || context === 'review'
+  const canEditNote = actionMode !== 'readonly'
+  const canMark = actionMode !== 'readonly'
+  const issueStateOf = (issue: QcIssue) => {
+    const persisted = latestIssueAction(rounds, issue.id)
+    if (persisted) return persisted
+    if (
+      issue.status === 'fixed' ||
+      issue.status === 'appealed' ||
+      issue.status === 'false_positive'
+    ) {
+      return {
+        status: issue.status === 'fixed' ? ('fixed' as const) : ('appealed' as const),
+        reason: issue.falsePositiveReason,
+        at: '',
+        roundNo: round?.roundNo ?? 0,
+      }
+    }
+    return null
+  }
+  const currentRoundIntro = round ? rectificationRoundIntro(round, rounds) : null
 
   useEffect(() => {
     if (!focusIssueId) return
@@ -4840,7 +4226,9 @@ export function QcRecordPage() {
 
   const submit = async () => {
     if (
-      (confirm === 'approve' || confirm === 'reject' || confirm === 'return') &&
+      (confirm === 'approve' ||
+        confirm === 'reject' ||
+        confirm === 'return') &&
       feedbackNote.trim().length < 4
     ) {
       push('请填写复核意见或整改反馈说明')
@@ -4909,7 +4297,7 @@ export function QcRecordPage() {
   return (
     <div className="page-stack">
       <PageHeading
-        title="病历质控详情"
+        title="整改处理"
         actions={
           <button
             className="btn"
@@ -4941,7 +4329,7 @@ export function QcRecordPage() {
               {patient.bedNo ? <span>{patient.bedNo}</span> : null}
             </div>
           </div>
-          <div className="record-main" style={{ display: 'block' }}>
+          <div className="record-main single-pane">
             <QcDocumentTree
               documents={documents}
               selectedDocId={selectedDocId}
@@ -4983,12 +4371,13 @@ export function QcRecordPage() {
 
         <aside className="record-panel assist-panel">
           <div className="assist-tabs" style={{ gridTemplateColumns: '1fr' }}>
-            <button type="button" className="active">AI质控</button>
+            <button type="button" className="active">整改处理</button>
           </div>
-          <div className="assist-body">
+          <div className="assist-body rectify-body">
+            <div className="rectify-scroll">
             <div
               className="quality-metrics"
-              style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+              style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
             >
               <div className="quality-metric red">
                 <strong>{highCount}</strong>
@@ -4998,51 +4387,48 @@ export function QcRecordPage() {
                 <strong>{reviewCount}</strong>
                 <span>需复核</span>
               </div>
+              <div className="quality-metric green">
+                <strong>{patient.score ?? '-'}</strong>
+                <span>质控得分</span>
+              </div>
             </div>
 
-            {roundHistory.length > 0 ? (
+            {round ? (
               <div className="rectification-history">
-                {roundHistory.map((item) => {
-                  const intro = rectificationRoundIntro(item, rounds)
-                  const isLatestRound = item.roundNo === roundHistory[0]?.roundNo
-                  return (
-                    <section className="rectification-history-card" key={item.id}>
-                      <header>
-                        <strong>第 {item.roundNo} 轮</strong>
-                        {isLatestRound ? (
-                          <StatusTag value={roundStatusLabel(item.status)} />
-                        ) : null}
-                      </header>
-                      <div className="rectification-history-row">
-                        <span>{intro.label}</span>
-                        <p>{intro.text}</p>
-                        <time>{intro.time}</time>
-                      </div>
-                      {item.doctorNote ? (
-                        <div className="rectification-history-row">
-                          <span>医生整改说明</span>
-                          <p>{item.doctorNote}</p>
-                          <time>{item.doctorSubmitTime ?? '-'}</time>
-                        </div>
-                      ) : null}
-                      {item.reviewNote || item.reviewTime ? (
-                        <div className="rectification-history-row">
-                          <span>本轮复核意见</span>
-                          <p>{item.reviewNote || '-'}</p>
-                          <time>
-                            {item.reviewer ?? '-'} · {item.reviewTime ?? '-'}
-                          </time>
-                        </div>
-                      ) : null}
-                    </section>
-                  )
-                })}
+                <section className="rectification-history-card">
+                  <header>
+                    <strong>第 {round.roundNo} 轮</strong>
+                    <StatusTag value={rectificationRoundStatusLabel(round)} />
+                    <time>
+                      {currentRoundIntro?.time ?? round.feedbackTime}
+                    </time>
+                  </header>
+                  <div className="rectification-history-row">
+                    <span>{currentRoundIntro?.label ?? '质控反馈'}</span>
+                    <p>{currentRoundIntro?.text ?? round.note}</p>
+                  </div>
+                  {round.doctorNote ? (
+                    <div className="rectification-history-row">
+                      <span>医生整改说明</span>
+                      <p>{round.doctorNote}</p>
+                      <time>{round.doctorSubmitTime ?? '-'}</time>
+                    </div>
+                  ) : null}
+                  {round.reviewNote ? (
+                    <div className="rectification-history-row">
+                      <span>复核意见</span>
+                      <p>{round.reviewNote}</p>
+                      <time>{round.reviewTime ?? '-'}</time>
+                    </div>
+                  ) : null}
+                </section>
               </div>
             ) : null}
 
             {roundIssues.map((issue) => {
               const marked = markedIssueIds.includes(issue.id) || Boolean(issue.marked)
               const focused = issue.id === focusIssueId
+              const issueState = issueStateOf(issue)
               return (
                 <article
                   key={issue.id}
@@ -5052,117 +4438,94 @@ export function QcRecordPage() {
                   }`}
                   style={focused ? { outline: '2px solid var(--primary)' } : undefined}
                 >
-                  <div className="issue-title">
-                    {canMark ? (
-                      <input
-                        type="checkbox"
-                        aria-label={`标注${issue.title}`}
-                        checked={markedIssueIds.includes(issue.id)}
-                        onChange={(event) =>
-                          setMarkedIssueIds((current) =>
-                            event.target.checked
-                              ? Array.from(new Set([...current, issue.id]))
-                              : current.filter((id) => id !== issue.id),
-                          )
-                        }
-                      />
-                    ) : marked ? (
-                      <AlertCircle size={13} color="var(--warning)" />
-                    ) : null}
-                    <span className={`tag ${issue.severity === 'high' ? 'red' : 'orange'}`}>
-                      {issue.severity === 'high' ? '高危' : '需复核'}
-                    </span>
-                    <span>{issue.title}</span>
-                  </div>
-                  <div className="issue-location-row">
-                    <span className="issue-location">
-                      <em>问题位置</em>
-                      {issue.location}
-                    </span>
-                    <button className="btn sm" type="button" onClick={() => setEvidenceIssue(issue)}>
-                      <BookOpen size={12} />
-                      查看依据
-                    </button>
-                  </div>
-                  <div className="issue-copy">
-                    <div className="issue-dimension">
-                      质控维度：
-                      {rules.find((item) => item.ruleCode === issue.ruleCode)?.dimension ??
-                        issue.issueType}
-                    </div>
-                    {rules.find((item) => item.ruleCode === issue.ruleCode)?.executor !== 'R' &&
-                    issue.aiExplanation ? (
-                      <div>
-                        <strong style={{ color: 'var(--text)' }}>AI判断说明：</strong>
-                        {issue.aiExplanation}
+                  <QcIssueContent
+                    issue={issue}
+                    rule={rules.find((item) => item.ruleCode === issue.ruleCode)}
+                    onEvidence={() => setEvidenceIssue(issue)}
+                    leading={
+                      issueState ? null : canMark ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`标注${issue.title}`}
+                          checked={markedIssueIds.includes(issue.id)}
+                          onChange={(event) =>
+                            setMarkedIssueIds((current) =>
+                              event.target.checked
+                                ? Array.from(new Set([...current, issue.id]))
+                                : current.filter((id) => id !== issue.id),
+                            )
+                          }
+                        />
+                      ) : marked ? (
+                        <AlertCircle size={13} color="var(--warning)" />
+                      ) : null
+                    }
+                    actions={
+                      <>
+                        <button
+                          className="btn sm"
+                          type="button"
+                          onClick={() => locateIssueOriginal(issue)}
+                        >
+                          <LocateFixed size={12} />
+                          定位原文
+                        </button>
+                        {issueState ? (
+                          <span
+                            className={`tag ${
+                              issueState.status === 'fixed' ? 'green' : 'orange'
+                            }`}
+                          >
+                            {issueStatusLabel[issueState.status]}
+                          </span>
+                        ) : null}
+                      </>
+                    }
+                  >
+                    {issueState?.status === 'appealed' ? (
+                      <div className="issue-copy">
+                        <strong style={{ color: 'var(--text)' }}>申诉说明：</strong>
+                        {issueState.reason || '医生已提交申诉'}
                       </div>
                     ) : null}
-                  </div>
-                  <div className="issue-copy">
-                    <strong style={{ color: 'var(--text)' }}>原文：</strong>
-                    {issue.original}
-                  </div>
-                  {issue.status === 'appealed' ? (
-                    <div className="issue-copy">
-                      <strong style={{ color: 'var(--text)' }}>医生申诉：</strong>
-                      {issue.falsePositiveReason ?? '医生已提交申诉'}
-                    </div>
-                  ) : null}
-                  <div className="issue-actions">
-                    <button className="btn sm" type="button" onClick={() => locateIssueOriginal(issue)}>
-                      <LocateFixed size={12} />
-                      定位原文
-                    </button>
-                    <span
-                      className={`tag ${
-                        issue.status === 'fixed'
-                          ? 'green'
-                          : issue.status === 'appealed'
-                            ? 'orange'
-                            : ''
-                      }`}
-                    >
-                      {issueStatusLabel[issue.status]}
-                    </span>
-                  </div>
+                  </QcIssueContent>
                 </article>
               )
             })}
 
             {canEditNote ? (
-              <>
-                <label className="form-field" style={{ marginTop: 10 }}>
-                  <span>
-                    {context === 'rectification' ? '整改反馈说明' : '复核意见'}{' '}
-                    <span style={{ color: 'var(--danger)' }}>*</span>
-                  </span>
-                  <textarea
-                    className="input"
-                    style={{ minHeight: 84, padding: 9 }}
-                    value={feedbackNote}
-                    placeholder={
-                      context === 'rectification'
-                        ? '请填写本轮退回整改要求'
-                        : '通过时可填写复核意见；退回时请填写继续整改要求'
-                    }
-                    onChange={(event) => setFeedbackNote(event.target.value)}
-                  />
-                </label>
-              </>
+              <label className="form-field" style={{ marginTop: 10 }}>
+                <span>
+                  {actionMode === 'return' ? '整改反馈说明' : '复核意见'}{' '}
+                  <span style={{ color: 'var(--danger)' }}>*</span>
+                </span>
+                <textarea
+                  className="input"
+                  style={{ minHeight: 84, padding: 9 }}
+                  value={feedbackNote}
+                  placeholder={
+                    actionMode === 'return'
+                      ? '请填写本轮退回整改要求'
+                      : '请填写复核意见；退回时说明继续整改要求'
+                  }
+                  onChange={(event) => setFeedbackNote(event.target.value)}
+                />
+              </label>
             ) : null}
 
-            <div className="voice-action-row sticky-actions">
-              {context === 'rectification' ? (
+            </div>
+            <div className="rectify-footer">
+              {actionMode === 'return' ? (
                 <button
                   className="btn danger"
                   type="button"
-                  disabled={feedbackNote.trim().length < 4}
+                  disabled={feedbackNote.trim().length < 4 || roundIssues.length === 0}
                   onClick={() => setConfirm('return')}
                 >
                   退回整改
                 </button>
               ) : null}
-              {context === 'review' ? (
+              {actionMode === 'review' ? (
                 <>
                   <button
                     className="btn primary"
@@ -5172,6 +4535,15 @@ export function QcRecordPage() {
                   >
                     <CheckCircle2 size={13} />
                     复核通过
+                  </button>
+                  <button
+                    className="btn primary"
+                    type="button"
+                    disabled={feedbackNote.trim().length < 4}
+                    onClick={() => setSignArchiveOpen(true)}
+                  >
+                    <Archive size={13} />
+                    复核通过并归档
                   </button>
                   <button
                     className="btn danger"
@@ -5184,8 +4556,12 @@ export function QcRecordPage() {
                   </button>
                 </>
               ) : null}
-              {context === 'view' ? (
-                <span className="muted-text">当前为只读视图，仅可查看。</span>
+              {actionMode === 'readonly' ? (
+                <span className="muted-text">
+                  {round?.status === '待整改'
+                    ? '医生整改中，本轮暂不可复核。'
+                    : '当前为只读视图，仅可查看。'}
+                </span>
               ) : null}
             </div>
           </div>
@@ -5194,9 +4570,15 @@ export function QcRecordPage() {
 
       <ConfirmDialog
         open={Boolean(confirm)}
-        title={confirm === 'approve' ? '确认复核通过' : '确认退回整改'}
+        title={
+          confirm === 'approve'
+            ? '确认复核通过'
+            : confirm === 'reject'
+              ? '确认再次退回整改'
+              : '确认退回整改'
+        }
         confirmText={submitting ? '提交中' : '确认'}
-        danger={confirm !== 'approve'}
+        danger={confirm === 'return' || confirm === 'reject'}
         onCancel={() => setConfirm(null)}
         onConfirm={submit}
       >
@@ -5219,6 +4601,39 @@ export function QcRecordPage() {
           </div>
         </div>
       </ConfirmDialog>
+
+      <ElectronicSignatureModal
+        open={signArchiveOpen}
+        action="review-and-archive"
+        actionLabel="归档"
+        signerName={session?.user.name ?? '-'}
+        signerRole={session?.user.roleName}
+        recordIds={[lsh]}
+        details={[
+          { label: '签名事项', value: '复核通过并归档' },
+          { label: '病历', value: `${patient.name} · ${patient.lsh}` },
+        ]}
+        onClose={() => setSignArchiveOpen(false)}
+        onSigned={async () => {
+          if (!round) return
+          await dataService.reviewRectification(
+            round.id,
+            '复核通过',
+            feedbackNote,
+            markedIssueIds,
+          )
+          await dataService.archivePatient(lsh)
+          push('复核通过并已归档')
+          setSignArchiveOpen(false)
+          const backPath =
+            returnTo ||
+            `/qc/${patient.visitType === 'outpatient' ? 'outpatient' : 'inpatient'}`
+          const target = new URL(backPath, window.location.origin)
+          target.searchParams.set('tab', 'archived')
+          target.searchParams.set('focusLsh', lsh)
+          navigate(`${target.pathname}${target.search}`)
+        }}
+      />
 
       <QcEvidencePanel
         issue={evidenceIssue}
