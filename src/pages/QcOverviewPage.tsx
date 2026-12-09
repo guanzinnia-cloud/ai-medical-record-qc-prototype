@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Area,
@@ -11,7 +11,7 @@ import {
   YAxis,
 } from 'recharts'
 import { useToast } from '../app/AppProviders'
-import { ErrorState, LoadingState, Modal } from '../components/ui'
+import { ErrorState, LoadingState, Modal, TablePagination } from '../components/ui'
 import { dataService } from '../services/dataService'
 import { formatDateTime } from '../services/dateTime'
 import type {
@@ -115,7 +115,7 @@ export function QcOverviewPage() {
   const [exportLoading, setExportLoading] = useState(false)
   const [exportError, setExportError] = useState('')
   const [rulePage, setRulePage] = useState(1)
-  const [rulePageSize, setRulePageSize] = useState(10)
+  const [rulePageSize, setRulePageSize] = useState(20)
   const ruleTableWrapRef = useRef<HTMLDivElement>(null)
 
   const load = () => {
@@ -700,32 +700,19 @@ export function QcOverviewPage() {
               </tbody>
             </table>
           </div>
-          <div className="overview-rule-pagination">
-            <span>
-              共 {data.topRules.length} 条 · 每页 {rulePageSize} 条 · 第 {currentRulePage} /{' '}
-              {rulePageCount} 页
-            </span>
-            <div className="overview-rule-page-actions">
-              <button
-                className="icon-btn"
-                type="button"
-                aria-label="上一页"
-                disabled={currentRulePage <= 1}
-                onClick={() => setRulePage((page) => Math.max(1, page - 1))}
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                className="icon-btn"
-                type="button"
-                aria-label="下一页"
-                disabled={currentRulePage >= rulePageCount}
-                onClick={() => setRulePage((page) => Math.min(rulePageCount, page + 1))}
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
+          <TablePagination
+            total={data.topRules.length}
+            page={currentRulePage}
+            pageSize={rulePageSize}
+            onPageChange={(nextPage) => {
+              setRulePage(nextPage)
+              ruleTableWrapRef.current?.scrollTo({ top: 0 })
+            }}
+            onPageSizeChange={(nextPageSize) => {
+              setRulePageSize(nextPageSize)
+              setRulePage(1)
+            }}
+          />
         </section>
       </div>
 

@@ -3740,6 +3740,17 @@
   flex: 0 0 auto;
 }
 
+.system-org-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--text-weak);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .system-body {
   flex: 1 1 auto;
   min-height: 0;

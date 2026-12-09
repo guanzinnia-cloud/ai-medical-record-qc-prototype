@@ -116,6 +116,10 @@ export function Shell() {
   const [tabs, setTabs] = useState<WorkspaceTab[]>([])
   const [messageBadge, setMessageBadge] = useState(0)
   const [scheduledBadge, setScheduledBadge] = useState(0)
+  const [rectifyReviewBadge, setRectifyReviewBadge] = useState({
+    outpatient: 0,
+    inpatient: 0,
+  })
 
   const currentTab = useMemo(
     () => (session ? resolveTab(session, location.pathname) : null),
@@ -176,7 +180,7 @@ export function Shell() {
 
   useEffect(() => {
     if (session?.workbench !== 'management') return
-    const refresh = () => {
+    const refreshScheduled = () => {
       dataService
         .listScheduledRuns()
         .then((runs) => {
@@ -187,9 +191,22 @@ export function Shell() {
         })
         .catch(() => undefined)
     }
-    refresh()
-    window.addEventListener('qc:scheduled-runs-changed', refresh)
-    return () => window.removeEventListener('qc:scheduled-runs-changed', refresh)
+    const refreshRectifyReview = () => {
+      dataService
+        .getRectificationReviewCounts()
+        .then(setRectifyReviewBadge)
+        .catch(() => undefined)
+    }
+    refreshScheduled()
+    refreshRectifyReview()
+    window.addEventListener('qc:scheduled-runs-changed', refreshScheduled)
+    window.addEventListener('qc:messages-changed', refreshRectifyReview)
+    window.addEventListener('qc:patients-changed', refreshRectifyReview)
+    return () => {
+      window.removeEventListener('qc:scheduled-runs-changed', refreshScheduled)
+      window.removeEventListener('qc:messages-changed', refreshRectifyReview)
+      window.removeEventListener('qc:patients-changed', refreshRectifyReview)
+    }
   }, [session])
 
   if (!session || !currentTab) return null
@@ -254,6 +271,10 @@ export function Shell() {
                   ? messageBadge
                   : menu.key === 'qc-scheduled'
                     ? scheduledBadge
+                    : menu.key === 'qc-outpatient'
+                      ? rectifyReviewBadge.outpatient
+                      : menu.key === 'qc-inpatient'
+                        ? rectifyReviewBadge.inpatient
                     : menu.badge
               return (
                 <button

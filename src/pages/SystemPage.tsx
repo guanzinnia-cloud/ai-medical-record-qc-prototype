@@ -14,13 +14,20 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth, useToast } from '../app/AppProviders'
-import { EmptyState, ErrorState, LoadingState, Modal, StatusTag } from '../components/ui'
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Modal,
+  StatusTag,
+  TablePagination,
+} from '../components/ui'
 import { dataService } from '../services/dataService'
-import { pageWindow } from '../services/pagination'
 import type {
   MenuPermissionRow,
   OrgCampusRow,
   OrgDepartmentRow,
+  OrganizationSourceMode,
   PermissionCode,
   RoleCode,
   RoleRow,
@@ -76,82 +83,24 @@ function Switch({
   )
 }
 
-function TableFooter({
-  total,
-  page,
-  pageSize,
-  onPageChange,
-  onPageSizeChange,
-}: {
-  total: number
-  page: number
-  pageSize: number
-  onPageChange: (page: number) => void
-  onPageSizeChange: (pageSize: number) => void
-}) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize))
-  return (
-    <div className="qc-table-footer system-user-pagination">
-      <span>共 {total} 条</span>
-      <span className="right">
-        <select
-          className="select"
-          style={{ width: 92 }}
-          value={pageSize}
-          onChange={(event) => onPageSizeChange(Number(event.target.value))}
-          aria-label="每页条数"
-        >
-          <option value={10}>10条/页</option>
-          <option value={20}>20条/页</option>
-          <option value={50}>50条/页</option>
-        </select>
-        <span className="muted-text">
-          第 {page} / {pageCount} 页
-        </span>
-        <span className="page-numbers">
-          {pageWindow(page, pageCount).map((pageNumber) => (
-            <button
-              key={pageNumber}
-              className={`page-number ${page === pageNumber ? 'active' : ''}`}
-              type="button"
-              aria-label={`第${pageNumber}页`}
-              aria-current={page === pageNumber ? 'page' : undefined}
-              onClick={() => onPageChange(pageNumber)}
-            >
-              {pageNumber}
-            </button>
-          ))}
-        </span>
-        <button
-          className="icon-btn"
-          type="button"
-          disabled={page <= 1}
-          title={page <= 1 ? '已是第一页' : '上一页'}
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-        >
-          <ChevronRight size={14} style={{ transform: 'rotate(180deg)' }} />
-        </button>
-        <button
-          className="icon-btn"
-          type="button"
-          disabled={page >= pageCount}
-          title={page >= pageCount ? '已是最后一页' : '下一页'}
-          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
-        >
-          <ChevronRight size={14} />
-        </button>
-      </span>
-    </div>
-  )
-}
-
 export function SystemPage() {
   const { can, session } = useAuth()
   const { push } = useToast()
   const navigate = useNavigate()
   const { section: rawSection } = useParams()
-  const section = (sections.find((item) => item.key === rawSection)?.key ?? 'users') as SectionKey
   const canEdit = can('system.edit')
+
+  const [orgSourceMode, setOrgSourceMode] = useState<OrganizationSourceMode>(() =>
+    window.localStorage.getItem('qc_mock_org_source_mode_v1') === 'local_config'
+      ? 'local_config'
+      : 'hospital_sync',
+  )
+  const visibleSections = useMemo(
+    () => sections.filter((item) => item.key !== 'org' || orgSourceMode === 'local_config'),
+    [orgSourceMode],
+  )
+  const section = (visibleSections.find((item) => item.key === rawSection)?.key ??
+    'users') as SectionKey
 
   const [users, setUsers] = useState<SystemUserRow[]>([])
   const [roles, setRoles] = useState<RoleRow[]>([])
@@ -168,7 +117,7 @@ export function SystemPage() {
   const [deptFilter, setDeptFilter] = useState('')
   const [expandedCampuses, setExpandedCampuses] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(20)
 
   const [bindTarget, setBindTarget] = useState<SystemUserRow | null>(null)
   const [bindRole, setBindRole] = useState('')
@@ -189,17 +138,19 @@ export function SystemPage() {
 
   const [orgCampusFilter, setOrgCampusFilter] = useState('all')
   const [orgPage, setOrgPage] = useState(1)
-  const [orgPageSize, setOrgPageSize] = useState(10)
+  const [orgPageSize, setOrgPageSize] = useState(20)
   const [deptEditor, setDeptEditor] = useState<{
     mode: 'new' | 'edit'
     id?: string
-    campus: string
+    deptCode?: string
+    campusCode: string
     name: string
     enabled: boolean
   } | null>(null)
   const [campusEditor, setCampusEditor] = useState<{
     mode: 'new' | 'edit'
     id?: string
+    campusCode?: string
     name: string
     enabled: boolean
   } | null>(null)
@@ -219,22 +170,37 @@ export function SystemPage() {
       dataService.listMenuPermissions(),
       dataService.listOrgCampuses(),
       dataService.listOrgDepartments(),
+      dataService.getOrganizationSourceMode(),
     ])
-      .then(([nextUsers, nextRoles, nextMenus, nextCampuses, nextDepartments]) => {
+      .then(
+        ([
+          nextUsers,
+          nextRoles,
+          nextMenus,
+          nextCampuses,
+          nextDepartments,
+          nextOrgSourceMode,
+        ]) => {
         setUsers(nextUsers)
         setRoles(nextRoles)
         setMenus(nextMenus)
         setOrgCampuses(nextCampuses)
         setOrgDepartments(nextDepartments)
-        setExpandedCampuses(
-          new Set(nextCampuses.map((campus) => campus.name)),
-        )
-      })
+        setOrgSourceMode(nextOrgSourceMode)
+        setExpandedCampuses(new Set(nextCampuses.map((campus) => campus.campusCode)))
+      },
+      )
       .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
       .finally(() => setLoading(false))
   }
 
   useEffect(load, [])
+
+  useEffect(() => {
+    if (rawSection === 'org' && orgSourceMode === 'hospital_sync') {
+      navigate('/qc/system/users', { replace: true })
+    }
+  }, [navigate, orgSourceMode, rawSection])
 
   useEffect(() => {
     if (section !== 'roles') return
@@ -265,17 +231,19 @@ export function SystemPage() {
     setOrgPage(1)
   }, [orgCampusFilter])
 
-  const campuses = useMemo(() => orgCampuses.map((campus) => campus.name), [orgCampuses])
-
   const deptUserCounts = useMemo(() => {
     const counts = new Map<string, number>()
-    users.forEach((user) => counts.set(user.dept, (counts.get(user.dept) ?? 0) + 1))
+    users.forEach((user) =>
+      counts.set(user.deptCode, (counts.get(user.deptCode) ?? 0) + 1),
+    )
     return counts
   }, [users])
 
   const campusUserCounts = useMemo(() => {
     const counts = new Map<string, number>()
-    users.forEach((user) => counts.set(user.campus, (counts.get(user.campus) ?? 0) + 1))
+    users.forEach((user) =>
+      counts.set(user.campusCode, (counts.get(user.campusCode) ?? 0) + 1),
+    )
     return counts
   }, [users])
 
@@ -292,8 +260,8 @@ export function SystemPage() {
         matchesKeyword &&
         (statusFilter === 'all' || user.status === statusFilter) &&
         (roleFilter === 'all' || user.roles === roleFilter) &&
-        (!campusFilter || user.campus === campusFilter) &&
-        (!deptFilter || user.dept === deptFilter)
+        (!campusFilter || user.campusCode === campusFilter) &&
+        (!deptFilter || user.deptCode === deptFilter)
       )
     })
   }, [campusFilter, deptFilter, roleFilter, search, statusFilter, users])
@@ -307,7 +275,7 @@ export function SystemPage() {
     () =>
       orgDepartments.filter(
         (department) =>
-          orgCampusFilter === 'all' || department.campus === orgCampusFilter,
+          orgCampusFilter === 'all' || department.campusCode === orgCampusFilter,
       ),
     [orgCampusFilter, orgDepartments],
   )
@@ -319,7 +287,7 @@ export function SystemPage() {
 
   const selectedRole = roles.find((role) => role.code === selectedRoleCode)
   const selectedCampus = orgCampuses.find(
-    (campus) => campus.name === orgCampusFilter,
+    (campus) => campus.campusCode === orgCampusFilter,
   )
 
   const selectedRoleWorkbench =
@@ -373,11 +341,11 @@ export function SystemPage() {
     )
   }, [rolePermissionKeys, savedRolePermissionKeys])
 
-  const toggleCampus = (campus: string) => {
+  const toggleCampus = (campusCode: string) => {
     setExpandedCampuses((current) => {
       const next = new Set(current)
-      if (next.has(campus)) next.delete(campus)
-      else next.add(campus)
+      if (next.has(campusCode)) next.delete(campusCode)
+      else next.add(campusCode)
       return next
     })
   }
@@ -387,14 +355,14 @@ export function SystemPage() {
     setDeptFilter('')
   }
 
-  const selectCampus = (campus: string) => {
-    setCampusFilter(campus)
+  const selectCampus = (campusCode: string) => {
+    setCampusFilter(campusCode)
     setDeptFilter('')
   }
 
-  const selectDept = (campus: string, dept: string) => {
-    setCampusFilter(campus)
-    setDeptFilter(dept)
+  const selectDept = (campusCode: string, deptCode: string) => {
+    setCampusFilter(campusCode)
+    setDeptFilter(deptCode)
   }
 
   const toggleRoleView = (menu: MenuPermissionRow) => {
@@ -493,20 +461,20 @@ export function SystemPage() {
 
   const saveDepartment = () => {
     if (!deptEditor) return
-    const campus = deptEditor.campus.trim()
+    const campusCode = deptEditor.campusCode
     const name = deptEditor.name.trim()
-    if (!campus || !name) {
+    if (!campusCode || !name) {
       push('请填写院区和科室名称')
       return
     }
-    if (!orgCampuses.some((item) => item.name === campus)) {
+    if (!orgCampuses.some((item) => item.campusCode === campusCode)) {
       push('请选择已有院区，或先新增院区')
       return
     }
     const duplicated = orgDepartments.some(
       (department) =>
         department.id !== deptEditor.id &&
-        department.campus === campus &&
+        department.campusCode === campusCode &&
         department.name === name,
     )
     if (duplicated) {
@@ -515,7 +483,8 @@ export function SystemPage() {
     }
     const department: OrgDepartmentRow = {
       id: deptEditor.id ?? `org-dept-${Date.now()}`,
-      campus,
+      deptCode: deptEditor.deptCode ?? `D-LOCAL-${Date.now()}`,
+      campusCode,
       name,
       enabled: deptEditor.enabled,
     }
@@ -523,7 +492,7 @@ export function SystemPage() {
       .saveOrgDepartment(department)
       .then((nextDepartments) => {
         setOrgDepartments(nextDepartments)
-        setExpandedCampuses((current) => new Set([...current, campus]))
+        setExpandedCampuses((current) => new Set([...current, campusCode]))
         setDeptEditor(null)
         push(deptEditor.mode === 'new' ? '科室已新增' : '科室已保存')
         return dataService.listSystemUsers()
@@ -548,6 +517,7 @@ export function SystemPage() {
     }
     const campus: OrgCampusRow = {
       id: campusEditor.id ?? `org-campus-${Date.now()}`,
+      campusCode: campusEditor.campusCode ?? `C-LOCAL-${Date.now()}`,
       name,
       enabled: campusEditor.enabled,
     }
@@ -555,7 +525,9 @@ export function SystemPage() {
       .saveOrgCampus(campus)
       .then((nextCampuses) => {
         setOrgCampuses(nextCampuses)
-        setExpandedCampuses((current) => new Set([...current, name]))
+        setExpandedCampuses(
+          (current) => new Set([...current, campus.campusCode]),
+        )
         setCampusEditor(null)
         push(campusEditor.mode === 'new' ? '院区已新增' : '院区已保存')
         return dataService.listOrgDepartments()
@@ -606,7 +578,7 @@ export function SystemPage() {
 
       <section className="panel system-shell">
         <div className="sub-tabs system-tabs">
-          {sections.map((item) => {
+          {visibleSections.map((item) => {
             const Icon = item.icon
             return (
               <button
@@ -620,6 +592,46 @@ export function SystemPage() {
               </button>
             )
           })}
+          <div className="system-org-mode">
+            <span>组织来源</span>
+            <div className="segmented small">
+              <button
+                className={orgSourceMode === 'hospital_sync' ? 'active' : ''}
+                type="button"
+                disabled={!canEdit}
+                onClick={() => {
+                  if (orgSourceMode === 'hospital_sync') return
+                  dataService
+                    .saveOrganizationSourceMode('hospital_sync')
+                    .then(() => {
+                      setOrgSourceMode('hospital_sync')
+                      navigate('/qc/system/users')
+                    })
+                    .catch((reason) =>
+                      push(reason instanceof Error ? reason.message : '保存失败'),
+                    )
+                }}
+              >
+                院方同步
+              </button>
+              <button
+                className={orgSourceMode === 'local_config' ? 'active' : ''}
+                type="button"
+                disabled={!canEdit}
+                onClick={() => {
+                  if (orgSourceMode === 'local_config') return
+                  dataService
+                    .saveOrganizationSourceMode('local_config')
+                    .then(() => setOrgSourceMode('local_config'))
+                    .catch((reason) =>
+                      push(reason instanceof Error ? reason.message : '保存失败'),
+                    )
+                }}
+              >
+                本地配置
+              </button>
+            </div>
+          </div>
         </div>
 
         {loading ? (
@@ -648,19 +660,19 @@ export function SystemPage() {
                       <span className="system-tree-count">{users.length}</span>
                     </button>
 
-                    {campuses.map((campus) => {
+                    {orgCampuses.map((campus) => {
                       const campusDepartments = orgDepartments.filter(
-                        (department) => department.campus === campus,
+                        (department) => department.campusCode === campus.campusCode,
                       )
-                      const expanded = expandedCampuses.has(campus)
+                      const expanded = expandedCampuses.has(campus.campusCode)
                       return (
-                        <div className="system-tree-group" key={campus}>
+                        <div className="system-tree-group" key={campus.id}>
                           <div className="system-tree-campus-row">
                             <button
                               className="system-tree-toggle"
                               type="button"
-                              aria-label={`${expanded ? '收起' : '展开'}${campus}`}
-                              onClick={() => toggleCampus(campus)}
+                              aria-label={`${expanded ? '收起' : '展开'}${campus.name}`}
+                              onClick={() => toggleCampus(campus.campusCode)}
                             >
                               {expanded ? (
                                 <ChevronDown size={13} />
@@ -670,15 +682,17 @@ export function SystemPage() {
                             </button>
                             <button
                               className={`system-tree-campus ${
-                                campusFilter === campus && !deptFilter ? 'active' : ''
+                                campusFilter === campus.campusCode && !deptFilter
+                                  ? 'active'
+                                  : ''
                               }`}
                               type="button"
-                              onClick={() => selectCampus(campus)}
+                              onClick={() => selectCampus(campus.campusCode)}
                             >
                               <Building2 size={13} />
-                              <span>{campus}</span>
+                              <span>{campus.name}</span>
                               <span className="system-tree-count">
-                                {campusUserCounts.get(campus) ?? 0}
+                                {campusUserCounts.get(campus.campusCode) ?? 0}
                               </span>
                             </button>
                           </div>
@@ -688,11 +702,14 @@ export function SystemPage() {
                                 <button
                                   key={department.id}
                                   className={`system-tree-dept ${
-                                    deptFilter === department.name ? 'active' : ''
+                                    deptFilter === department.deptCode ? 'active' : ''
                                   }`}
                                   type="button"
                                   onClick={() =>
-                                    selectDept(department.campus, department.name)
+                                    selectDept(
+                                      department.campusCode,
+                                      department.deptCode,
+                                    )
                                   }
                                 >
                                   <span className="system-tree-dot" />
@@ -701,7 +718,7 @@ export function SystemPage() {
                                     <span className="system-tree-disabled">停用</span>
                                   ) : null}
                                   <span className="system-tree-count">
-                                    {deptUserCounts.get(department.name) ?? 0}
+                                    {deptUserCounts.get(department.deptCode) ?? 0}
                                   </span>
                                 </button>
                               ))}
@@ -813,7 +830,7 @@ export function SystemPage() {
                     </div>
                   )}
 
-                  <TableFooter
+                  <TablePagination
                     total={filteredUsers.length}
                     page={page}
                     pageSize={pageSize}
@@ -1039,10 +1056,10 @@ export function SystemPage() {
                       <button
                         key={campus.id}
                         className={`system-tree-campus ${
-                          orgCampusFilter === campus.name ? 'active' : ''
+                          orgCampusFilter === campus.campusCode ? 'active' : ''
                         }`}
                         type="button"
-                        onClick={() => setOrgCampusFilter(campus.name)}
+                        onClick={() => setOrgCampusFilter(campus.campusCode)}
                       >
                         <Building2 size={13} />
                         <span>{campus.name}</span>
@@ -1052,7 +1069,8 @@ export function SystemPage() {
                         <span className="system-tree-count">
                           {
                             orgDepartments.filter(
-                              (department) => department.campus === campus.name,
+                              (department) =>
+                                department.campusCode === campus.campusCode,
                             ).length
                           }
                         </span>
@@ -1065,7 +1083,11 @@ export function SystemPage() {
                   <div className="system-user-toolbar">
                     <div>
                       <div className="system-org-title">
-                        {orgCampusFilter === 'all' ? '全部科室' : orgCampusFilter}
+                        {orgCampusFilter === 'all'
+                          ? '全部科室'
+                          : orgCampuses.find(
+                              (campus) => campus.campusCode === orgCampusFilter,
+                            )?.name ?? '全部科室'}
                       </div>
                       <div className="system-org-subtitle">
                         {filteredOrgDepartments.length} 个科室
@@ -1082,6 +1104,7 @@ export function SystemPage() {
                             setCampusEditor({
                               mode: 'edit',
                               id: selectedCampus.id,
+                              campusCode: selectedCampus.campusCode,
                               name: selectedCampus.name,
                               enabled: selectedCampus.enabled,
                             })
@@ -1097,7 +1120,7 @@ export function SystemPage() {
                           onClick={() => {
                             const count = orgDepartments.filter(
                               (department) =>
-                                department.campus === selectedCampus.name,
+                                department.campusCode === selectedCampus.campusCode,
                             ).length
                             setDeleteTarget({
                               kind: 'campus',
@@ -1122,7 +1145,10 @@ export function SystemPage() {
                       onClick={() =>
                         setDeptEditor({
                           mode: 'new',
-                          campus: orgCampusFilter === 'all' ? campuses[0] ?? '' : orgCampusFilter,
+                          campusCode:
+                            orgCampusFilter === 'all'
+                              ? orgCampuses[0]?.campusCode ?? ''
+                              : orgCampusFilter,
                           name: '',
                           enabled: true,
                         })
@@ -1151,8 +1177,13 @@ export function SystemPage() {
                           {pagedOrgDepartments.map((department) => (
                             <tr key={department.id}>
                               <td className="strong">{department.name}</td>
-                              <td>{department.campus}</td>
-                              <td>{deptUserCounts.get(department.name) ?? 0}</td>
+                              <td>
+                                {orgCampuses.find(
+                                  (campus) =>
+                                    campus.campusCode === department.campusCode,
+                                )?.name ?? '未匹配组织'}
+                              </td>
+                              <td>{deptUserCounts.get(department.deptCode) ?? 0}</td>
                               <td>
                                 <StatusTag value={department.enabled ? '启用' : '停用'} />
                               </td>
@@ -1166,7 +1197,8 @@ export function SystemPage() {
                                     setDeptEditor({
                                       mode: 'edit',
                                       id: department.id,
-                                      campus: department.campus,
+                                      deptCode: department.deptCode,
+                                      campusCode: department.campusCode,
                                       name: department.name,
                                       enabled: department.enabled,
                                     })
@@ -1178,7 +1210,7 @@ export function SystemPage() {
                                   className="icon-btn danger"
                                   type="button"
                                   title={
-                                    (deptUserCounts.get(department.name) ?? 0) > 0
+                                    (deptUserCounts.get(department.deptCode) ?? 0) > 0
                                       ? '查看删除限制'
                                       : '删除科室'
                                   }
@@ -1189,7 +1221,7 @@ export function SystemPage() {
                                       id: department.id,
                                       name: department.name,
                                       blockedReason:
-                                        (deptUserCounts.get(department.name) ?? 0) > 0
+                                        (deptUserCounts.get(department.deptCode) ?? 0) > 0
                                           ? '该科室下仍有用户，需先调整用户科室。'
                                           : undefined,
                                     })
@@ -1230,7 +1262,7 @@ export function SystemPage() {
                     </div>
                   )}
 
-                  <TableFooter
+                  <TablePagination
                     total={filteredOrgDepartments.length}
                     page={orgPage}
                     pageSize={orgPageSize}
@@ -1401,13 +1433,13 @@ export function SystemPage() {
               <span>所属院区</span>
               <select
                 className="select"
-                value={deptEditor.campus}
+                value={deptEditor.campusCode}
                 onChange={(event) =>
-                  setDeptEditor({ ...deptEditor, campus: event.target.value })
+                  setDeptEditor({ ...deptEditor, campusCode: event.target.value })
                 }
               >
                 {orgCampuses.map((campus) => (
-                  <option key={campus.id} value={campus.name}>
+                  <option key={campus.id} value={campus.campusCode}>
                     {campus.name}
                   </option>
                 ))}

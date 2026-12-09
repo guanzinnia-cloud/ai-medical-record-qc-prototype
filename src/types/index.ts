@@ -520,6 +520,8 @@ export interface SystemUserRow {
   id: string
   userNo: string
   name: string
+  campusCode: string
+  deptCode: string
   campus: string
   dept: string
   roles: string
@@ -562,16 +564,20 @@ export interface RoleRow {
 
 export interface OrgCampusRow {
   id: string
+  campusCode: string
   name: string
   enabled: boolean
 }
 
 export interface OrgDepartmentRow {
   id: string
-  campus: string
+  deptCode: string
+  campusCode: string
   name: string
   enabled: boolean
 }
+
+export type OrganizationSourceMode = 'hospital_sync' | 'local_config'
 
 export interface MenuPermissionRow {
   id: string

@@ -351,6 +351,21 @@
   margin-left: auto;
 }
 
+.pagination .page-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.pagination .page-jump .input {
+  width: 48px;
+  height: 28px;
+  padding: 0 6px;
+  text-align: center;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

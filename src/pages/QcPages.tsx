@@ -55,12 +55,12 @@ import {
   LoadingState,
   Modal,
   StatusTag,
+  TablePagination,
 } from '../components/ui'
 import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { dataService } from '../services/dataService'
 import { formatDateTime } from '../services/dateTime'
-import { pageWindow } from '../services/pagination'
 import {
   canArchiveManagementRecord,
   canRerunManagementQc,
@@ -656,7 +656,7 @@ export function QcTasksPage() {
     return {
       [status]: {
         page: Number(searchParams.get('page')) || 1,
-        pageSize: Number(searchParams.get('pageSize')) || 10,
+        pageSize: Number(searchParams.get('pageSize')) || 20,
       },
     }
   })
@@ -693,7 +693,7 @@ export function QcTasksPage() {
     .sort((a, b) => b.triggerTime.localeCompare(a.triggerTime))
   const currentAutoPagination = autoPagination[autoStatus] ?? {
     page: 1,
-    pageSize: 10,
+    pageSize: 20,
   }
   const autoPageCount = Math.max(
     1,
@@ -728,7 +728,7 @@ export function QcTasksPage() {
     setAutoPagination((current) => ({
       ...current,
       [autoStatus]: {
-        ...(current[autoStatus] ?? { page: 1, pageSize: 10 }),
+        ...(current[autoStatus] ?? { page: 1, pageSize: 20 }),
         ...patch,
       },
     }))
@@ -938,7 +938,7 @@ export function QcScheduledPage() {
   const focusRunId = searchParams.get('focusRun') ?? ''
   const [runPagination, setRunPagination] = useState(() => ({
     page: Number(searchParams.get('page')) || 1,
-    pageSize: Number(searchParams.get('pageSize')) || 10,
+    pageSize: Number(searchParams.get('pageSize')) || 20,
   }))
   const [taskPagination, setTaskPagination] = useState({ page: 1, pageSize: 6 })
   const [nowTick, setNowTick] = useState(Date.now())
@@ -2294,60 +2294,15 @@ function QcTablePagination({
   onPageChange: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
 }) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className="qc-table-footer">
-      <span>共 {total} 条</span>
-      {selectedCount != null ? <span>已选 {selectedCount} 条</span> : null}
-      <span className="right">
-        <select
-          className="select"
-          style={{ width: 92 }}
-          value={pageSize}
-          onChange={(event) => onPageSizeChange(Number(event.target.value))}
-          aria-label="每页条数"
-        >
-          <option value={10}>10条/页</option>
-          <option value={20}>20条/页</option>
-          <option value={50}>50条/页</option>
-        </select>
-        <span className="muted-text">
-          第 {page} / {pageCount} 页
-        </span>
-        <span className="page-numbers">
-          {pageWindow(page, pageCount).map((pageNumber) => (
-            <button
-              key={pageNumber}
-              className={`page-number ${page === pageNumber ? 'active' : ''}`}
-              type="button"
-              aria-label={`第${pageNumber}页`}
-              aria-current={page === pageNumber ? 'page' : undefined}
-              onClick={() => onPageChange(pageNumber)}
-            >
-              {pageNumber}
-            </button>
-          ))}
-        </span>
-        <button
-          className="icon-btn"
-          type="button"
-          disabled={page <= 1}
-          title={page <= 1 ? '已是第一页' : '上一页'}
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-        >
-          <ArrowLeft size={14} />
-        </button>
-        <button
-          className="icon-btn"
-          type="button"
-          disabled={page >= pageCount}
-          title={page >= pageCount ? '已是最后一页' : '下一页'}
-          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
-        >
-          <ArrowRight size={14} />
-        </button>
-      </span>
-    </div>
+    <TablePagination
+      total={total}
+      page={page}
+      pageSize={pageSize}
+      selectedCount={selectedCount}
+      onPageChange={onPageChange}
+      onPageSizeChange={onPageSizeChange}
+    />
   )
 }
 
@@ -2465,10 +2420,12 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
   const [activeTab, setActiveTab] = useState<QcMainTab>(
     initialTab === 'issues' || initialTab === 'rectify' || initialTab === 'archived'
       ? initialTab
-      : 'pending',
+      : initialTab === 'pending'
+        ? 'pending'
+        : 'rectify',
   )
   const [rectifySub, setRectifySub] = useState<RectifySubTab>(
-    initialRectifySub === 'review' ? 'review' : 'pending',
+    initialRectifySub === 'pending' ? 'pending' : 'review',
   )
   const [searchByTab, setSearchByTab] = useState(() =>
     perQcTab(activeTab, searchParams.get('q') ?? '', ''),
@@ -2537,7 +2494,7 @@ export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
   const [rectifyPage, setRectifyPage] = useState(Number(searchParams.get('rectifyPage')) || 1)
   const [archivedPage, setArchivedPage] = useState(Number(searchParams.get('archivedPage')) || 1)
   const [pageSizeByTab, setPageSizeByTab] = useState(() =>
-    perQcTab(activeTab, Number(searchParams.get('pageSize')) || 10, 10),
+    perQcTab(activeTab, Number(searchParams.get('pageSize')) || 20, 20),
   )
   const pageSize = pageSizeByTab[activeTab]
   const setPageForTab = (tab: QcMainTab, page: number) => {

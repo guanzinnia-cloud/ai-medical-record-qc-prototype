@@ -10,6 +10,7 @@ import type {
   MenuPermissionRow,
   OrgCampusRow,
   OrgDepartmentRow,
+  OrganizationSourceMode,
   OverviewData,
   PatientVisit,
   PermissionCode,
@@ -4099,11 +4100,11 @@ export const scheduledRuns: ScheduledRun[] = [
     id: 'scheduled-run-001',
     scheduleId: 'schedule-001',
     scheduleName: '住院病历每日AI质控',
-    runName: '住院质控批次 · 2026-12-06 09:00',
+    runName: '住院质控批次 · 2026-12-09 09:00',
     qcType: '住院质控',
-    scheduledAt: '2026-12-06 09:00',
-    startedAt: '2026-12-06 09:00:02',
-    finishedAt: '2026-12-06 09:01:14',
+    scheduledAt: '2026-12-09 09:00',
+    startedAt: '2026-12-09 09:00:02',
+    finishedAt: '2026-12-09 09:01:14',
     status: 'partial_failed',
     totalCount: 4,
     successCount: 3,
@@ -4445,44 +4446,75 @@ export const overviewData: OverviewData = {
   ],
 }
 
-const campusByDept: Record<string, string> = {
-  心病科: '总院区',
-  脑病科: '总院区',
-  脾胃病科: '总院区',
-  肺病科: '城东院区',
-  内分泌科: '城东院区',
-  门诊部: '城东院区',
-  质控办: '行政院区',
-  病案室: '行政院区',
-  信息科: '行政院区',
-}
+const defaultCampusSeeds = [
+  { campusCode: 'C-MAIN', name: '总院区' },
+  { campusCode: 'C-EAST', name: '城东院区' },
+  { campusCode: 'C-ADMIN', name: '行政院区' },
+] as const
+
+const defaultDepartmentSeeds = [
+  { deptCode: 'D-CARD', name: '心病科', campusCode: 'C-MAIN' },
+  { deptCode: 'D-NEU', name: '脑病科', campusCode: 'C-MAIN' },
+  { deptCode: 'D-GI', name: '脾胃病科', campusCode: 'C-MAIN' },
+  { deptCode: 'D-RESP', name: '肺病科', campusCode: 'C-EAST' },
+  { deptCode: 'D-ENDO', name: '内分泌科', campusCode: 'C-EAST' },
+  { deptCode: 'D-OUT', name: '门诊部', campusCode: 'C-EAST' },
+  { deptCode: 'D-QC', name: '质控办', campusCode: 'C-ADMIN' },
+  { deptCode: 'D-MRR', name: '病案室', campusCode: 'C-ADMIN' },
+  { deptCode: 'D-IT', name: '信息科', campusCode: 'C-ADMIN' },
+] as const
+
+const campusNameByCode = new Map<string, string>(
+  defaultCampusSeeds.map((campus) => [campus.campusCode, campus.name]),
+)
+const departmentSeedByCode = new Map<string, (typeof defaultDepartmentSeeds)[number]>(
+  defaultDepartmentSeeds.map((department) => [department.deptCode, department]),
+)
+const departmentSeedByName = new Map<string, (typeof defaultDepartmentSeeds)[number]>(
+  defaultDepartmentSeeds.map((department) => [department.name, department]),
+)
 
 export const ORG_DEPARTMENT_OVERRIDE_KEY = 'qc_mock_org_departments_v1'
 export const ORG_CAMPUS_OVERRIDE_KEY = 'qc_mock_org_campuses_v1'
+export const ORG_SOURCE_MODE_KEY = 'qc_mock_org_source_mode_v1'
 
-export const defaultOrgDepartments: OrgDepartmentRow[] = Object.entries(campusByDept).map(
-  ([name, campus], index) => ({
+export const defaultOrgDepartments: OrgDepartmentRow[] = defaultDepartmentSeeds.map(
+  (department, index) => ({
     id: `org-dept-${index + 1}`,
-    campus,
-    name,
+    deptCode: department.deptCode,
+    campusCode: department.campusCode,
+    name: department.name,
     enabled: true,
   }),
 )
 
-export const defaultOrgCampuses: OrgCampusRow[] = Array.from(
-  new Set(Object.values(campusByDept)),
-).map((name, index) => ({
+export const defaultOrgCampuses: OrgCampusRow[] = defaultCampusSeeds.map((campus, index) => ({
   id: `org-campus-${index + 1}`,
-  name,
+  campusCode: campus.campusCode,
+  name: campus.name,
   enabled: true,
 }))
+
+export function getOrgSourceMode(): OrganizationSourceMode {
+  const stored = localStorage.getItem(ORG_SOURCE_MODE_KEY)
+  return stored === 'local_config' ? 'local_config' : 'hospital_sync'
+}
+
+export function saveOrgSourceMode(mode: OrganizationSourceMode) {
+  localStorage.setItem(ORG_SOURCE_MODE_KEY, mode)
+}
 
 export function getOrgCampuses(): OrgCampusRow[] {
   try {
     const stored = JSON.parse(
       localStorage.getItem(ORG_CAMPUS_OVERRIDE_KEY) ?? 'null',
     ) as OrgCampusRow[] | null
-    return Array.isArray(stored) && stored.length > 0 ? stored : defaultOrgCampuses
+    return Array.isArray(stored) && stored.length > 0
+      ? stored.map((campus) => ({
+          ...campus,
+          campusCode: campus.campusCode ?? campus.id,
+        }))
+      : defaultOrgCampuses
   } catch {
     return defaultOrgCampuses
   }
@@ -4493,7 +4525,24 @@ export function getOrgDepartments(): OrgDepartmentRow[] {
     const stored = JSON.parse(
       localStorage.getItem(ORG_DEPARTMENT_OVERRIDE_KEY) ?? 'null',
     ) as OrgDepartmentRow[] | null
-    return Array.isArray(stored) && stored.length > 0 ? stored : defaultOrgDepartments
+    return Array.isArray(stored) && stored.length > 0
+      ? stored.map((department) => {
+          const seed = departmentSeedByName.get(department.name)
+          return {
+            ...department,
+            deptCode: department.deptCode ?? seed?.deptCode ?? department.id,
+            campusCode:
+              department.campusCode ??
+              seed?.campusCode ??
+              defaultCampusSeeds.find(
+                (campus) =>
+                  campus.name ===
+                  (department as OrgDepartmentRow & { campus?: string }).campus,
+              )?.campusCode ??
+              '',
+          }
+        })
+      : defaultOrgDepartments
   } catch {
     return defaultOrgDepartments
   }
@@ -4523,26 +4572,38 @@ const extraSystemUserSeeds: Array<
 ]
 
 export const systemUsers: SystemUserRow[] = [
-  ...users.map((user, index) => ({
-    id: user.id,
-    userNo: user.account,
-    name: user.name,
-    campus: campusByDept[user.deptName] ?? '总院区',
-    dept: user.deptName,
-    roles: user.roleName,
-    status: (user.status === 'active' ? '启用' : '停用') as SystemUserRow['status'],
-    lastLogin: index < 4 ? `2026-12-0${6 - index} 08:12:16` : '2026-11-28 16:08:42',
-  })),
-  ...extraSystemUserSeeds.map(([userNo, name, dept, roles, status], index) => ({
-    id: `system-user-${index + 1}`,
-    userNo,
-    name,
-    campus: campusByDept[dept] ?? '总院区',
-    dept,
-    roles,
-    status,
-    lastLogin: `2026-12-0${(index % 7) + 1} ${String(8 + (index % 9)).padStart(2, '0')}:${String(10 + index).padStart(2, '0')}:16`,
-  })),
+  ...users.map((user, index) => {
+    const department = departmentSeedByCode.get(user.deptCode)
+    const campusCode = department?.campusCode ?? ''
+    return {
+      id: user.id,
+      userNo: user.account,
+      name: user.name,
+      campusCode,
+      deptCode: user.deptCode,
+      campus: campusNameByCode.get(campusCode) ?? '未匹配组织',
+      dept: department?.name ?? user.deptName,
+      roles: user.roleName,
+      status: (user.status === 'active' ? '启用' : '停用') as SystemUserRow['status'],
+      lastLogin: index < 4 ? `2026-12-0${6 - index} 08:12:16` : '2026-11-28 16:08:42',
+    }
+  }),
+  ...extraSystemUserSeeds.map(([userNo, name, dept, roles, status], index) => {
+    const department = departmentSeedByName.get(dept)
+    const campusCode = department?.campusCode ?? ''
+    return {
+      id: `system-user-${index + 1}`,
+      userNo,
+      name,
+      campusCode,
+      deptCode: department?.deptCode ?? '',
+      campus: campusNameByCode.get(campusCode) ?? '未匹配组织',
+      dept: department?.name ?? '未匹配组织',
+      roles,
+      status,
+      lastLogin: `2026-12-0${(index % 7) + 1} ${String(8 + (index % 9)).padStart(2, '0')}:${String(10 + index).padStart(2, '0')}:16`,
+    }
+  }),
 ]
 
 export const auditLogs: AuditLogRow[] = [

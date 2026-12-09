@@ -1,6 +1,4 @@
 import {
-  ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   Download,
   FileText,
@@ -20,10 +18,10 @@ import {
   LoadingState,
   Modal,
   StatusTag,
+  TablePagination,
 } from '../components/ui'
 import { dataService } from '../services/dataService'
 import { formatDateTime } from '../services/dateTime'
-import { pageWindow } from '../services/pagination'
 import type { QcRule, RuleFeedbackRecord } from '../types'
 
 const RULE_STORAGE_KEY = 'qc_rule_catalog_v2'
@@ -107,59 +105,14 @@ function RulePagination({
   onPageChange: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
 }) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className="qc-table-footer">
-      <span>共 {total} 条</span>
-      <span className="right">
-        <select
-          className="select"
-          style={{ width: 92 }}
-          value={pageSize}
-          onChange={(event) => onPageSizeChange(Number(event.target.value))}
-          aria-label="每页条数"
-        >
-          <option value={10}>10条/页</option>
-          <option value={20}>20条/页</option>
-          <option value={50}>50条/页</option>
-        </select>
-        <span className="muted-text">
-          第 {page} / {pageCount} 页
-        </span>
-        <span className="page-numbers">
-          {pageWindow(page, pageCount).map((pageNumber) => (
-            <button
-              key={pageNumber}
-              className={`page-number ${page === pageNumber ? 'active' : ''}`}
-              type="button"
-              aria-label={`第${pageNumber}页`}
-              aria-current={page === pageNumber ? 'page' : undefined}
-              onClick={() => onPageChange(pageNumber)}
-            >
-              {pageNumber}
-            </button>
-          ))}
-        </span>
-        <button
-          className="icon-btn"
-          type="button"
-          disabled={page <= 1}
-          title={page <= 1 ? '已是第一页' : '上一页'}
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-        >
-          <ArrowLeft size={14} />
-        </button>
-        <button
-          className="icon-btn"
-          type="button"
-          disabled={page >= pageCount}
-          title={page >= pageCount ? '已是最后一页' : '下一页'}
-          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
-        >
-          <ArrowRight size={14} />
-        </button>
-      </span>
-    </div>
+    <TablePagination
+      total={total}
+      page={page}
+      pageSize={pageSize}
+      onPageChange={onPageChange}
+      onPageSizeChange={onPageSizeChange}
+    />
   )
 }
 
@@ -172,6 +125,7 @@ function buildPreviewRules(fileName: string, sourceRules: QcRule[]): QcRule[] {
     ...rule,
     id: `pdf-${Date.now()}-${index + 1}`,
     source,
+    enabled: false,
   }))
 }
 
@@ -255,7 +209,7 @@ export function RuleLibraryPage() {
   const [feedbackSearch, setFeedbackSearch] = useState('')
   const [feedbackSource, setFeedbackSource] = useState('all')
   const [feedbackPage, setFeedbackPage] = useState(1)
-  const [feedbackPageSize, setFeedbackPageSize] = useState(10)
+  const [feedbackPageSize, setFeedbackPageSize] = useState(20)
   const [feedbackExportOpen, setFeedbackExportOpen] = useState(false)
   const [feedbackExportFormat, setFeedbackExportFormat] = useState<'html' | 'csv'>(
     'html',
@@ -423,7 +377,7 @@ export function RuleLibraryPage() {
     feedbackExportFilters.dept === 'all' ? '全部科室' : feedbackExportFilters.dept
   const feedbackExportDoctorLabel =
     feedbackExportFilters.doctor === 'all'
-      ? '全部医师'
+      ? '全部医生'
       : feedbackExportFilters.doctor
   const feedbackExportSeverityLabel =
     feedbackExportFilters.severity === 'all'
@@ -522,6 +476,7 @@ export function RuleLibraryPage() {
     const header = [
       '反馈时间',
       '来源',
+      '就诊类型',
       '医生',
       '科室',
       '质控维度',
@@ -535,6 +490,7 @@ export function RuleLibraryPage() {
       return [
         record.time,
         record.source,
+        feedbackVisitType(record.lsh) === 'outpatient' ? '门诊' : '住院',
         record.doctorName,
         record.dept,
         rule?.dimension ?? record.title,
@@ -665,6 +621,7 @@ export function RuleLibraryPage() {
                   <tr>
                     <th>反馈时间</th>
                     <th>来源</th>
+                    <th>就诊类型</th>
                     <th>医生</th>
                     <th>科室</th>
                     <th>质控维度</th>
@@ -690,6 +647,11 @@ export function RuleLibraryPage() {
                         >
                           {record.source}
                         </span>
+                      </td>
+                      <td>
+                        {feedbackVisitType(record.lsh) === 'outpatient'
+                          ? '门诊'
+                          : '住院'}
                       </td>
                       <td>{record.doctorName}</td>
                       <td>{record.dept}</td>
@@ -752,7 +714,7 @@ export function RuleLibraryPage() {
         >
           <div className="detail-stack">
             <div className="form-field full">
-              <span>反馈来源</span>
+              <span>来源</span>
               <div className="segmented">
                 {[
                   { key: 'all' as const, label: '全部' },
@@ -804,7 +766,7 @@ export function RuleLibraryPage() {
               </div>
             </div>
             <div className="form-field full">
-              <span>统计周期</span>
+              <span>反馈时间</span>
               <div className="segmented">
                 {[
                   { key: 'today' as const, label: '今日' },
@@ -825,7 +787,6 @@ export function RuleLibraryPage() {
                 ))}
               </div>
               <div className="filter-date-range">
-                <span>日期</span>
                 <input
                   className="input"
                   type="date"
@@ -878,7 +839,7 @@ export function RuleLibraryPage() {
                 </select>
               </label>
               <label className="form-field">
-                <span>医师</span>
+                <span>医生</span>
                 <select
                   className="select"
                   value={feedbackExportFilters.doctor}
@@ -889,7 +850,7 @@ export function RuleLibraryPage() {
                     }))
                   }
                 >
-                  <option value="all">全部医师</option>
+                  <option value="all">全部医生</option>
                   {feedbackExportDoctors.map((item) => (
                     <option key={item} value={item}>
                       {item}
@@ -898,7 +859,7 @@ export function RuleLibraryPage() {
                 </select>
               </label>
               <label className="form-field">
-                <span>问题等级</span>
+                <span>等级</span>
                 <select
                   className="select"
                   value={feedbackExportFilters.severity}

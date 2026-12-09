@@ -5,7 +5,6 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   FileText,
@@ -42,11 +41,11 @@ import {
   LoadingState,
   Modal,
   StatusTag,
+  TablePagination,
 } from '../components/ui'
 import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { dataService } from '../services/dataService'
-import { pageWindow } from '../services/pagination'
 import {
   canRunDoctorQc,
   doctorStatusLabel,
@@ -395,7 +394,7 @@ interface VoiceRecord {
 }
 
 function defaultPatientPageSize() {
-  return window.matchMedia('(min-width: 1280px)').matches ? 20 : 10
+  return 20
 }
 
 function DoctorTablePagination({
@@ -411,59 +410,14 @@ function DoctorTablePagination({
   onPageChange: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
 }) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className="pagination">
-      <span>共 {total} 条</span>
-      <span className="right">
-        <select
-          className="select"
-          style={{ width: 92 }}
-          value={pageSize}
-          onChange={(event) => onPageSizeChange(Number(event.target.value))}
-          aria-label="每页条数"
-        >
-          <option value={10}>10条/页</option>
-          <option value={20}>20条/页</option>
-          <option value={50}>50条/页</option>
-        </select>
-        <span className="muted-text">
-          第 {page} / {pageCount} 页
-        </span>
-        <span className="page-numbers">
-          {pageWindow(page, pageCount).map((pageNumber) => (
-            <button
-              key={pageNumber}
-              className={`page-number ${page === pageNumber ? 'active' : ''}`}
-              type="button"
-              aria-label={`第${pageNumber}页`}
-              aria-current={page === pageNumber ? 'page' : undefined}
-              onClick={() => onPageChange(pageNumber)}
-            >
-              {pageNumber}
-            </button>
-          ))}
-        </span>
-        <button
-          className="icon-btn"
-          type="button"
-          disabled={page <= 1}
-          title={page <= 1 ? '已是第一页' : '上一页'}
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-        >
-          <ChevronLeft size={14} />
-        </button>
-        <button
-          className="icon-btn"
-          type="button"
-          disabled={page >= pageCount}
-          title={page >= pageCount ? '已是最后一页' : '下一页'}
-          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
-        >
-          <ChevronRight size={14} />
-        </button>
-      </span>
-    </div>
+    <TablePagination
+      total={total}
+      page={page}
+      pageSize={pageSize}
+      onPageChange={onPageChange}
+      onPageSizeChange={onPageSizeChange}
+    />
   )
 }
 
@@ -1340,69 +1294,15 @@ export function DoctorPatientsPage() {
                 </tbody>
               </table>
             </div>
-            <div className="pagination">
-              <span>共 {filtered.length} 条</span>
-              <span className="right">
-                <select
-                  className="select"
-                  style={{ width: 92 }}
-                  value={pagination.pageSize}
-                  onChange={(event) =>
-                    setPagination({ pageIndex: 0, pageSize: Number(event.target.value) })
-                  }
-                >
-                  <option value={10}>10条/页</option>
-                  <option value={20}>20条/页</option>
-                  <option value={50}>50条/页</option>
-                </select>
-                <span className="muted-text">
-                  第 {table.getState().pagination.pageIndex + 1} / {table.getPageCount()} 页
-                </span>
-                <span className="page-numbers">
-                  {pageWindow(
-                    table.getState().pagination.pageIndex + 1,
-                    table.getPageCount(),
-                  ).map((pageNumber) => (
-                    <button
-                      key={pageNumber}
-                      className={`page-number ${
-                        table.getState().pagination.pageIndex === pageNumber - 1
-                          ? 'active'
-                          : ''
-                      }`}
-                      type="button"
-                      aria-label={`第${pageNumber}页`}
-                      aria-current={
-                        table.getState().pagination.pageIndex === pageNumber - 1
-                          ? 'page'
-                          : undefined
-                      }
-                      onClick={() => table.setPageIndex(pageNumber - 1)}
-                    >
-                      {pageNumber}
-                    </button>
-                  ))}
-                </span>
-                <button
-                  className="icon-btn"
-                  type="button"
-                  disabled={!table.getCanPreviousPage()}
-                  title={!table.getCanPreviousPage() ? '已是第一页' : '上一页'}
-                  onClick={() => table.previousPage()}
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                <button
-                  className="icon-btn"
-                  type="button"
-                  disabled={!table.getCanNextPage()}
-                  title={!table.getCanNextPage() ? '已是最后一页' : '下一页'}
-                  onClick={() => table.nextPage()}
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </span>
-            </div>
+            <TablePagination
+              total={filtered.length}
+              page={table.getState().pagination.pageIndex + 1}
+              pageSize={pagination.pageSize}
+              onPageChange={(page) => table.setPageIndex(page - 1)}
+              onPageSizeChange={(pageSize) =>
+                setPagination({ pageIndex: 0, pageSize })
+              }
+            />
           </>
         )}
       </section>

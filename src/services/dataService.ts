@@ -6,6 +6,7 @@ import {
   getDocumentNodes,
   getOrgCampuses,
   getOrgDepartments,
+  getOrgSourceMode,
   getRolePermissions,
   loginLogs,
   menuPermissionRows,
@@ -20,6 +21,7 @@ import {
   ruleFeedbackRecords,
   roleRows,
   rules,
+  saveOrgSourceMode,
   scheduledRuns,
   scheduledTasks,
   systemUsers,
@@ -35,6 +37,7 @@ import type {
   OverviewGranularity,
   OrgCampusRow,
   OrgDepartmentRow,
+  OrganizationSourceMode,
   PatientVisit,
   PermissionCode,
   QcIssue,
@@ -90,7 +93,7 @@ const SCHEDULED_RUN_RECORD_OVERRIDE_KEY = 'qc_mock_scheduled_run_record_override
 const SYSTEM_USER_OVERRIDE_KEY = 'qc_mock_system_user_overrides_v1'
 const ROLE_OVERRIDE_KEY = 'qc_mock_roles_v1'
 
-type SystemUserOverride = Partial<Pick<SystemUserRow, 'roles' | 'status' | 'dept' | 'campus'>>
+type SystemUserOverride = Partial<Pick<SystemUserRow, 'roles' | 'status' | 'deptCode' | 'campusCode'>>
 
 const ROLE_NAME_MIGRATION: Record<string, string> = {
   '科室·住院医师': '住院医师',
@@ -124,6 +127,18 @@ function readSystemUserOverrides(): Record<string, SystemUserOverride> {
 
 function writeSystemUserOverrides(overrides: Record<string, SystemUserOverride>) {
   localStorage.setItem(SYSTEM_USER_OVERRIDE_KEY, JSON.stringify(overrides))
+}
+
+function resolveSystemUser(user: SystemUserRow): SystemUserRow {
+  const department = getOrgDepartments().find((item) => item.deptCode === user.deptCode)
+  const campusCode = department?.campusCode ?? user.campusCode
+  const campus = getOrgCampuses().find((item) => item.campusCode === campusCode)
+  return {
+    ...user,
+    campusCode,
+    dept: department?.name ?? '未匹配组织',
+    campus: campus?.name ?? '未匹配组织',
+  }
 }
 
 function readRoleOverrides(): RoleRow[] {
@@ -1386,6 +1401,37 @@ export const dataService = {
     })
   },
 
+  async getRectificationReviewCounts(): Promise<{
+    outpatient: number
+    inpatient: number
+  }> {
+    requireSession()
+    return simulate(() => {
+      const latestByLsh = new Map<string, RectificationMessage>()
+      applyMessageOverrides(rectificationMessages)
+        .slice()
+        .sort(
+          (a, b) =>
+            a.roundNo - b.roundNo || a.feedbackTime.localeCompare(b.feedbackTime),
+        )
+        .forEach((message) => latestByLsh.set(message.lsh, message))
+      const counts = { outpatient: 0, inpatient: 0 }
+      latestByLsh.forEach((message) => {
+        if (
+          message.status !== '已整改待复核' &&
+          message.status !== '已申诉待复核'
+        ) {
+          return
+        }
+        const visitType =
+          patientVisits.find((patient) => patient.lsh === message.lsh)?.visitType ??
+          (message.lsh.startsWith('MZ') ? 'outpatient' : 'inpatient')
+        counts[visitType] += 1
+      })
+      return counts
+    })
+  },
+
   async listPatientRounds(lsh: string): Promise<RectificationMessage[]> {
     const session = requireSession()
     return simulate(() => {
@@ -1806,7 +1852,9 @@ export const dataService = {
     requireSession()
     return simulate(() => {
       const overrides = readSystemUserOverrides()
-      return systemUsers.map((user) => ({ ...user, ...(overrides[user.id] ?? {}) }))
+      return systemUsers.map((user) =>
+        resolveSystemUser({ ...user, ...(overrides[user.id] ?? {}) }),
+      )
     })
   },
 
@@ -1938,6 +1986,24 @@ export const dataService = {
     return simulate(() => getOrgCampuses())
   },
 
+  async getOrganizationSourceMode(): Promise<OrganizationSourceMode> {
+    requireSession()
+    return simulate(() => getOrgSourceMode())
+  },
+
+  async saveOrganizationSourceMode(mode: OrganizationSourceMode): Promise<void> {
+    const session = requireSession()
+    return simulate(() => {
+      saveOrgSourceMode(mode)
+      appendAudit(
+        '切换组织来源模式',
+        mode === 'hospital_sync' ? '院方同步' : '本地配置',
+        session.user.name,
+        session.user.roleName,
+      )
+    })
+  },
+
   async saveOrgCampus(campus: OrgCampusRow) {
     const session = requireSession()
     return simulate(() => {
@@ -1947,25 +2013,6 @@ export const dataService = {
         ? current.map((item) => (item.id === campus.id ? campus : item))
         : [...current, campus]
       localStorage.setItem(ORG_CAMPUS_OVERRIDE_KEY, JSON.stringify(next))
-
-      if (previous && previous.name !== campus.name) {
-        const departments = getOrgDepartments().map((department) =>
-          department.campus === previous.name
-            ? { ...department, campus: campus.name }
-            : department,
-        )
-        localStorage.setItem(
-          ORG_DEPARTMENT_OVERRIDE_KEY,
-          JSON.stringify(departments),
-        )
-        const overrides = readSystemUserOverrides()
-        systemUsers.forEach((user) => {
-          const effectiveCampus = overrides[user.id]?.campus ?? user.campus
-          if (effectiveCampus !== previous.name) return
-          overrides[user.id] = { ...overrides[user.id], campus: campus.name }
-        })
-        writeSystemUserOverrides(overrides)
-      }
 
       appendAudit(
         previous ? '编辑院区' : '新增院区',
@@ -1983,7 +2030,7 @@ export const dataService = {
       const campus = getOrgCampuses().find((item) => item.id === campusId)
       if (!campus) throw new ApiError('ORG_CAMPUS_NOT_FOUND', '院区不存在')
       const departmentCount = getOrgDepartments().filter(
-        (department) => department.campus === campus.name,
+        (department) => department.campusCode === campus.campusCode,
       ).length
       if (departmentCount > 0) {
         throw new ApiError('ORG_CAMPUS_IN_USE', '该院区下仍有科室，不能删除')
@@ -2002,8 +2049,8 @@ export const dataService = {
       if (!department) throw new ApiError('ORG_DEPT_NOT_FOUND', '科室不存在')
       const overrides = readSystemUserOverrides()
       const userCount = systemUsers.filter((user) => {
-        const effectiveDept = overrides[user.id]?.dept ?? user.dept
-        return effectiveDept === department.name
+        const effectiveDeptCode = overrides[user.id]?.deptCode ?? user.deptCode
+        return effectiveDeptCode === department.deptCode
       }).length
       if (userCount > 0) {
         throw new ApiError('ORG_DEPT_IN_USE', '该科室下仍有用户，不能删除')
@@ -2012,7 +2059,7 @@ export const dataService = {
       localStorage.setItem(ORG_DEPARTMENT_OVERRIDE_KEY, JSON.stringify(next))
       appendAudit(
         '删除科室',
-        `${department.campus} / ${department.name}`,
+        `${department.campusCode} / ${department.name}`,
         session.user.name,
         session.user.roleName,
       )
@@ -2030,23 +2077,9 @@ export const dataService = {
         : [...current, department]
       localStorage.setItem(ORG_DEPARTMENT_OVERRIDE_KEY, JSON.stringify(next))
 
-      if (previous && (previous.name !== department.name || previous.campus !== department.campus)) {
-        const overrides = readSystemUserOverrides()
-        systemUsers.forEach((user) => {
-          const effectiveDept = overrides[user.id]?.dept ?? user.dept
-          if (effectiveDept !== previous.name) return
-          overrides[user.id] = {
-            ...overrides[user.id],
-            dept: department.name,
-            campus: department.campus,
-          }
-        })
-        writeSystemUserOverrides(overrides)
-      }
-
       appendAudit(
         previous ? '编辑科室' : '新增科室',
-        `${department.campus} / ${department.name}`,
+        `${department.campusCode} / ${department.name}`,
         session.user.name,
         session.user.roleName,
       )

@@ -1,12 +1,106 @@
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Inbox,
   LoaderCircle,
   RotateCcw,
   X,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+
+export function TablePagination({
+  total,
+  page,
+  pageSize,
+  selectedCount,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  total: number
+  page: number
+  pageSize: number
+  selectedCount?: number
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
+}) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
+  const safePage = Math.min(Math.max(1, page), pageCount)
+  const [jumpValue, setJumpValue] = useState(String(safePage))
+
+  useEffect(() => {
+    setJumpValue(String(safePage))
+  }, [safePage])
+
+  const commitJump = () => {
+    const next = Number(jumpValue)
+    if (!Number.isFinite(next)) {
+      setJumpValue(String(safePage))
+      return
+    }
+    onPageChange(Math.min(pageCount, Math.max(1, Math.trunc(next))))
+  }
+
+  return (
+    <div className="pagination qc-table-footer">
+      <span>共 {total} 条</span>
+      {selectedCount != null ? <span>已选 {selectedCount} 条</span> : null}
+      <span className="right">
+        <select
+          className="select"
+          style={{ width: 92 }}
+          value={pageSize}
+          onChange={(event) => onPageSizeChange(Number(event.target.value))}
+          aria-label="每页条数"
+        >
+          <option value={10}>10条/页</option>
+          <option value={20}>20条/页</option>
+          <option value={50}>50条/页</option>
+        </select>
+        <span className="muted-text">共 {pageCount} 页</span>
+        <form
+          className="page-jump"
+          onSubmit={(event) => {
+            event.preventDefault()
+            commitJump()
+          }}
+        >
+          <span>前往</span>
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label="跳转页码"
+            value={jumpValue}
+            onChange={(event) => setJumpValue(event.target.value.replace(/\D/g, ''))}
+            onBlur={commitJump}
+          />
+          <span>页</span>
+        </form>
+        <button
+          className="icon-btn"
+          type="button"
+          aria-label="上一页"
+          disabled={safePage <= 1}
+          title={safePage <= 1 ? '已是第一页' : '上一页'}
+          onClick={() => onPageChange(Math.max(1, safePage - 1))}
+        >
+          <ChevronLeft size={14} />
+        </button>
+        <button
+          className="icon-btn"
+          type="button"
+          aria-label="下一页"
+          disabled={safePage >= pageCount}
+          title={safePage >= pageCount ? '已是最后一页' : '下一页'}
+          onClick={() => onPageChange(Math.min(pageCount, safePage + 1))}
+        >
+          <ChevronRight size={14} />
+        </button>
+      </span>
+    </div>
+  )
+}
 
 export function StatusTag({ value }: { value: string }) {
   const className = (() => {
