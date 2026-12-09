@@ -852,10 +852,9 @@ export function RuleLibraryPage() {
                         className="strong"
                         title={feedbackRule?.dimension ?? record.title}
                         style={{
-                          maxWidth: 220,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          maxWidth: 240,
+                          whiteSpace: 'normal',
+                          wordBreak: 'break-word',
                         }}
                       >
                         {feedbackRule?.dimension ?? record.title}
@@ -869,9 +868,25 @@ export function RuleLibraryPage() {
                           {record.severity === 'high' ? '高危' : '需复核'}
                         </span>
                       </td>
-                      <td>{record.reason}</td>
+                      <td
+                        style={{
+                          maxWidth: 240,
+                          whiteSpace: 'normal',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {record.reason}
+                      </td>
                       <td>{record.ruleCode}</td>
-                      <td>{record.reviewNote ?? '-'}</td>
+                      <td
+                        style={{
+                          maxWidth: 200,
+                          whiteSpace: 'normal',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {record.reviewNote ?? '-'}
+                      </td>
                       <td>
                         <span
                           className={`tag ${

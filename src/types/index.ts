@@ -1,6 +1,7 @@
 export type RoleCode = string
 export type Workbench = 'doctor' | 'management'
 export type RoleScope = '医生工作台' | '质控管理工作台'
+export type RoleDataScope = 'all' | 'campus' | 'dept' | 'self'
 export type AuthChannel = 'sso' | 'embed'
 export type VisitScope = 'outpatient' | 'inpatient'
 
@@ -571,6 +572,7 @@ export interface RoleRow {
   roleNo: string
   name: string
   scope: RoleScope
+  dataScope: RoleDataScope
   description: string
   userCount: number
   status: '启用' | '停用'

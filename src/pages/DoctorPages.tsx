@@ -3931,7 +3931,7 @@ export function DoctorTasksPage() {
                           type="button"
                           onClick={() =>
                             navigate(
-                              `/doctor/records/${task.lsh}?panel=rectification&returnTo=${encodeURIComponent(
+                              `/doctor/records/${task.lsh}?returnTo=${encodeURIComponent(
                                 buildTaskReturnPath(task),
                               )}`,
                             )

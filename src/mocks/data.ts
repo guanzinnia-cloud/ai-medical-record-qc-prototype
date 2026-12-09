@@ -4720,6 +4720,7 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R01',
     name: '住院医师',
     scope: '医生工作台',
+    dataScope: 'self',
     description: '查看本人住院患者，负责病历书写、主动质控、整改与提交签名。',
     userCount: 196,
     status: '启用',
@@ -4729,6 +4730,7 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R02',
     name: '门诊接诊医师',
     scope: '医生工作台',
+    dataScope: 'self',
     description: '查看本人门诊患者，负责病历书写、主动质控、整改与提交签名。',
     userCount: 72,
     status: '启用',
@@ -4738,6 +4740,7 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R03',
     name: '质控主任',
     scope: '质控管理工作台',
+    dataScope: 'all',
     description: '负责质控总览、门诊/住院质控、批量任务、规则配置和系统管理。',
     userCount: 12,
     status: '启用',
@@ -4747,6 +4750,7 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R04',
     name: '病历质检员',
     scope: '质控管理工作台',
+    dataScope: 'all',
     description: '负责门诊/住院质控处理、定时批量任务和自主质控任务，不访问总览、规则与系统管理。',
     userCount: 6,
     status: '启用',
@@ -4756,6 +4760,7 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R05',
     name: '系统管理员',
     scope: '质控管理工作台',
+    dataScope: 'all',
     description: '同步院方用户与院区—科室组织，维护用户角色、启停状态和系统权限。',
     userCount: 3,
     status: '启用',
@@ -4763,6 +4768,78 @@ export const roleRows: RoleRow[] = [
 ]
 
 export const ROLE_OVERRIDE_KEY = 'qc_mock_roles_v1'
+export const SYSTEM_USER_OVERRIDE_KEY = 'qc_mock_system_user_overrides_v1'
+
+export type SystemUserOverride = Partial<
+  Pick<SystemUserRow, 'roles' | 'status' | 'deptCode' | 'campusCode'>
+>
+
+const LEGACY_ROLE_NAME_MIGRATION: Record<string, string> = {
+  '科室·住院医师': '住院医师',
+  '科室·门诊接诊医师': '门诊接诊医师',
+  '质控办·主任': '质控主任',
+  '病案室·病历质检员': '病历质检员',
+  '信息科·系统管理员': '系统管理员',
+}
+
+function normalizeLegacyRoleName(name: string) {
+  return LEGACY_ROLE_NAME_MIGRATION[name] ?? name
+}
+
+export function getConfiguredRoleRows(): RoleRow[] {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(ROLE_OVERRIDE_KEY) ?? 'null',
+    ) as RoleRow[] | null
+    if (Array.isArray(stored) && stored.length > 0) {
+      return stored.map((role) => ({
+        ...role,
+        name: normalizeLegacyRoleName(role.name),
+        dataScope:
+          role.dataScope ??
+          (role.scope === '医生工作台' ? 'self' : 'all'),
+      }))
+    }
+  } catch {
+    // Fall through to the seeded role list.
+  }
+  return roleRows
+}
+
+export function readSystemUserOverrides(): Record<string, SystemUserOverride> {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(SYSTEM_USER_OVERRIDE_KEY) ?? '{}',
+    ) as Record<string, SystemUserOverride>
+    return Object.fromEntries(
+      Object.entries(stored).map(([userId, override]) => [
+        userId,
+        override.roles
+          ? { ...override, roles: normalizeLegacyRoleName(override.roles) }
+          : override,
+      ]),
+    )
+  } catch {
+    return {}
+  }
+}
+
+export function resolveAuthUser(user: User): User {
+  const override = readSystemUserOverrides()[user.id]
+  if (!override) return user
+  const roleName = override.roles ?? user.roleName
+  const role = getConfiguredRoleRows().find((item) => item.name === roleName)
+  const deptCode = override.deptCode ?? user.deptCode
+  const department = getOrgDepartments().find((item) => item.deptCode === deptCode)
+  return {
+    ...user,
+    roleName,
+    roleCode: role?.code ?? user.roleCode,
+    deptCode,
+    deptName: department?.name ?? user.deptName,
+    status: override.status === '停用' ? 'disabled' : user.status,
+  }
+}
 
 export function getRoleStatus(roleCode: RoleCode): RoleRow['status'] {
   try {

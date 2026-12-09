@@ -30,6 +30,7 @@ import type {
   OrganizationSourceMode,
   PermissionCode,
   RoleCode,
+  RoleDataScope,
   RoleRow,
   RoleScope,
   SystemUserRow,
@@ -40,6 +41,13 @@ const sections = [
   { key: 'roles', label: '角色管理', icon: UserCog },
   { key: 'org', label: '组织管理', icon: Building2 },
 ] as const
+
+const dataScopeLabels: Record<RoleDataScope, string> = {
+  all: '全院',
+  campus: '本院区',
+  dept: '本科室',
+  self: '仅本人',
+}
 
 type SectionKey = (typeof sections)[number]['key']
 
@@ -132,10 +140,13 @@ export function SystemPage() {
   const [savedRolePermissionKeys, setSavedRolePermissionKeys] = useState<Set<string>>(
     new Set(),
   )
+  const [roleDataScope, setRoleDataScope] = useState<RoleDataScope>('self')
+  const [savedRoleDataScope, setSavedRoleDataScope] = useState<RoleDataScope>('self')
   const [roleEditing, setRoleEditing] = useState(false)
   const [rolePermissionLoading, setRolePermissionLoading] = useState(false)
   const [roleEditor, setRoleEditor] = useState<{
     scope: RoleScope
+    dataScope: RoleDataScope
     name: string
     description: string
     status: RoleRow['status']
@@ -295,6 +306,12 @@ export function SystemPage() {
     (campus) => campus.campusCode === orgCampusFilter,
   )
 
+  useEffect(() => {
+    const scope = selectedRole?.dataScope ?? 'self'
+    setRoleDataScope(scope)
+    setSavedRoleDataScope(scope)
+  }, [selectedRole?.dataScope, selectedRoleCode])
+
   const selectedRoleWorkbench =
     selectedRole?.scope === '医生工作台' ? 'doctor' : 'management'
 
@@ -329,6 +346,11 @@ export function SystemPage() {
 
   const roleNoByName = useMemo(
     () => new Map(roles.map((role) => [role.name, role.roleNo])),
+    [roles],
+  )
+
+  const roleScopeByName = useMemo(
+    () => new Map(roles.map((role) => [role.name, role.dataScope])),
     [roles],
   )
 
@@ -418,21 +440,32 @@ export function SystemPage() {
       push('不能移除当前角色自身的系统管理查看权限')
       return
     }
-    dataService
-      .saveRolePermissions(
-        selectedRoleCode,
-        Array.from(permissions) as PermissionCode[],
+    const scopeChanged = roleDataScope !== savedRoleDataScope
+    Promise.resolve()
+      .then(() =>
+        scopeChanged
+          ? dataService.saveRoleDataScope(selectedRoleCode, roleDataScope)
+          : undefined,
       )
+      .then((nextRoles) => {
+        if (nextRoles) setRoles(nextRoles)
+        return dataService.saveRolePermissions(
+          selectedRoleCode,
+          Array.from(permissions) as PermissionCode[],
+        )
+      })
       .then(() => {
         setSavedRolePermissionKeys(new Set(permissions))
+        setSavedRoleDataScope(roleDataScope)
         setRoleEditing(false)
-        push('角色权限已保存，重新登录后按新权限展示菜单')
+        push('角色权限与数据范围已保存，重新登录后生效')
       })
       .catch((reason) => push(reason instanceof Error ? reason.message : '保存失败'))
   }
 
   const cancelRolePermissionEdit = () => {
     setRolePermissionKeys(new Set(savedRolePermissionKeys))
+    setRoleDataScope(savedRoleDataScope)
     setRoleEditing(false)
   }
 
@@ -788,6 +821,7 @@ export function SystemPage() {
                             <th>姓名</th>
                             <th>科室</th>
                             <th>角色类型</th>
+                            <th>数据范围</th>
                             <th>最近登录</th>
                             <th>状态</th>
                             <th>操作</th>
@@ -808,6 +842,9 @@ export function SystemPage() {
                                 {roleNoByName.get(user.roles)
                                   ? `${roleNoByName.get(user.roles)} ${user.roles}`
                                   : user.roles}
+                              </td>
+                              <td>
+                                {dataScopeLabels[roleScopeByName.get(user.roles) ?? 'self']}
                               </td>
                               <td>{user.lastLogin}</td>
                               <td>
@@ -869,6 +906,8 @@ export function SystemPage() {
                           onClick={() =>
                             setRoleEditor({
                               scope: group.label,
+                              dataScope:
+                                group.label === '医生工作台' ? 'self' : 'all',
                               name: '',
                               description: '',
                               status: '启用',
@@ -931,6 +970,31 @@ export function SystemPage() {
                       </div>
                       <div className="system-role-meta">
                         <span>{selectedRole?.scope}</span>
+                        {roleEditing ? (
+                          <label className="system-role-scope-editor">
+                            <span>数据范围</span>
+                            <select
+                              className="select"
+                              value={roleDataScope}
+                              onChange={(event) =>
+                                setRoleDataScope(event.target.value as RoleDataScope)
+                              }
+                            >
+                              {(Object.keys(dataScopeLabels) as RoleDataScope[]).map(
+                                (scope) => (
+                                  <option key={scope} value={scope}>
+                                    {dataScopeLabels[scope]}
+                                  </option>
+                                ),
+                              )}
+                            </select>
+                          </label>
+                        ) : (
+                          <span>
+                            数据范围：
+                            {dataScopeLabels[selectedRole?.dataScope ?? 'all']}
+                          </span>
+                        )}
                         <span>
                           {users.filter((user) => user.roles === selectedRole?.name).length} 人
                         </span>
@@ -1367,6 +1431,14 @@ export function SystemPage() {
                 ))}
               </select>
             </label>
+            <div className="form-field">
+              <span>数据范围</span>
+              <div className="system-readonly-value">
+                {dataScopeLabels[
+                  roles.find((role) => role.name === bindRole)?.dataScope ?? 'self'
+                ]}
+              </div>
+            </div>
           </div>
         ) : null}
       </Modal>
@@ -1392,6 +1464,25 @@ export function SystemPage() {
               <span>所属工作台</span>
               <div className="system-readonly-value">{roleEditor.scope}</div>
             </div>
+            <label className="form-field full">
+              <span>数据范围</span>
+              <select
+                className="select"
+                value={roleEditor.dataScope}
+                onChange={(event) =>
+                  setRoleEditor({
+                    ...roleEditor,
+                    dataScope: event.target.value as RoleDataScope,
+                  })
+                }
+              >
+                {(Object.keys(dataScopeLabels) as RoleDataScope[]).map((scope) => (
+                  <option key={scope} value={scope}>
+                    {dataScopeLabels[scope]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="form-field full">
               <span>角色名称</span>
               <input

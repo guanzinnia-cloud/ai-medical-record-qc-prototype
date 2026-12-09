@@ -1,4 +1,4 @@
-import { buildSession, users } from '../mocks/data'
+import { buildSession, resolveAuthUser, users } from '../mocks/data'
 import { readScenario } from '../mocks/scenarios'
 import type { AuthSession, EmbedParams } from '../types'
 import { ApiError, simulate } from './apiClient'
@@ -28,7 +28,9 @@ function parseSession(raw: string | null): AuthSession | null {
       sessionStorage.removeItem(SESSION_KEY)
       return null
     }
-    const user = users.find((item) => item.id === session.user?.id)
+    const user = users
+      .map(resolveAuthUser)
+      .find((item) => item.id === session.user?.id)
     if (!user || user.status !== 'active' || !user.roleCode || !user.workbench) {
       return session
     }
@@ -54,9 +56,11 @@ export const authService = {
     return simulate(
       () => {
         const normalized = identity.trim()
-        const user = users.find(
-          (item) => item.id === normalized || item.account === normalized,
-        )
+        const user = users
+          .map(resolveAuthUser)
+          .find(
+            (item) => item.id === normalized || item.account === normalized,
+          )
         if (!user) {
           throw new ApiError('IDENTITY_NOT_FOUND', '账号ID不存在，请核对后重试')
         }
@@ -82,7 +86,9 @@ export const authService = {
       throw new ApiError('SSO_TICKET_INVALID', '认证票据无效，请重新登录')
     }
     const scenario = readScenario()
-    const user = users.find((item) => item.id === scenario.identityId) ?? users[0]
+    const user =
+      users.map(resolveAuthUser).find((item) => item.id === scenario.identityId) ??
+      resolveAuthUser(users[0])
     const session = createSession(user, 'sso')
     persistSession(session)
     return session
@@ -95,9 +101,14 @@ export const authService = {
         if (!identity || !params.etoken || params.etoken === 'invalid') {
           throw new ApiError('EMBED_INVALID', '入口参数校验失败，请从医院系统重新进入')
         }
-        const user = users.find(
-          (item) => item.id === identity || item.account === identity || item.name === identity,
-        )
+        const user = users
+          .map(resolveAuthUser)
+          .find(
+            (item) =>
+              item.id === identity ||
+              item.account === identity ||
+              item.name === identity,
+          )
         if (!user) {
           throw new ApiError('EMBED_INVALID', '账号信息不存在，请从医院系统重新进入')
         }

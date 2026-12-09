@@ -7,6 +7,7 @@ import {
   getOrgCampuses,
   getOrgDepartments,
   getOrgSourceMode,
+  getConfiguredRoleRows,
   getRolePermissions,
   loginLogs,
   menuPermissionRows,
@@ -19,14 +20,16 @@ import {
   rectificationMessages,
   ROLE_OVERRIDE_KEY,
   ROLE_PERMISSION_OVERRIDE_KEY,
+  readSystemUserOverrides,
   ruleFeedbackRecords,
-  roleRows,
   rules,
   saveOrgSourceMode,
   scheduledRuns,
   scheduledTasks,
   systemUsers,
+  SYSTEM_USER_OVERRIDE_KEY,
   templates,
+  type SystemUserOverride,
 } from '../mocks/data'
 import { readScenario } from '../mocks/scenarios'
 import type {
@@ -47,6 +50,7 @@ import type {
   QcTask,
   RectificationMessage,
   RoleCode,
+  RoleDataScope,
   RoleRow,
   RoleScope,
   RuleFeedbackRecord,
@@ -92,40 +96,6 @@ const SCHEDULED_TASK_OVERRIDE_KEY = 'qc_mock_scheduled_tasks_v1'
 const SCHEDULED_RUN_CREATED_KEY = 'qc_mock_scheduled_runs_created_v1'
 const SCHEDULED_RUN_OVERRIDE_KEY = 'qc_mock_scheduled_run_overrides_v1'
 const SCHEDULED_RUN_RECORD_OVERRIDE_KEY = 'qc_mock_scheduled_run_record_overrides_v1'
-const SYSTEM_USER_OVERRIDE_KEY = 'qc_mock_system_user_overrides_v1'
-
-type SystemUserOverride = Partial<Pick<SystemUserRow, 'roles' | 'status' | 'deptCode' | 'campusCode'>>
-
-const ROLE_NAME_MIGRATION: Record<string, string> = {
-  '科室·住院医师': '住院医师',
-  '科室·门诊接诊医师': '门诊接诊医师',
-  '质控办·主任': '质控主任',
-  '病案室·病历质检员': '病历质检员',
-  '信息科·系统管理员': '系统管理员',
-}
-
-function normalizeRoleName(name: string) {
-  return ROLE_NAME_MIGRATION[name] ?? name
-}
-
-function readSystemUserOverrides(): Record<string, SystemUserOverride> {
-  try {
-    const stored = JSON.parse(
-      localStorage.getItem(SYSTEM_USER_OVERRIDE_KEY) ?? '{}',
-    ) as Record<string, SystemUserOverride>
-    return Object.fromEntries(
-      Object.entries(stored).map(([userId, override]) => [
-        userId,
-        override.roles
-          ? { ...override, roles: normalizeRoleName(override.roles) }
-          : override,
-      ]),
-    )
-  } catch {
-    return {}
-  }
-}
-
 function writeSystemUserOverrides(overrides: Record<string, SystemUserOverride>) {
   localStorage.setItem(SYSTEM_USER_OVERRIDE_KEY, JSON.stringify(overrides))
 }
@@ -143,16 +113,7 @@ function resolveSystemUser(user: SystemUserRow): SystemUserRow {
 }
 
 function readRoleOverrides(): RoleRow[] {
-  try {
-    const stored = JSON.parse(
-      localStorage.getItem(ROLE_OVERRIDE_KEY) ?? 'null',
-    ) as RoleRow[] | null
-    return Array.isArray(stored) && stored.length > 0
-      ? stored.map((role) => ({ ...role, name: normalizeRoleName(role.name) }))
-      : roleRows
-  } catch {
-    return roleRows
-  }
+  return getConfiguredRoleRows()
 }
 
 function writeRoleOverrides(roles: RoleRow[]) {
@@ -1941,6 +1902,7 @@ export const dataService = {
       const overrides = readSystemUserOverrides()
       overrides[userId] = { ...overrides[userId], roles: roleName }
       writeSystemUserOverrides(overrides)
+      window.dispatchEvent(new Event('qc:users-changed'))
       appendAudit('分配用户角色', roleName, session.user.name, session.user.roleName)
       return { userId, roleName }
     })
@@ -1952,6 +1914,7 @@ export const dataService = {
       const overrides = readSystemUserOverrides()
       overrides[userId] = { ...overrides[userId], status }
       writeSystemUserOverrides(overrides)
+      window.dispatchEvent(new Event('qc:users-changed'))
       appendAudit(
         status === '启用' ? '启用用户' : '停用用户',
         userId,
@@ -1987,6 +1950,7 @@ export const dataService = {
   async createRole(input: {
     name: string
     scope: RoleScope
+    dataScope: RoleDataScope
     description: string
     status: RoleRow['status']
   }) {
@@ -2008,6 +1972,7 @@ export const dataService = {
         roleNo: `R${String(nextNumber).padStart(2, '0')}`,
         name,
         scope: input.scope,
+        dataScope: input.dataScope,
         description: input.description.trim(),
         userCount: 0,
         status: input.status,
@@ -2036,6 +2001,27 @@ export const dataService = {
       window.dispatchEvent(new Event('qc:roles-changed'))
       appendAudit(
         status === '启用' ? '启用角色' : '停用角色',
+        `${role.roleNo} ${role.name}`,
+        session.user.name,
+        session.user.roleName,
+      )
+      return next
+    })
+  },
+
+  async saveRoleDataScope(roleCode: RoleCode, dataScope: RoleDataScope) {
+    const session = requireSession()
+    return simulate(() => {
+      const current = readRoleOverrides()
+      const role = current.find((item) => item.code === roleCode)
+      if (!role) throw new ApiError('ROLE_NOT_FOUND', '角色不存在')
+      const next = current.map((item) =>
+        item.code === roleCode ? { ...item, dataScope } : item,
+      )
+      writeRoleOverrides(next)
+      window.dispatchEvent(new Event('qc:roles-changed'))
+      appendAudit(
+        '调整角色数据范围',
         `${role.roleNo} ${role.name}`,
         session.user.name,
         session.user.roleName,
