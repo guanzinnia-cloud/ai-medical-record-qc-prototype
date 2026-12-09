@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { useToast } from '../app/AppProviders'
+import { useAuth, useToast } from '../app/AppProviders'
 import { ErrorState, LoadingState, Modal, TablePagination } from '../components/ui'
 import { dataService } from '../services/dataService'
 import { formatDateTime } from '../services/dateTime'
@@ -88,7 +88,9 @@ function PageHeading({
 }
 
 export function QcOverviewPage() {
+  const { can } = useAuth()
   const { push } = useToast()
+  const canOperate = can('qc.overview.operate')
   const today = formatDateInput(new Date())
   const [rangePreset, setRangePreset] = useState<OverviewRangePreset>('7d')
   const [dateFrom, setDateFrom] = useState(() => shiftDate(today, -6))
@@ -233,6 +235,7 @@ export function QcOverviewPage() {
   }
 
   const openExport = (mode: ExportMode) => {
+    if (!canOperate) return
     setExportMode(mode)
     setExportFilters({ dateFrom, dateTo, visitType, dept, doctor })
     setExportRangePreset(rangePreset)
@@ -427,7 +430,7 @@ export function QcOverviewPage() {
   }
 
   const runExport = () => {
-    if (!exportData) return
+    if (!canOperate || !exportData) return
     if (exportMode === 'issues') {
       downloadCsv(
         `全部问题统计_${exportFilters.dateFrom}_${exportFilters.dateTo}.csv`,
@@ -465,6 +468,7 @@ export function QcOverviewPage() {
           <button
             className="btn"
             type="button"
+            disabled={!canOperate}
             onClick={() => openExport('report')}
           >
             <Download size={14} />
@@ -688,7 +692,7 @@ export function QcOverviewPage() {
               className="btn sm overview-panel-action"
               type="button"
               onClick={() => openExport('issues')}
-              disabled={data.issueRows.length === 0}
+              disabled={!canOperate || data.issueRows.length === 0}
             >
               <Download size={12} />
               下载全部问题统计
@@ -759,7 +763,7 @@ export function QcOverviewPage() {
             <button
               className="btn primary"
               type="button"
-              disabled={exportLoading || !exportData}
+              disabled={!canOperate || exportLoading || !exportData}
               onClick={runExport}
             >
               {exportMode === 'issues' ? '下载' : '导出'}

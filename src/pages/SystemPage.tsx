@@ -759,6 +759,7 @@ export function SystemPage() {
                       {roles.map((role) => (
                         <option key={role.code} value={role.name}>
                           {role.roleNo} {role.name}
+                          {role.status === '停用' ? '（已停用）' : ''}
                         </option>
                       ))}
                     </select>
@@ -1305,6 +1306,11 @@ export function SystemPage() {
               type="button"
               onClick={() => {
                 if (!bindTarget) return
+                const role = roles.find((item) => item.name === bindRole)
+                if (!role || role.status === '停用') {
+                  push('请选择已启用角色')
+                  return
+                }
                 dataService
                   .assignSystemUserRole(bindTarget.id, bindRole)
                   .then(() => {
@@ -1350,8 +1356,13 @@ export function SystemPage() {
                 onChange={(event) => setBindRole(event.target.value)}
               >
                 {roles.map((role) => (
-                  <option key={role.code} value={role.name}>
+                  <option
+                    key={role.code}
+                    value={role.name}
+                    disabled={role.status === '停用'}
+                  >
                     {role.roleNo} {role.name}
+                    {role.status === '停用' ? '（已停用）' : ''}
                   </option>
                 ))}
               </select>

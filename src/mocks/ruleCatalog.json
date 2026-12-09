@@ -9,7 +9,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0002",
@@ -21,7 +22,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0003",
@@ -33,7 +35,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0004",
@@ -45,7 +48,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0005",
@@ -57,7 +61,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0006",
@@ -69,7 +74,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0007",
@@ -81,7 +87,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0008",
@@ -93,7 +100,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0009",
@@ -105,7 +113,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0010",
@@ -117,7 +126,8 @@
     "score": "1",
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0011",
@@ -129,7 +139,8 @@
     "score": "1",
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0012",
@@ -141,7 +152,8 @@
     "score": "1",
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0013",
@@ -153,7 +165,8 @@
     "score": "1",
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0014",
@@ -165,7 +178,8 @@
     "score": "1",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0015",
@@ -177,7 +191,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0016",
@@ -189,7 +204,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0017",
@@ -201,7 +217,8 @@
     "score": "0.5",
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0018",
@@ -213,7 +230,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0019",
@@ -225,7 +243,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0020",
@@ -237,7 +256,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0021",
@@ -249,7 +269,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0022",
@@ -261,7 +282,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0023",
@@ -273,7 +295,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0024",
@@ -285,7 +308,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0025",
@@ -297,7 +321,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0026",
@@ -309,7 +334,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0027",
@@ -321,7 +347,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0028",
@@ -333,7 +360,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0029",
@@ -345,7 +373,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0030",
@@ -357,7 +386,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0031",
@@ -369,7 +399,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0032",
@@ -381,7 +412,8 @@
     "score": "0.2/项",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0033",
@@ -393,7 +425,8 @@
     "score": "20",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0034",
@@ -405,7 +438,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0035",
@@ -417,7 +451,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0036",
@@ -429,7 +464,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0037",
@@ -441,7 +477,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0038",
@@ -453,7 +490,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0039",
@@ -465,7 +503,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0040",
@@ -477,7 +516,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0041",
@@ -489,7 +529,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0042",
@@ -501,7 +542,8 @@
     "score": "3",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0043",
@@ -513,7 +555,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0044",
@@ -525,7 +568,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0045",
@@ -537,7 +581,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0046",
@@ -549,7 +594,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0047",
@@ -561,7 +607,8 @@
     "score": "1/项",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0048",
@@ -573,7 +620,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0049",
@@ -585,7 +633,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0050",
@@ -597,7 +646,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0051",
@@ -609,7 +659,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0052",
@@ -621,7 +672,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0053",
@@ -633,7 +685,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0054",
@@ -645,7 +698,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0055",
@@ -657,7 +711,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0056",
@@ -669,7 +724,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0057",
@@ -681,7 +737,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0058",
@@ -693,7 +750,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0059",
@@ -705,7 +763,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0060",
@@ -717,7 +776,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0061",
@@ -729,7 +789,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0062",
@@ -741,7 +802,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0063",
@@ -753,7 +815,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0064",
@@ -765,7 +828,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0065",
@@ -777,7 +841,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0066",
@@ -789,7 +854,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0067",
@@ -801,7 +867,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0068",
@@ -813,7 +880,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0069",
@@ -825,7 +893,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0070",
@@ -837,7 +906,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0071",
@@ -849,7 +919,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0072",
@@ -861,7 +932,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0073",
@@ -873,7 +945,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0074",
@@ -885,7 +958,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0075",
@@ -897,7 +971,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0076",
@@ -909,7 +984,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0077",
@@ -921,7 +997,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0078",
@@ -933,7 +1010,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0079",
@@ -945,7 +1023,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0080",
@@ -957,7 +1036,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0081",
@@ -969,7 +1049,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0082",
@@ -981,7 +1062,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0083",
@@ -993,7 +1075,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0084",
@@ -1005,7 +1088,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0085",
@@ -1017,7 +1101,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0086",
@@ -1029,7 +1114,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0087",
@@ -1041,7 +1127,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0088",
@@ -1053,7 +1140,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0089",
@@ -1065,7 +1153,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0090",
@@ -1077,7 +1166,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0091",
@@ -1089,7 +1179,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0092",
@@ -1101,7 +1192,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0093",
@@ -1113,7 +1205,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0094",
@@ -1125,7 +1218,8 @@
     "score": "20",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0095",
@@ -1137,7 +1231,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0096",
@@ -1149,7 +1244,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0097",
@@ -1161,7 +1257,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0098",
@@ -1173,7 +1270,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0099",
@@ -1185,7 +1283,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0100",
@@ -1197,7 +1296,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0101",
@@ -1209,7 +1309,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0102",
@@ -1221,7 +1322,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0103",
@@ -1233,7 +1335,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0104",
@@ -1245,7 +1348,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0105",
@@ -1257,7 +1361,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0106",
@@ -1269,7 +1374,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0107",
@@ -1281,7 +1387,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0108",
@@ -1293,7 +1400,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0109",
@@ -1305,7 +1413,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0110",
@@ -1317,7 +1426,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0111",
@@ -1329,7 +1439,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0112",
@@ -1341,7 +1452,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0113",
@@ -1353,7 +1465,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0114",
@@ -1365,7 +1478,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0115",
@@ -1377,7 +1491,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0116",
@@ -1389,7 +1504,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0117",
@@ -1401,7 +1517,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0118",
@@ -1413,7 +1530,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0119",
@@ -1425,7 +1543,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0120",
@@ -1437,7 +1556,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0121",
@@ -1449,7 +1569,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0122",
@@ -1461,7 +1582,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0123",
@@ -1473,7 +1595,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0124",
@@ -1485,7 +1608,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0125",
@@ -1497,7 +1621,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0126",
@@ -1509,7 +1634,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0127",
@@ -1521,7 +1647,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0128",
@@ -1533,7 +1660,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0129",
@@ -1545,7 +1673,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0130",
@@ -1557,7 +1686,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0131",
@@ -1569,7 +1699,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0132",
@@ -1581,7 +1712,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0133",
@@ -1593,7 +1725,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0134",
@@ -1605,7 +1738,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0135",
@@ -1617,7 +1751,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0139",
@@ -1629,7 +1764,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0140",
@@ -1641,7 +1777,8 @@
     "score": "3",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0141",
@@ -1653,7 +1790,8 @@
     "score": "3",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0142",
@@ -1665,7 +1803,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0143",
@@ -1677,7 +1816,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0144",
@@ -1689,7 +1829,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0145",
@@ -1701,7 +1842,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0146",
@@ -1713,7 +1855,8 @@
     "score": "1/项",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0147",
@@ -1725,7 +1868,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0148",
@@ -1737,7 +1881,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0149",
@@ -1749,7 +1894,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0150",
@@ -1761,7 +1907,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0151",
@@ -1773,7 +1920,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0152",
@@ -1785,7 +1933,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0153",
@@ -1797,7 +1946,8 @@
     "score": "1/项",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0154",
@@ -1809,7 +1959,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0155",
@@ -1821,7 +1972,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0156",
@@ -1833,7 +1985,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0157",
@@ -1845,7 +1998,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0158",
@@ -1857,7 +2011,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0159",
@@ -1869,7 +2024,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0160",
@@ -1881,7 +2037,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0161",
@@ -1893,7 +2050,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0162",
@@ -1905,7 +2063,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0163",
@@ -1917,7 +2076,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0164",
@@ -1929,7 +2089,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0165",
@@ -1941,7 +2102,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0166",
@@ -1953,7 +2115,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0167",
@@ -1965,7 +2128,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0168",
@@ -1977,7 +2141,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0169",
@@ -1989,7 +2154,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0170",
@@ -2001,7 +2167,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0171",
@@ -2013,7 +2180,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0172",
@@ -2025,7 +2193,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0173",
@@ -2037,7 +2206,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0174",
@@ -2049,7 +2219,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0175",
@@ -2061,7 +2232,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0176",
@@ -2073,7 +2245,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0177",
@@ -2085,7 +2258,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0178",
@@ -2097,7 +2271,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0179",
@@ -2109,7 +2284,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0180",
@@ -2121,7 +2297,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0181",
@@ -2133,7 +2310,8 @@
     "score": "4",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0182",
@@ -2145,7 +2323,8 @@
     "score": "3",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0183",
@@ -2157,7 +2336,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0184",
@@ -2169,7 +2349,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0185",
@@ -2181,7 +2362,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0186",
@@ -2193,7 +2375,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0187",
@@ -2205,7 +2388,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0188",
@@ -2217,7 +2401,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0189",
@@ -2229,7 +2414,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0190",
@@ -2241,7 +2427,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0191",
@@ -2253,7 +2440,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0192",
@@ -2265,7 +2453,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0193",
@@ -2277,7 +2466,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0194",
@@ -2289,7 +2479,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0195",
@@ -2301,7 +2492,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0196",
@@ -2313,7 +2505,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0197",
@@ -2325,7 +2518,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0198",
@@ -2337,7 +2531,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0199",
@@ -2349,7 +2544,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0200",
@@ -2361,7 +2557,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0201",
@@ -2373,7 +2570,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0202",
@@ -2385,7 +2583,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0203",
@@ -2397,7 +2596,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0204",
@@ -2409,7 +2609,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0205",
@@ -2421,7 +2622,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0206",
@@ -2433,7 +2635,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0207",
@@ -2445,7 +2648,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0209",
@@ -2457,7 +2661,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0210",
@@ -2469,7 +2674,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0211",
@@ -2481,7 +2687,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0212",
@@ -2493,7 +2700,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0213",
@@ -2505,7 +2713,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0214",
@@ -2517,7 +2726,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0215",
@@ -2529,7 +2739,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0216",
@@ -2541,7 +2752,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0217",
@@ -2553,7 +2765,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0218",
@@ -2565,7 +2778,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0219",
@@ -2577,7 +2791,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0220",
@@ -2589,7 +2804,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0221",
@@ -2601,7 +2817,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0222",
@@ -2613,7 +2830,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0223",
@@ -2625,7 +2843,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0224",
@@ -2637,7 +2856,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0225",
@@ -2649,7 +2869,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0226",
@@ -2661,7 +2882,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0227",
@@ -2673,7 +2895,8 @@
     "score": "0.5",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0228",
@@ -2685,7 +2908,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0229",
@@ -2697,7 +2921,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0230",
@@ -2709,7 +2934,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0231",
@@ -2721,7 +2947,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0232",
@@ -2733,7 +2960,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0233",
@@ -2745,7 +2973,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0234",
@@ -2757,7 +2986,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0235",
@@ -2769,7 +2999,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0236",
@@ -2781,7 +3012,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0237",
@@ -2793,7 +3025,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0238",
@@ -2805,7 +3038,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0239",
@@ -2817,7 +3051,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0240",
@@ -2829,7 +3064,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0241",
@@ -2841,7 +3077,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0242",
@@ -2853,7 +3090,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0243",
@@ -2865,7 +3103,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0244",
@@ -2877,7 +3116,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0245",
@@ -2889,7 +3129,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0246",
@@ -2901,7 +3142,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0247",
@@ -2913,7 +3155,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0248",
@@ -2925,7 +3168,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0249",
@@ -2937,7 +3181,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0250",
@@ -2949,7 +3194,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0251",
@@ -2961,7 +3207,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0252",
@@ -2973,7 +3220,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0253",
@@ -2985,7 +3233,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0254",
@@ -2997,7 +3246,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0255",
@@ -3009,7 +3259,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0256",
@@ -3021,7 +3272,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0257",
@@ -3033,7 +3285,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0258",
@@ -3045,7 +3298,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0259",
@@ -3057,7 +3311,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0260",
@@ -3069,7 +3324,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0261",
@@ -3081,7 +3337,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0262",
@@ -3093,7 +3350,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0263",
@@ -3105,7 +3363,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0264",
@@ -3117,7 +3376,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0265",
@@ -3129,7 +3389,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0266",
@@ -3141,7 +3402,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0267",
@@ -3153,7 +3415,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0268",
@@ -3165,7 +3428,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0269",
@@ -3177,7 +3441,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0270",
@@ -3189,7 +3454,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0271",
@@ -3201,7 +3467,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0272",
@@ -3213,7 +3480,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0273",
@@ -3225,7 +3493,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0274",
@@ -3237,7 +3506,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0275",
@@ -3249,7 +3519,8 @@
     "score": "3",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0276",
@@ -3261,7 +3532,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0277",
@@ -3273,7 +3545,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0278",
@@ -3285,7 +3558,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0279",
@@ -3297,7 +3571,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0280",
@@ -3309,7 +3584,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0281",
@@ -3321,7 +3597,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0282",
@@ -3333,7 +3610,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0283",
@@ -3345,7 +3623,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0284",
@@ -3357,7 +3636,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0285",
@@ -3369,7 +3649,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0286",
@@ -3381,7 +3662,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0287",
@@ -3393,7 +3675,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0288",
@@ -3405,7 +3688,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0289",
@@ -3417,7 +3701,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0290",
@@ -3429,7 +3714,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0291",
@@ -3441,7 +3727,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0292",
@@ -3453,7 +3740,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0293",
@@ -3465,7 +3753,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0294",
@@ -3477,7 +3766,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0295",
@@ -3489,7 +3779,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0296",
@@ -3501,7 +3792,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0297",
@@ -3513,7 +3805,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0298",
@@ -3525,7 +3818,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0299",
@@ -3537,7 +3831,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0300",
@@ -3549,7 +3844,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0301",
@@ -3561,7 +3857,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0302",
@@ -3573,7 +3870,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0303",
@@ -3585,7 +3883,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0304",
@@ -3597,7 +3896,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0305",
@@ -3609,7 +3909,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0306",
@@ -3621,7 +3922,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0307",
@@ -3633,7 +3935,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0308",
@@ -3645,7 +3948,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0309",
@@ -3657,7 +3961,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0310",
@@ -3669,7 +3974,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0311",
@@ -3681,7 +3987,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0312",
@@ -3693,7 +4000,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0313",
@@ -3705,7 +4013,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0314",
@@ -3717,7 +4026,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0315",
@@ -3729,7 +4039,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0316",
@@ -3741,7 +4052,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0317",
@@ -3753,7 +4065,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0318",
@@ -3765,7 +4078,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0319",
@@ -3777,7 +4091,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0320",
@@ -3789,7 +4104,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0321",
@@ -3801,7 +4117,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0322",
@@ -3813,7 +4130,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0323",
@@ -3825,7 +4143,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0324",
@@ -3837,7 +4156,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0325",
@@ -3849,7 +4169,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0326",
@@ -3861,7 +4182,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0327",
@@ -3873,7 +4195,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0328",
@@ -3885,7 +4208,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0329",
@@ -3897,7 +4221,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0330",
@@ -3909,7 +4234,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0331",
@@ -3921,7 +4247,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0332",
@@ -3933,7 +4260,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0333",
@@ -3945,7 +4273,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0334",
@@ -3957,7 +4286,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0335",
@@ -3969,7 +4299,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0336",
@@ -3981,7 +4312,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0337",
@@ -3993,7 +4325,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0338",
@@ -4005,7 +4338,8 @@
     "score": "1",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0339",
@@ -4017,7 +4351,8 @@
     "score": "1",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0340",
@@ -4029,7 +4364,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0341",
@@ -4041,7 +4377,8 @@
     "score": "1",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0342",
@@ -4053,7 +4390,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0343",
@@ -4065,7 +4403,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0344",
@@ -4077,7 +4416,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0345",
@@ -4089,7 +4429,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0346",
@@ -4101,7 +4442,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0347",
@@ -4113,7 +4455,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0348",
@@ -4125,7 +4468,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0349",
@@ -4137,7 +4481,8 @@
     "score": "1",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0350",
@@ -4149,7 +4494,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0351",
@@ -4161,7 +4507,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0352",
@@ -4173,7 +4520,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0353",
@@ -4185,7 +4533,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0354",
@@ -4197,7 +4546,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0355",
@@ -4209,7 +4559,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0356",
@@ -4221,7 +4572,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0357",
@@ -4233,7 +4585,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0358",
@@ -4245,7 +4598,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0359",
@@ -4257,7 +4611,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0360",
@@ -4269,7 +4624,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0361",
@@ -4281,7 +4637,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0362",
@@ -4293,7 +4650,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0363",
@@ -4305,7 +4663,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0364",
@@ -4317,7 +4676,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0365",
@@ -4329,7 +4689,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0366",
@@ -4341,7 +4702,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0367",
@@ -4353,7 +4715,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0368",
@@ -4365,7 +4728,8 @@
     "score": "3",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0369",
@@ -4377,7 +4741,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0370",
@@ -4389,7 +4754,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0371",
@@ -4401,7 +4767,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0372",
@@ -4413,7 +4780,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0373",
@@ -4425,7 +4793,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0374",
@@ -4437,7 +4806,8 @@
     "score": "1",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0375",
@@ -4449,7 +4819,8 @@
     "score": "1",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0376",
@@ -4461,7 +4832,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0377",
@@ -4473,7 +4845,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0378",
@@ -4485,7 +4858,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0379",
@@ -4497,7 +4871,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0380",
@@ -4509,7 +4884,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0381",
@@ -4521,7 +4897,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0382",
@@ -4533,7 +4910,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0383",
@@ -4545,7 +4923,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0384",
@@ -4557,7 +4936,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0385",
@@ -4569,7 +4949,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0386",
@@ -4581,7 +4962,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0387",
@@ -4593,7 +4975,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0388",
@@ -4605,7 +4988,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0389",
@@ -4617,7 +5001,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0391",
@@ -4629,7 +5014,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0392",
@@ -4641,7 +5027,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0393",
@@ -4653,7 +5040,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0394",
@@ -4665,7 +5053,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0395",
@@ -4677,7 +5066,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0396",
@@ -4689,7 +5079,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0397",
@@ -4701,7 +5092,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0398",
@@ -4713,7 +5105,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0399",
@@ -4725,7 +5118,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0400",
@@ -4737,7 +5131,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0401",
@@ -4749,7 +5144,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0402",
@@ -4761,7 +5157,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0403",
@@ -4773,7 +5170,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0404",
@@ -4785,7 +5183,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0405",
@@ -4797,7 +5196,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0406",
@@ -4809,7 +5209,8 @@
     "score": "0.5/项",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0407",
@@ -4821,7 +5222,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "XLS-0408",
@@ -4833,7 +5235,8 @@
     "score": "1",
     "executor": "H 程序优先＋必要语义",
     "source": "XLS标准细则",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36"
   },
   {
     "id": "DOCX-0003-1",
@@ -4845,7 +5248,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0003-2",
@@ -4857,7 +5261,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0004-1",
@@ -4869,7 +5274,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0005-1",
@@ -4881,7 +5287,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0006-1",
@@ -4893,7 +5300,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0007-1",
@@ -4905,7 +5313,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0008-1",
@@ -4917,7 +5326,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0009-1",
@@ -4929,7 +5339,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0010-1",
@@ -4941,7 +5352,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0011-1",
@@ -4953,7 +5365,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0012-1",
@@ -4965,7 +5378,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0015-1",
@@ -4977,7 +5391,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0017-1",
@@ -4989,7 +5404,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0019-1",
@@ -5001,7 +5417,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0021-1",
@@ -5013,7 +5430,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0022-1",
@@ -5025,7 +5443,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0023-1",
@@ -5037,7 +5456,8 @@
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0024-1",
@@ -5049,7 +5469,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0025-1",
@@ -5061,7 +5482,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0026-1",
@@ -5073,7 +5495,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0027-1",
@@ -5085,7 +5508,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0028-1",
@@ -5097,7 +5521,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0029-1",
@@ -5109,7 +5534,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0030-1",
@@ -5121,7 +5547,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0032-1",
@@ -5133,7 +5560,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0033-1",
@@ -5145,7 +5573,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0034-1",
@@ -5157,7 +5586,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0035-1",
@@ -5169,7 +5599,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0036-1",
@@ -5181,7 +5612,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0037-1",
@@ -5193,7 +5625,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0038-1",
@@ -5205,7 +5638,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0039-1",
@@ -5217,7 +5651,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0041-1",
@@ -5229,7 +5664,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0042-1",
@@ -5241,7 +5677,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0043-1",
@@ -5253,7 +5690,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0044-1",
@@ -5265,7 +5703,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0045-1",
@@ -5277,7 +5716,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0046-1",
@@ -5289,7 +5729,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0047-1",
@@ -5301,7 +5742,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0048-1",
@@ -5313,7 +5755,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0049-1",
@@ -5325,7 +5768,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0050-1",
@@ -5337,7 +5781,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0051-1",
@@ -5349,7 +5794,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0052-1",
@@ -5361,7 +5807,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0053-1",
@@ -5373,7 +5820,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0054-1",
@@ -5385,7 +5833,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0055-1",
@@ -5397,7 +5846,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0056-1",
@@ -5409,7 +5859,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0057-1",
@@ -5421,7 +5872,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0058-1",
@@ -5433,7 +5885,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0059-1",
@@ -5445,7 +5898,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0060-1",
@@ -5457,7 +5911,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0061-1",
@@ -5469,7 +5924,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0062-1",
@@ -5481,7 +5937,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0063-1",
@@ -5493,7 +5950,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0064-1",
@@ -5505,7 +5963,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0065-1",
@@ -5517,7 +5976,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0066-1",
@@ -5529,7 +5989,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0067-1",
@@ -5541,7 +6002,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0068-1",
@@ -5553,7 +6015,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0069-1",
@@ -5565,7 +6028,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0070-1",
@@ -5577,7 +6041,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0071-1",
@@ -5589,7 +6054,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0072-1",
@@ -5601,7 +6067,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0073-1",
@@ -5613,7 +6080,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0074-1",
@@ -5625,7 +6093,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0075-1",
@@ -5637,7 +6106,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0076-1",
@@ -5649,7 +6119,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "DOCX-0077-1",
@@ -5661,7 +6132,8 @@
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-02 15:40:18"
   },
   {
     "id": "XLS-0136",
@@ -5673,7 +6145,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409修订",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:25:44"
   },
   {
     "id": "XLS-0137",
@@ -5685,7 +6158,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409修订",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:25:44"
   },
   {
     "id": "XLS-0138",
@@ -5697,7 +6171,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "409修订",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:25:44"
   },
   {
     "id": "XLS-0208",
@@ -5709,7 +6184,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409修订",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:25:44"
   },
   {
     "id": "XLS-0390",
@@ -5721,7 +6197,8 @@
     "score": "0.5/页",
     "executor": "R 纯程序规则",
     "source": "409修订",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:25:44"
   },
   {
     "id": "NEW-0001",
@@ -5733,7 +6210,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0002",
@@ -5745,7 +6223,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0003",
@@ -5757,7 +6236,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0004",
@@ -5769,7 +6249,8 @@
     "score": "1/项",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0005",
@@ -5781,7 +6262,8 @@
     "score": "1/项",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0006",
@@ -5793,7 +6275,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0007",
@@ -5805,7 +6288,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0008",
@@ -5817,7 +6301,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0009",
@@ -5829,7 +6314,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0010",
@@ -5841,7 +6327,8 @@
     "score": "0.5",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0011",
@@ -5853,7 +6340,8 @@
     "score": "待确认（原文未标）",
     "executor": "M 临床语义模型",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0012",
@@ -5865,7 +6353,8 @@
     "score": "0.5",
     "executor": "M 临床语义模型",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0013",
@@ -5877,7 +6366,8 @@
     "score": "0.5/项",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0014",
@@ -5889,7 +6379,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0015",
@@ -5901,7 +6392,8 @@
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0016",
@@ -5913,7 +6405,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0017",
@@ -5925,7 +6418,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0018",
@@ -5937,7 +6431,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0019",
@@ -5949,7 +6444,8 @@
     "score": "5",
     "executor": "M 临床语义模型",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0020",
@@ -5961,7 +6457,8 @@
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0021",
@@ -5973,7 +6470,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0022",
@@ -5985,7 +6483,8 @@
     "score": "1/项",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0023",
@@ -5997,7 +6496,8 @@
     "score": "1/项",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0024",
@@ -6009,7 +6509,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0025",
@@ -6021,7 +6522,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0026",
@@ -6033,7 +6535,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0027",
@@ -6045,7 +6548,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0028",
@@ -6057,7 +6561,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0029",
@@ -6069,7 +6574,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0030",
@@ -6081,7 +6587,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0031",
@@ -6093,7 +6600,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0032",
@@ -6105,7 +6613,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0033",
@@ -6117,7 +6626,8 @@
     "score": "0.5",
     "executor": "M 临床语义模型",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0034",
@@ -6129,7 +6639,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0035",
@@ -6141,7 +6652,8 @@
     "score": "10",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0036",
@@ -6153,7 +6665,8 @@
     "score": "待确认（原文未标）",
     "executor": "M 临床语义模型",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0037",
@@ -6165,7 +6678,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0038",
@@ -6177,7 +6691,8 @@
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0039",
@@ -6189,7 +6704,8 @@
     "score": "待确认（原文未标）",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0040",
@@ -6201,7 +6717,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0041",
@@ -6213,7 +6730,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0042",
@@ -6225,7 +6743,8 @@
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0043",
@@ -6237,7 +6756,8 @@
     "score": "2/份",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0044",
@@ -6249,7 +6769,8 @@
     "score": "0.2/页",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   },
   {
     "id": "NEW-0045",
@@ -6261,6 +6782,7 @@
     "score": "2/处",
     "executor": "R 纯程序规则",
     "source": "409新增",
-    "enabled": true
+    "enabled": true,
+    "importedAt": "2026-12-06 10:26:12"
   }
 ]

@@ -9,6 +9,17 @@ function persistSession(session: AuthSession) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
 }
 
+function createSession(user: (typeof users)[number], channel: AuthSession['channel']) {
+  try {
+    return buildSession(user, channel)
+  } catch (reason) {
+    if (reason instanceof Error && reason.message === 'ROLE_DISABLED') {
+      throw new ApiError('ROLE_DISABLED', '该角色已停用，请联系系统管理员')
+    }
+    throw reason
+  }
+}
+
 function parseSession(raw: string | null): AuthSession | null {
   if (!raw) return null
   try {
@@ -21,7 +32,7 @@ function parseSession(raw: string | null): AuthSession | null {
     if (!user || user.status !== 'active' || !user.roleCode || !user.workbench) {
       return session
     }
-    const refreshed = buildSession(user, session.channel)
+    const refreshed = createSession(user, session.channel)
     return {
       ...session,
       user: refreshed.user,
@@ -58,7 +69,7 @@ export const authService = {
         if (!user.roleCode || !user.workbench) {
           throw new ApiError('NO_ROLE', '当前账号无有效业务角色，请联系系统管理员')
         }
-        const session = buildSession(user, 'sso')
+        const session = createSession(user, 'sso')
         persistSession(session)
         return session
       },
@@ -72,7 +83,7 @@ export const authService = {
     }
     const scenario = readScenario()
     const user = users.find((item) => item.id === scenario.identityId) ?? users[0]
-    const session = buildSession(user, 'sso')
+    const session = createSession(user, 'sso')
     persistSession(session)
     return session
   },
@@ -93,7 +104,7 @@ export const authService = {
         if (user.workbench !== 'doctor') {
           throw new ApiError('ROLE_MISMATCH', '当前账号与嵌入入口不匹配')
         }
-        const session = buildSession(user, 'embed')
+        const session = createSession(user, 'embed')
         persistSession(session)
         return session
       },

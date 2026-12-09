@@ -29,6 +29,8 @@ const RULE_STORAGE_KEY = 'qc_rule_catalog_v2'
 type ParseState = 'idle' | 'parsing' | 'preview'
 type FeedbackRangePreset = 'today' | '7d' | '30d' | 'custom'
 type FeedbackVisitType = 'all' | 'outpatient' | 'inpatient'
+type FeedbackProcessFilter = 'all' | 'processed' | 'unprocessed'
+type RuleSort = 'imported_desc' | 'score_desc' | 'score_asc'
 
 interface FeedbackExportFilters {
   dateFrom: string
@@ -38,6 +40,7 @@ interface FeedbackExportFilters {
   dept: string
   doctor: string
   severity: 'all' | RuleFeedbackRecord['severity']
+  processed: FeedbackProcessFilter
 }
 
 const buildSteps = [
@@ -49,14 +52,33 @@ const buildSteps = [
   '构建规则卡',
 ]
 
+const RULE_SOURCE_IMPORT_TIME: Record<string, string> = {
+  XLS标准细则: '2026-11-28 09:12:36',
+  DOCX质控维度: '2026-12-02 15:40:18',
+  '409修订': '2026-12-06 10:25:44',
+  '409新增': '2026-12-06 10:26:12',
+}
+
+function normalizeRule(rule: QcRule): QcRule {
+  return {
+    ...rule,
+    importedAt:
+      rule.importedAt ??
+      RULE_SOURCE_IMPORT_TIME[rule.source] ??
+      '2026-12-06 10:26:12',
+  }
+}
+
 function readSavedRules(fallback: QcRule[]) {
   try {
     const stored = window.localStorage.getItem(RULE_STORAGE_KEY)
-    if (!stored) return fallback
+    if (!stored) return fallback.map(normalizeRule)
     const parsed = JSON.parse(stored) as QcRule[]
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback
+    return Array.isArray(parsed) && parsed.length > 0
+      ? parsed.map(normalizeRule)
+      : fallback.map(normalizeRule)
   } catch {
-    return fallback
+    return fallback.map(normalizeRule)
   }
 }
 
@@ -140,14 +162,6 @@ function previewRequiredComplete(rule: QcRule) {
   )
 }
 
-function displaySourceName(source: string) {
-  const clean = source
-    .split('_X-Amz-')[0]
-    .split('?')[0]
-    .replace(/\.(pdf|docx?|xlsx?)$/i, '')
-  return clean.length > 20 ? '导入规则' : clean
-}
-
 function formatDateInput(value: Date) {
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
@@ -165,13 +179,13 @@ function feedbackVisitType(lsh: string): FeedbackVisitType {
   return 'all'
 }
 
-function escapeHtml(value: string | number) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+function ruleScoreValue(rule: QcRule) {
+  const value = Number.parseFloat(rule.score)
+  return Number.isFinite(value) ? value : 0
+}
+
+function withCurrentValue(values: string[], current: string) {
+  return current && !values.includes(current) ? [current, ...values] : values
 }
 
 function downloadCsv(filename: string, rows: Array<Array<string | number>>) {
@@ -202,18 +216,26 @@ export function RuleLibraryPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [recordTypeFilter, setRecordTypeFilter] = useState('all')
   const [moduleFilter, setModuleFilter] = useState('all')
   const [executorFilter, setExecutorFilter] = useState('all')
+  const [sortBy, setSortBy] = useState<RuleSort>('imported_desc')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [feedbackSearch, setFeedbackSearch] = useState('')
   const [feedbackSource, setFeedbackSource] = useState('all')
+  const [feedbackVisitTypeFilter, setFeedbackVisitTypeFilter] =
+    useState<FeedbackVisitType>('all')
+  const [feedbackDeptFilter, setFeedbackDeptFilter] = useState('all')
+  const [feedbackProcessFilter, setFeedbackProcessFilter] =
+    useState<FeedbackProcessFilter>('all')
+  const [feedbackBatchMode, setFeedbackBatchMode] = useState(false)
+  const [feedbackSelected, setFeedbackSelected] = useState<string[]>([])
+  const [feedbackProcessConfirmOpen, setFeedbackProcessConfirmOpen] =
+    useState(false)
   const [feedbackPage, setFeedbackPage] = useState(1)
   const [feedbackPageSize, setFeedbackPageSize] = useState(20)
   const [feedbackExportOpen, setFeedbackExportOpen] = useState(false)
-  const [feedbackExportFormat, setFeedbackExportFormat] = useState<'html' | 'csv'>(
-    'html',
-  )
   const [feedbackExportRangePreset, setFeedbackExportRangePreset] =
     useState<FeedbackRangePreset>('7d')
   const [feedbackExportFilters, setFeedbackExportFilters] =
@@ -225,6 +247,7 @@ export function RuleLibraryPage() {
       dept: 'all',
       doctor: 'all',
       severity: 'all',
+      processed: 'all',
     }))
   const [importOpen, setImportOpen] = useState(false)
   const [importFile, setImportFile] = useState<File | null>(null)
@@ -269,33 +292,63 @@ export function RuleLibraryPage() {
     () => Array.from(new Set(rules.map((rule) => rule.module))),
     [rules],
   )
+  const recordTypes = useMemo(
+    () => Array.from(new Set(rules.map((rule) => rule.recordType))),
+    [rules],
+  )
   const executors = useMemo(
     () => Array.from(new Set(rules.map((rule) => rule.executor))),
     [rules],
   )
+  const businessEvents = useMemo(
+    () =>
+      Array.from(
+        new Set(rules.map((rule) => rule.businessEvent).filter(Boolean)),
+      ) as string[],
+    [rules],
+  )
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase()
-    return rules.filter(
-      (rule) =>
-        (!keyword ||
-          rule.dimension.toLowerCase().includes(keyword) ||
-          rule.ruleCode.toLowerCase().includes(keyword)) &&
-        (moduleFilter === 'all' || rule.module === moduleFilter) &&
-        (executorFilter === 'all' || rule.executor === executorFilter),
-    )
-  }, [executorFilter, moduleFilter, rules, search])
+    return rules
+      .filter(
+        (rule) =>
+          (!keyword ||
+            rule.dimension.toLowerCase().includes(keyword) ||
+            rule.ruleCode.toLowerCase().includes(keyword)) &&
+          (recordTypeFilter === 'all' ||
+            rule.recordType === recordTypeFilter) &&
+          (moduleFilter === 'all' || rule.module === moduleFilter) &&
+          (executorFilter === 'all' || rule.executor === executorFilter),
+      )
+      .sort((a, b) => {
+        if (sortBy === 'score_desc') {
+          return (
+            ruleScoreValue(b) - ruleScoreValue(a) ||
+            a.ruleCode.localeCompare(b.ruleCode)
+          )
+        }
+        if (sortBy === 'score_asc') {
+          return (
+            ruleScoreValue(a) - ruleScoreValue(b) ||
+            a.ruleCode.localeCompare(b.ruleCode)
+          )
+        }
+        return (
+          (b.importedAt ?? '').localeCompare(a.importedAt ?? '') ||
+          a.ruleCode.localeCompare(b.ruleCode)
+        )
+      })
+  }, [
+    executorFilter,
+    moduleFilter,
+    recordTypeFilter,
+    rules,
+    search,
+    sortBy,
+  ])
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const safePage = Math.min(page, pageCount)
   const pagedRules = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
-  const sourceTotals = useMemo(
-    () =>
-      filtered.reduce<Record<string, number>>((result, rule) => {
-        result[rule.source] = (result[rule.source] ?? 0) + 1
-        return result
-      }, {}),
-    [filtered],
-  )
-
   const filteredFeedback = useMemo(() => {
     const keyword = feedbackSearch.trim().toLowerCase()
     return feedback.filter(
@@ -305,9 +358,23 @@ export function RuleLibraryPage() {
           record.doctorName.toLowerCase().includes(keyword) ||
           record.lsh.toLowerCase().includes(keyword) ||
           record.ruleCode.toLowerCase().includes(keyword)) &&
-        (feedbackSource === 'all' || record.source === feedbackSource),
+        (feedbackSource === 'all' || record.source === feedbackSource) &&
+        (feedbackVisitTypeFilter === 'all' ||
+          feedbackVisitType(record.lsh) === feedbackVisitTypeFilter) &&
+        (feedbackDeptFilter === 'all' || record.dept === feedbackDeptFilter) &&
+        (feedbackProcessFilter === 'all' ||
+          (feedbackProcessFilter === 'processed'
+            ? Boolean(record.processed)
+            : !record.processed)),
     )
-  }, [feedback, feedbackSearch, feedbackSource])
+  }, [
+    feedback,
+    feedbackDeptFilter,
+    feedbackProcessFilter,
+    feedbackSearch,
+    feedbackSource,
+    feedbackVisitTypeFilter,
+  ])
   const feedbackPageCount = Math.max(
     1,
     Math.ceil(filteredFeedback.length / feedbackPageSize),
@@ -316,6 +383,10 @@ export function RuleLibraryPage() {
   const pagedFeedback = filteredFeedback.slice(
     (safeFeedbackPage - 1) * feedbackPageSize,
     safeFeedbackPage * feedbackPageSize,
+  )
+  const feedbackDepts = useMemo(
+    () => Array.from(new Set(feedback.map((record) => record.dept))),
+    [feedback],
   )
   const feedbackExportRows = useMemo(
     () =>
@@ -333,7 +404,11 @@ export function RuleLibraryPage() {
           (feedbackExportFilters.doctor === 'all' ||
             record.doctorName === feedbackExportFilters.doctor) &&
           (feedbackExportFilters.severity === 'all' ||
-            record.severity === feedbackExportFilters.severity)
+            record.severity === feedbackExportFilters.severity) &&
+          (feedbackExportFilters.processed === 'all' ||
+            (feedbackExportFilters.processed === 'processed'
+              ? Boolean(record.processed)
+              : !record.processed))
         )
       }),
     [feedback, feedbackExportFilters],
@@ -385,6 +460,12 @@ export function RuleLibraryPage() {
       : feedbackExportFilters.severity === 'high'
         ? '高危'
         : '需复核'
+  const feedbackExportProcessLabel =
+    feedbackExportFilters.processed === 'all'
+      ? '全部处理状态'
+      : feedbackExportFilters.processed === 'processed'
+        ? '已处理'
+        : '未处理'
 
   const resetImport = () => {
     if (parseTimer.current != null) window.clearTimeout(parseTimer.current)
@@ -451,8 +532,9 @@ export function RuleLibraryPage() {
     if (!importFile || parsedRules.length === 0) return
     if (parsedRules.some((rule) => !previewRequiredComplete(rule))) return
     const source = importFile.name.replace(/\.pdf$/i, '')
+    const importedAt = formatDateTime()
     const nextRules = [
-      ...parsedRules.map((rule) => ({ ...rule, source })),
+      ...parsedRules.map((rule) => ({ ...rule, source, importedAt })),
       ...rules.filter((rule) => rule.source !== source),
     ]
     updateRules(nextRules)
@@ -475,6 +557,7 @@ export function RuleLibraryPage() {
     if (feedbackExportRows.length === 0) return
     const header = [
       '反馈时间',
+      '流水号',
       '来源',
       '就诊类型',
       '医生',
@@ -484,11 +567,13 @@ export function RuleLibraryPage() {
       '申诉说明',
       '关联规则',
       '复核意见',
+      '处理状态',
     ]
     const rows = feedbackExportRows.map((record) => {
       const rule = rules.find((item) => item.ruleCode === record.ruleCode)
       return [
         record.time,
+        record.lsh,
         record.source,
         feedbackVisitType(record.lsh) === 'outpatient' ? '门诊' : '住院',
         record.doctorName,
@@ -498,36 +583,48 @@ export function RuleLibraryPage() {
         record.reason,
         record.ruleCode,
         record.reviewNote ?? '-',
+        record.processed ? '已处理' : '未处理',
       ]
     })
-    const scope = `${feedbackExportRangeLabel} · ${feedbackExportSourceLabel} · ${feedbackExportVisitTypeLabel} · ${feedbackExportDeptLabel} · ${feedbackExportDoctorLabel} · ${feedbackExportSeverityLabel}`
-    if (feedbackExportFormat === 'csv') {
-      downloadCsv(`规则反馈_${today}.csv`, [header, ...rows])
-    } else {
-      const tableRows = rows
-        .map(
-          (row) =>
-            `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`,
-        )
-        .join('')
-      const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>规则反馈</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:32px;color:#1f2329}h1{font-size:22px;margin:0 0 6px}p{color:#666;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:12px}th,td{padding:8px 10px;border-bottom:1px solid #e9edf3;text-align:left;vertical-align:top}th{background:#f5f7fa}</style></head><body><h1>AI病历质控系统 · 规则反馈</h1><p>导出范围：${escapeHtml(scope)} · 共 ${feedbackExportRows.length} 条 · 导出时间：${formatDateTime()}</p><table><thead><tr>${header.map((item) => `<th>${escapeHtml(item)}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></body></html>`
-      const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `规则反馈_${today}.html`
-      anchor.click()
-      URL.revokeObjectURL(url)
-    }
+    downloadCsv(`规则反馈_${today}.csv`, [header, ...rows])
     push(`已导出 ${feedbackExportRows.length} 条规则反馈`)
     setFeedbackExportOpen(false)
+  }
+
+  const markFeedbackProcessed = () => {
+    if (feedbackSelected.length === 0) return
+    const ids = [...feedbackSelected]
+    void dataService
+      .markRuleFeedbackProcessed(ids)
+      .then((next) => {
+        setFeedback(next)
+        setFeedbackSelected([])
+        setFeedbackProcessConfirmOpen(false)
+        setFeedbackBatchMode(false)
+        push(`已将 ${ids.length} 条规则反馈标记为已处理`)
+      })
+      .catch((reason) =>
+        push(reason instanceof Error ? reason.message : '标记失败'),
+      )
+  }
+
+  const openFeedbackExport = () => {
+    setFeedbackExportFilters((current) => ({
+      ...current,
+      source: feedbackSource as FeedbackExportFilters['source'],
+      visitType: feedbackVisitTypeFilter,
+      dept: feedbackDeptFilter,
+      doctor: 'all',
+      severity: 'all',
+      processed: feedbackProcessFilter,
+    }))
+    setFeedbackExportOpen(true)
   }
 
   if (loading) return <LoadingState label="正在加载质控规则" />
   if (error) return <ErrorState description={error} onRetry={load} />
 
   const enabledCount = rules.filter((rule) => rule.enabled).length
-  const sourceCount = new Set(rules.map((rule) => rule.source)).size
   const selfFeedbackCount = feedback.filter(
     (record) => record.source === '自主质控',
   ).length
@@ -578,7 +675,7 @@ export function RuleLibraryPage() {
               <Search size={15} />
               <input
                 className="input"
-                placeholder="质控维度 / 医生 / 流水号 / 规则编号"
+                placeholder="流水号 / 医生 / 质控维度 / 规则编号"
                 value={feedbackSearch}
                 onChange={(event) => {
                   setFeedbackSearch(event.target.value)
@@ -598,18 +695,100 @@ export function RuleLibraryPage() {
               <option value="自主质控">自主质控</option>
               <option value="整改申诉">整改申诉</option>
             </select>
-            <span className="muted-text" style={{ marginLeft: 'auto' }}>
+            <select
+              className="select"
+              value={feedbackVisitTypeFilter}
+              onChange={(event) => {
+                setFeedbackVisitTypeFilter(
+                  event.target.value as FeedbackVisitType,
+                )
+                setFeedbackPage(1)
+              }}
+            >
+              <option value="all">全部门诊/住院</option>
+              <option value="outpatient">门诊</option>
+              <option value="inpatient">住院</option>
+            </select>
+            <select
+              className="select"
+              value={feedbackDeptFilter}
+              onChange={(event) => {
+                setFeedbackDeptFilter(event.target.value)
+                setFeedbackPage(1)
+              }}
+            >
+              <option value="all">全部科室</option>
+              {feedbackDepts.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
+            <select
+              className="select"
+              value={feedbackProcessFilter}
+              onChange={(event) => {
+                setFeedbackProcessFilter(
+                  event.target.value as FeedbackProcessFilter,
+                )
+                setFeedbackPage(1)
+              }}
+            >
+              <option value="all">全部处理状态</option>
+              <option value="unprocessed">未处理</option>
+              <option value="processed">已处理</option>
+            </select>
+            <button
+              className={`btn primary sm ${feedbackBatchMode ? 'is-active' : ''}`}
+              type="button"
+              style={{ marginLeft: 'auto' }}
+              disabled={!canOperate}
+              onClick={() => {
+                setFeedbackBatchMode((current) => !current)
+                setFeedbackSelected([])
+              }}
+            >
+              批量处理
+            </button>
+            <span className="muted-text">
               共 {filteredFeedback.length} 条反馈
             </span>
             <button
               className="btn"
               type="button"
-              onClick={() => setFeedbackExportOpen(true)}
+              onClick={openFeedbackExport}
             >
               <Download size={14} />
-              导出规则反馈
+              导出规则反馈报表
             </button>
           </div>
+          {feedbackBatchMode ? (
+            <div className="patient-selection-bar is-active">
+              <strong>已选 {feedbackSelected.length} 条反馈</strong>
+              <div className="selection-actions">
+                <button
+                  className="btn sm"
+                  type="button"
+                  disabled={feedbackSelected.length === 0}
+                  onClick={() => setFeedbackProcessConfirmOpen(true)}
+                >
+                  <CheckCircle2 size={14} />
+                  标记为已处理
+                </button>
+                <button
+                  className="btn sm"
+                  type="button"
+                  onClick={() => {
+                    setFeedbackBatchMode(false)
+                    setFeedbackSelected([])
+                  }}
+                >
+                  退出批量处理
+                </button>
+              </div>
+              <span className="selection-hint">仅可勾选未处理反馈</span>
+            </div>
+          ) : null}
           {filteredFeedback.length === 0 ? (
             <div className="rule-table-empty">
               <EmptyState title="暂无规则反馈" />
@@ -619,6 +798,38 @@ export function RuleLibraryPage() {
               <table className="data-table">
                 <thead>
                   <tr>
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label="选择当前页未处理反馈"
+                        disabled={
+                          !feedbackBatchMode ||
+                          pagedFeedback.every((record) => record.processed)
+                        }
+                        checked={
+                          feedbackBatchMode &&
+                          pagedFeedback.some((record) => !record.processed) &&
+                          pagedFeedback
+                            .filter((record) => !record.processed)
+                            .every((record) =>
+                              feedbackSelected.includes(record.id),
+                            )
+                        }
+                        onChange={(event) => {
+                          const selectable = pagedFeedback
+                            .filter((record) => !record.processed)
+                            .map((record) => record.id)
+                          setFeedbackSelected((current) =>
+                            event.target.checked
+                              ? Array.from(new Set([...current, ...selectable]))
+                              : current.filter(
+                                  (id) => !selectable.includes(id),
+                                ),
+                          )
+                        }}
+                      />
+                    </th>
+                    <th>流水号</th>
                     <th>反馈时间</th>
                     <th>来源</th>
                     <th>就诊类型</th>
@@ -629,6 +840,7 @@ export function RuleLibraryPage() {
                     <th>申诉说明</th>
                     <th>关联规则</th>
                     <th>复核意见</th>
+                    <th>处理状态</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -638,6 +850,22 @@ export function RuleLibraryPage() {
                     )
                     return (
                     <tr key={record.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`选择${record.lsh}`}
+                          checked={feedbackSelected.includes(record.id)}
+                          disabled={!feedbackBatchMode || record.processed}
+                          onChange={() =>
+                            setFeedbackSelected((current) =>
+                              current.includes(record.id)
+                                ? current.filter((id) => id !== record.id)
+                                : [...current, record.id],
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="strong">{record.lsh}</td>
                       <td>{record.time}</td>
                       <td>
                         <span
@@ -668,6 +896,15 @@ export function RuleLibraryPage() {
                       <td>{record.reason}</td>
                       <td>{record.ruleCode}</td>
                       <td>{record.reviewNote ?? '-'}</td>
+                      <td>
+                        <span
+                          className={`tag ${
+                            record.processed ? 'green' : 'orange'
+                          }`}
+                        >
+                          {record.processed ? '已处理' : '未处理'}
+                        </span>
+                      </td>
                     </tr>
                     )
                   })}
@@ -757,6 +994,32 @@ export function RuleLibraryPage() {
                       setFeedbackExportFilters((current) => ({
                         ...current,
                         visitType: item.key,
+                      }))
+                    }
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="form-field full">
+              <span>处理状态</span>
+              <div className="segmented">
+                {[
+                  { key: 'all' as const, label: '全部' },
+                  { key: 'unprocessed' as const, label: '未处理' },
+                  { key: 'processed' as const, label: '已处理' },
+                ].map((item) => (
+                  <button
+                    key={item.key}
+                    className={
+                      feedbackExportFilters.processed === item.key ? 'active' : ''
+                    }
+                    type="button"
+                    onClick={() =>
+                      setFeedbackExportFilters((current) => ({
+                        ...current,
+                        processed: item.key,
                       }))
                     }
                   >
@@ -875,19 +1138,6 @@ export function RuleLibraryPage() {
                   <option value="review">需复核</option>
                 </select>
               </label>
-              <label className="form-field">
-                <span>导出格式</span>
-                <select
-                  className="select"
-                  value={feedbackExportFormat}
-                  onChange={(event) =>
-                    setFeedbackExportFormat(event.target.value as 'html' | 'csv')
-                  }
-                >
-                  <option value="html">HTML 报表</option>
-                  <option value="csv">Excel 数据（CSV）</option>
-                </select>
-              </label>
             </div>
             <div className="confirm-summary">
               <div>
@@ -895,8 +1145,8 @@ export function RuleLibraryPage() {
                 <strong>
                   {feedbackExportRangeLabel} · {feedbackExportSourceLabel} ·{' '}
                   {feedbackExportVisitTypeLabel} · {feedbackExportDeptLabel} ·{' '}
-                  {feedbackExportDoctorLabel} · {feedbackExportSeverityLabel} · 共{' '}
-                  {feedbackExportRows.length} 条
+                  {feedbackExportDoctorLabel} · {feedbackExportSeverityLabel} ·{' '}
+                  {feedbackExportProcessLabel} · 共 {feedbackExportRows.length} 条
                 </strong>
               </div>
             </div>
@@ -907,6 +1157,24 @@ export function RuleLibraryPage() {
             ) : null}
           </div>
         </Modal>
+        <ConfirmDialog
+          open={feedbackProcessConfirmOpen}
+          title="批量标记为已处理"
+          confirmText="确认标记"
+          onCancel={() => setFeedbackProcessConfirmOpen(false)}
+          onConfirm={markFeedbackProcessed}
+        >
+          <div className="confirm-summary">
+            <div>
+              <span>规则反馈</span>
+              <strong>{feedbackSelected.length} 条</strong>
+            </div>
+            <div>
+              <span>处理结果</span>
+              <strong>标记后状态变为“已处理”，不会修改反馈内容。</strong>
+            </div>
+          </div>
+        </ConfirmDialog>
       </div>
     )
   }
@@ -954,10 +1222,6 @@ export function RuleLibraryPage() {
           <span>停用</span>
           <strong>{rules.length - enabledCount}</strong>
         </div>
-        <div className="metric-card">
-          <span>来源</span>
-          <strong>{sourceCount}</strong>
-        </div>
       </div>
 
       <section className="panel rule-library-panel">
@@ -974,6 +1238,21 @@ export function RuleLibraryPage() {
               }}
             />
           </div>
+          <select
+            className="select"
+            value={recordTypeFilter}
+            onChange={(event) => {
+              setRecordTypeFilter(event.target.value)
+              setPage(1)
+            }}
+          >
+            <option value="all">全部病历类型</option>
+            {recordTypes.map((recordType) => (
+              <option key={recordType} value={recordType}>
+                {recordType}
+              </option>
+            ))}
+          </select>
           <select
             className="select"
             value={moduleFilter}
@@ -1004,6 +1283,32 @@ export function RuleLibraryPage() {
               </option>
             ))}
           </select>
+          <select
+            className="select"
+            value={sortBy}
+            onChange={(event) => {
+              setSortBy(event.target.value as RuleSort)
+              setPage(1)
+            }}
+          >
+            <option value="imported_desc">导入时间倒序</option>
+            <option value="score_desc">分值从高到低</option>
+            <option value="score_asc">分值从低到高</option>
+          </select>
+          <button
+            className="btn sm"
+            type="button"
+            onClick={() => {
+              setSearch('')
+              setRecordTypeFilter('all')
+              setModuleFilter('all')
+              setExecutorFilter('all')
+              setSortBy('imported_desc')
+              setPage(1)
+            }}
+          >
+            重置
+          </button>
           <span className="muted-text" style={{ marginLeft: 'auto' }}>
             共 {filtered.length} 条规则
           </span>
@@ -1025,54 +1330,39 @@ export function RuleLibraryPage() {
                   <th>业务事件前提</th>
                   <th>分值/扣分</th>
                   <th>执行方式</th>
+                  <th>导入时间</th>
                   <th>启用</th>
                 </tr>
               </thead>
               <tbody>
-                {pagedRules.map((rule, index) => {
-                  const previous = pagedRules[index - 1]
-                  return (
-                    <>
-                      {rule.source !== previous?.source ? (
-                        <tr className="rule-source-row" key={`source-${rule.source}`}>
-                          <td colSpan={8}>
-                            <div className="rule-source-label">
-                              <strong title={rule.source}>
-                                {displaySourceName(rule.source)}
-                              </strong>
-                              <span>{sourceTotals[rule.source] ?? 0} 条</span>
-                            </div>
-                          </td>
-                        </tr>
-                      ) : null}
-                      <tr key={rule.id}>
-                        <td className="strong">{rule.ruleCode}</td>
-                        <td className="rule-dimension-cell">{rule.dimension}</td>
-                        <td>{rule.module}</td>
-                        <td>{rule.recordType}</td>
-                        <td>{rule.businessEvent || '—'}</td>
-                        <td>{rule.score}</td>
-                        <td>{rule.executor}</td>
-                        <td>
-                          <RuleSwitch
-                            checked={rule.enabled}
-                            disabled={!canOperate}
-                            label={`${rule.enabled ? '停用' : '启用'}${rule.ruleCode}`}
-                            onChange={() => {
-                              const nextRules = rules.map((item) =>
-                                item.id === rule.id
-                                  ? { ...item, enabled: !item.enabled }
-                                  : item,
-                              )
-                              updateRules(nextRules)
-                              push(rule.enabled ? '规则已停用' : '规则已启用')
-                            }}
-                          />
-                        </td>
-                      </tr>
-                    </>
-                  )
-                })}
+                {pagedRules.map((rule) => (
+                  <tr key={rule.id}>
+                    <td className="strong">{rule.ruleCode}</td>
+                    <td className="rule-dimension-cell">{rule.dimension}</td>
+                    <td>{rule.module}</td>
+                    <td>{rule.recordType}</td>
+                    <td>{rule.businessEvent || '—'}</td>
+                    <td>{rule.score}</td>
+                    <td>{rule.executor}</td>
+                    <td>{rule.importedAt ?? '—'}</td>
+                    <td>
+                      <RuleSwitch
+                        checked={rule.enabled}
+                        disabled={!canOperate}
+                        label={`${rule.enabled ? '停用' : '启用'}${rule.ruleCode}`}
+                        onChange={() => {
+                          const nextRules = rules.map((item) =>
+                            item.id === rule.id
+                              ? { ...item, enabled: !item.enabled }
+                              : item,
+                          )
+                          updateRules(nextRules)
+                          push(rule.enabled ? '规则已停用' : '规则已启用')
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -1232,13 +1522,21 @@ export function RuleLibraryPage() {
                         </label>
                         <label className="form-field">
                           <span>所属模块</span>
-                          <input
-                            className="input"
+                          <select
+                            className="select"
                             value={rule.module}
                             onChange={(event) =>
                               updateParsedRule(index, 'module', event.target.value)
                             }
-                          />
+                          >
+                            {withCurrentValue(modules, rule.module).map(
+                              (module) => (
+                                <option key={module} value={module}>
+                                  {module}
+                                </option>
+                              ),
+                            )}
+                          </select>
                         </label>
                         <label className="form-field full">
                           <span>质控维度</span>
@@ -1252,23 +1550,43 @@ export function RuleLibraryPage() {
                         </label>
                         <label className="form-field">
                           <span>适用病历类型</span>
-                          <input
-                            className="input"
+                          <select
+                            className="select"
                             value={rule.recordType}
                             onChange={(event) =>
                               updateParsedRule(index, 'recordType', event.target.value)
                             }
-                          />
+                          >
+                            {withCurrentValue(recordTypes, rule.recordType).map(
+                              (recordType) => (
+                                <option key={recordType} value={recordType}>
+                                  {recordType}
+                                </option>
+                              ),
+                            )}
+                          </select>
                         </label>
                         <label className="form-field">
                           <span>业务事件前提</span>
-                          <input
-                            className="input"
+                          <select
+                            className="select"
                             value={rule.businessEvent ?? ''}
                             onChange={(event) =>
                               updateParsedRule(index, 'businessEvent', event.target.value)
                             }
-                          />
+                          >
+                            <option value="">无</option>
+                            {withCurrentValue(
+                              businessEvents,
+                              rule.businessEvent ?? '',
+                            )
+                              .filter(Boolean)
+                              .map((businessEvent) => (
+                                <option key={businessEvent} value={businessEvent}>
+                                  {businessEvent}
+                                </option>
+                              ))}
+                          </select>
                         </label>
                         <label className="form-field">
                           <span>分值/扣分</span>
@@ -1282,13 +1600,21 @@ export function RuleLibraryPage() {
                         </label>
                         <label className="form-field">
                           <span>执行方式</span>
-                          <input
-                            className="input"
+                          <select
+                            className="select"
                             value={rule.executor}
                             onChange={(event) =>
                               updateParsedRule(index, 'executor', event.target.value)
                             }
-                          />
+                          >
+                            {withCurrentValue(executors, rule.executor).map(
+                              (executor) => (
+                                <option key={executor} value={executor}>
+                                  {executor}
+                                </option>
+                              ),
+                            )}
+                          </select>
                         </label>
                       </div>
                     ) : null}

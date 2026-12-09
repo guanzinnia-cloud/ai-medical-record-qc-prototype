@@ -17,6 +17,7 @@ import {
   qcIssues,
   qcTasks,
   rectificationMessages,
+  ROLE_OVERRIDE_KEY,
   ROLE_PERMISSION_OVERRIDE_KEY,
   ruleFeedbackRecords,
   roleRows,
@@ -89,9 +90,9 @@ const TASK_OVERRIDE_KEY = 'qc_mock_task_overrides_v1'
 const TASK_CREATED_KEY = 'qc_mock_task_created_v1'
 const SCHEDULED_TASK_OVERRIDE_KEY = 'qc_mock_scheduled_tasks_v1'
 const SCHEDULED_RUN_CREATED_KEY = 'qc_mock_scheduled_runs_created_v1'
+const SCHEDULED_RUN_OVERRIDE_KEY = 'qc_mock_scheduled_run_overrides_v1'
 const SCHEDULED_RUN_RECORD_OVERRIDE_KEY = 'qc_mock_scheduled_run_record_overrides_v1'
 const SYSTEM_USER_OVERRIDE_KEY = 'qc_mock_system_user_overrides_v1'
-const ROLE_OVERRIDE_KEY = 'qc_mock_roles_v1'
 
 type SystemUserOverride = Partial<Pick<SystemUserRow, 'roles' | 'status' | 'deptCode' | 'campusCode'>>
 
@@ -320,6 +321,7 @@ function appendRuleFeedback(
     aiExplanation: issue.aiExplanation,
     reason: trimmedReason,
     roundNo,
+    processed: false,
   }
   writeRuleFeedback([record, ...existing])
 }
@@ -585,6 +587,22 @@ function writeCreatedScheduledRun(run: ScheduledRun) {
   )
 }
 
+function readScheduledRunOverrides(): Record<string, Partial<ScheduledRun>> {
+  try {
+    return JSON.parse(
+      localStorage.getItem(SCHEDULED_RUN_OVERRIDE_KEY) ?? '{}',
+    )
+  } catch {
+    return {}
+  }
+}
+
+function writeScheduledRunOverride(runId: string, patch: Partial<ScheduledRun>) {
+  const current = readScheduledRunOverrides()
+  current[runId] = { ...current[runId], ...patch }
+  localStorage.setItem(SCHEDULED_RUN_OVERRIDE_KEY, JSON.stringify(current))
+}
+
 function readScheduledRunRecordOverrides(): Record<
   string,
   Record<string, Partial<ScheduledRunRecord>>
@@ -621,7 +639,9 @@ function applyScheduledRunRecordOverrides(run: ScheduledRun): ScheduledRun {
 }
 
 function listMergedScheduledRuns(): ScheduledRun[] {
+  const runOverrides = readScheduledRunOverrides()
   return [...readCreatedScheduledRuns(), ...scheduledRuns]
+    .map((run) => ({ ...run, ...(runOverrides[run.id] ?? {}) }))
     .map(applyScheduledRunRecordOverrides)
     .sort((a, b) =>
       (b.startedAt || b.scheduledAt).localeCompare(a.startedAt || a.scheduledAt),
@@ -1761,13 +1781,49 @@ export const dataService = {
     })
   },
 
-  async retryScheduledRun(runId: string): Promise<ScheduledRun> {
+  async cancelScheduledRun(runId: string): Promise<ScheduledRun> {
+    const session = requireSession()
+    return simulate(() => {
+      const run = listMergedScheduledRuns().find((item) => item.id === runId)
+      if (!run) throw new ApiError('NOT_FOUND', '定时质控批次不存在')
+      if (run.status !== 'queued' && run.status !== 'running') {
+        throw new ApiError('STATE_INVALID', '当前批次不可取消')
+      }
+      const now = nowText()
+      const next: ScheduledRun = {
+        ...run,
+        status: 'cancelled',
+        finishedAt: now,
+      }
+      writeScheduledRunOverride(run.id, next)
+      window.dispatchEvent(new Event('qc:scheduled-runs-changed'))
+      appendAudit(
+        '取消定时质控批次',
+        run.id,
+        session.user.name,
+        session.user.roleName,
+      )
+      return next
+    })
+  },
+
+  async retryScheduledRun(
+    runId: string,
+    recordIds?: string[],
+  ): Promise<ScheduledRun> {
     const session = requireSession()
     return simulate(() => {
       const runs = listMergedScheduledRuns()
       const source = runs.find((item) => item.id === runId)
       if (!source) throw new ApiError('NOT_FOUND', '定时质控批次不存在')
-      const failedRecords = source.records.filter((record) => record.status === 'failed')
+      if (source.status === 'cancelled') {
+        throw new ApiError('STATE_INVALID', '已取消批次不可重试')
+      }
+      const targetIds = recordIds?.length ? new Set(recordIds) : null
+      const failedRecords = source.records.filter(
+        (record) =>
+          record.status === 'failed' && (!targetIds || targetIds.has(record.id)),
+      )
       if (failedRecords.length === 0) {
         throw new ApiError('STATE_INVALID', '当前批次没有可重试的失败病历')
       }
@@ -1848,6 +1904,23 @@ export const dataService = {
     })
   },
 
+  async markRuleFeedbackProcessed(ids: string[]): Promise<RuleFeedbackRecord[]> {
+    requireSession()
+    return simulate(() => {
+      const targetIds = new Set(ids)
+      const processedAt = formatDateTime()
+      const next = readRuleFeedback()
+        .map((record) =>
+          targetIds.has(record.id)
+            ? { ...record, processed: true, processedAt }
+            : record,
+        )
+        .sort((a, b) => b.time.localeCompare(a.time))
+      writeRuleFeedback(next)
+      return next
+    })
+  },
+
   async listSystemUsers() {
     requireSession()
     return simulate(() => {
@@ -1861,6 +1934,10 @@ export const dataService = {
   async assignSystemUserRole(userId: string, roleName: string) {
     const session = requireSession()
     return simulate(() => {
+      const role = readRoleOverrides().find((item) => item.name === roleName)
+      if (!role || role.status === '停用') {
+        throw new ApiError('ROLE_DISABLED', '该角色已停用，不能分配给用户')
+      }
       const overrides = readSystemUserOverrides()
       overrides[userId] = { ...overrides[userId], roles: roleName }
       writeSystemUserOverrides(overrides)
@@ -1956,6 +2033,7 @@ export const dataService = {
         item.code === roleCode ? { ...item, status } : item,
       )
       writeRoleOverrides(next)
+      window.dispatchEvent(new Event('qc:roles-changed'))
       appendAudit(
         status === '启用' ? '启用角色' : '停用角色',
         `${role.roleNo} ${role.name}`,

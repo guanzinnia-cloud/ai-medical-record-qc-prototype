@@ -57,12 +57,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         window.dispatchEvent(new Event('qc:patients-changed'))
       } else if (event.key.includes('scheduled')) {
         window.dispatchEvent(new Event('qc:scheduled-runs-changed'))
+      } else if (event.key.includes('role')) {
+        window.dispatchEvent(new Event('qc:roles-changed'))
       } else if (event.key.includes('rule')) {
         window.dispatchEvent(new CustomEvent('qc:rules-changed'))
       }
     }
     window.addEventListener('storage', syncAcrossTabs)
     return () => window.removeEventListener('storage', syncAcrossTabs)
+  }, [])
+
+  useEffect(() => {
+    const refreshForRoles = () => setSession(authService.getSession())
+    window.addEventListener('qc:roles-changed', refreshForRoles)
+    return () => window.removeEventListener('qc:roles-changed', refreshForRoles)
   }, [])
 
   const loginWithIdToken = useCallback(async (identity: string, etoken: string) => {

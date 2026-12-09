@@ -3916,6 +3916,7 @@ function buildRuleFeedbackRecord(spec: {
     reason: spec.reason,
     roundNo: spec.roundNo,
     reviewNote: spec.reviewNote,
+    processed: Boolean(spec.reviewNote),
   }
 }
 
@@ -4383,9 +4384,9 @@ export const scheduledRuns: ScheduledRun[] = [
     scheduledAt: '2026-12-01 08:30',
     startedAt: '2026-12-01 08:30:01',
     finishedAt: '2026-12-01 08:30:08',
-    status: 'cancelled',
-    totalCount: 2,
-    successCount: 0,
+    status: 'partial_cancelled',
+    totalCount: 3,
+    successCount: 2,
     failedCount: 0,
     scopeSummary:
       '自动质控范围：已提交、未归档、当前未质控，且不在整改/复核中、没有排队中/质控中任务的病历。',
@@ -4396,12 +4397,10 @@ export const scheduledRuns: ScheduledRun[] = [
         patientName: '吴昊',
         dept: '心病科',
         doctorName: '李舒然',
-        status: 'cancelled',
-        highCount: 0,
-        issueCount: 0,
-        cancelReason: '医生解锁退回',
-        cancelReasonCode: 'doctor_unlock',
-        cancelledAt: '2026-12-01 08:30:06',
+        status: 'done',
+        score: 91.2,
+        highCount: 1,
+        issueCount: 2,
       },
       {
         id: 'scheduled-record-019',
@@ -4409,12 +4408,23 @@ export const scheduledRuns: ScheduledRun[] = [
         patientName: '冯丽',
         dept: '肺病科',
         doctorName: '周敏',
+        status: 'done',
+        score: 88.6,
+        highCount: 0,
+        issueCount: 1,
+      },
+      {
+        id: 'scheduled-record-020',
+        lsh: 'ZY20261201023',
+        patientName: '宋洁',
+        dept: '脾胃病科',
+        doctorName: '陈思',
         status: 'cancelled',
         highCount: 0,
         issueCount: 0,
         cancelReason: '医生解锁退回',
         cancelReasonCode: 'doctor_unlock',
-        cancelledAt: '2026-12-01 08:30:06',
+        cancelledAt: '2026-12-01 08:30:08',
       },
     ],
   },
@@ -4752,6 +4762,23 @@ export const roleRows: RoleRow[] = [
   },
 ]
 
+export const ROLE_OVERRIDE_KEY = 'qc_mock_roles_v1'
+
+export function getRoleStatus(roleCode: RoleCode): RoleRow['status'] {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(ROLE_OVERRIDE_KEY) ?? 'null',
+    ) as RoleRow[] | null
+    const savedRole = Array.isArray(stored)
+      ? stored.find((role) => role.code === roleCode)
+      : undefined
+    if (savedRole?.status) return savedRole.status
+  } catch {
+    // Fall back to the seeded role list when local overrides are unavailable.
+  }
+  return roleRows.find((role) => role.code === roleCode)?.status ?? '停用'
+}
+
 export const menuPermissionRows: MenuPermissionRow[] = [
   {
     id: 'perm-doctor',
@@ -4950,6 +4977,9 @@ export function buildSession(user: User, channel: AuthSession['channel']): AuthS
   const roleCode = user.roleCode
   if (!roleCode || user.status !== 'active') {
     throw new Error('NO_ROLE')
+  }
+  if (getRoleStatus(roleCode) === '停用') {
+    throw new Error('ROLE_DISABLED')
   }
   const permissions = getRolePermissions(roleCode)
   const menus =

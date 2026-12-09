@@ -365,6 +365,8 @@ export interface RuleFeedbackRecord {
   reason: string
   roundNo?: number
   reviewNote?: string
+  processed?: boolean
+  processedAt?: string
 }
 
 export interface TemplateItem {
@@ -379,6 +381,7 @@ export interface TemplateItem {
 export interface QcRule {
   id: string
   source: string
+  importedAt?: string
   ruleCode: string
   dimension: string
   module: string
@@ -436,7 +439,14 @@ export interface ScheduledRun {
   scheduledAt: string
   startedAt: string
   finishedAt?: string
-  status: 'queued' | 'running' | 'success' | 'partial_failed' | 'failed' | 'cancelled'
+  status:
+    | 'queued'
+    | 'running'
+    | 'success'
+    | 'partial_cancelled'
+    | 'partial_failed'
+    | 'failed'
+    | 'cancelled'
   totalCount: number
   successCount: number
   failedCount: number
