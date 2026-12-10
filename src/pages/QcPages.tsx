@@ -861,13 +861,15 @@ export function QcTasksPage() {
                         <button
                           className="btn sm"
                           type="button"
-                          onClick={() =>
-                            navigate(
-                              `/qc/records/${task.lsh}?context=review&returnTo=${encodeURIComponent(
-                                buildTaskReturnPath(task),
-                              )}`,
-                            )
-                          }
+                          onClick={() => {
+                            const params = new URLSearchParams({
+                              context: 'review',
+                              task: task.id,
+                              returnTo: buildTaskReturnPath(task),
+                            })
+                            if (task.roundId) params.set('round', task.roundId)
+                            navigate(`/qc/records/${task.lsh}?${params.toString()}`)
+                          }}
                         >
                           查看详情
                         </button>
@@ -2390,13 +2392,14 @@ export function QcScheduledRunPage() {
                         <button
                           className="btn sm"
                           type="button"
-                          onClick={() =>
-                            navigate(
-                              `/qc/records/${record.lsh}?context=review&returnTo=${encodeURIComponent(
-                                buildReturnPath(record.id),
-                              )}`,
-                            )
-                          }
+                          onClick={() => {
+                            const params = new URLSearchParams({
+                              context: 'review',
+                              task: record.id,
+                              returnTo: buildReturnPath(record.id),
+                            })
+                            navigate(`/qc/records/${record.lsh}?${params.toString()}`)
+                          }}
                         >
                           查看详情
                         </button>
@@ -4209,6 +4212,7 @@ export function QcRecordPage() {
   const { push } = useToast()
   const context = searchParams.get('context') ?? 'view'
   const roundId = searchParams.get('round') ?? ''
+  const taskId = searchParams.get('task') ?? ''
   const focusIssueId = searchParams.get('issue') ?? ''
   const returnTo = searchParams.get('returnTo') ?? ''
   const [patient, setPatient] = useState<PatientVisit | null>(null)
@@ -4250,7 +4254,9 @@ export function QcRecordPage() {
         setRounds(nextRounds)
         setRules(nextRules)
         setSelectedDocId((current) => current || nextDocuments[0]?.id || '')
-        const round = nextRounds.find((item) => item.roundId === roundId) ?? nextRounds[0]
+        const round =
+          nextRounds.find((item) => item.roundId === roundId) ??
+          (roundId || taskId ? undefined : nextRounds[0])
         setMarkedIssueIds(round?.markedIssueIds ?? [])
         setFeedbackNote('')
         if (focusIssueId) {
@@ -4272,7 +4278,7 @@ export function QcRecordPage() {
       .finally(() => setLoading(false))
   }
 
-  useEffect(load, [lsh, roundId, focusIssueId])
+  useEffect(load, [lsh, roundId, taskId, focusIssueId])
 
   useEffect(() => {
     const refresh = () => load()
@@ -4282,7 +4288,7 @@ export function QcRecordPage() {
       window.removeEventListener('qc:patients-changed', refresh)
       window.removeEventListener('qc:messages-changed', refresh)
     }
-  }, [lsh, roundId, focusIssueId])
+  }, [lsh, roundId, taskId, focusIssueId])
 
   useEffect(() => {
     if (!highlight?.fieldKey || highlight.docId !== selectedDocId) return
@@ -4305,7 +4311,9 @@ export function QcRecordPage() {
     })
   }
 
-  const round = rounds.find((item) => item.roundId === roundId) ?? rounds[0]
+  const round =
+    rounds.find((item) => item.roundId === roundId) ??
+    (roundId || taskId ? undefined : rounds[0])
   const canOperate = Boolean(
     patient &&
       can(

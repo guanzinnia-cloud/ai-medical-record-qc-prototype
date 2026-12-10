@@ -1816,8 +1816,10 @@ export function DoctorRecordPage() {
     .filter((message) => message.lsh === lsh)
     .sort((a, b) => b.roundNo - a.roundNo)
   const requestedRoundId = searchParams.get('round')
+  const taskId = searchParams.get('task')
   const relatedRound =
-    patientRounds.find((message) => message.roundId === requestedRoundId) ?? patientRounds[0]
+    patientRounds.find((message) => message.roundId === requestedRoundId) ??
+    (requestedRoundId || taskId ? undefined : patientRounds[0])
   const relatedRoundIntro = relatedRound
     ? rectificationRoundIntro(relatedRound, patientRounds)
     : null
@@ -3929,13 +3931,14 @@ export function DoctorTasksPage() {
                         <button
                           className="btn sm"
                           type="button"
-                          onClick={() =>
-                            navigate(
-                              `/doctor/records/${task.lsh}?returnTo=${encodeURIComponent(
-                                buildTaskReturnPath(task),
-                              )}`,
-                            )
-                          }
+                          onClick={() => {
+                            const params = new URLSearchParams({
+                              task: task.id,
+                              returnTo: buildTaskReturnPath(task),
+                            })
+                            if (task.roundId) params.set('round', task.roundId)
+                            navigate(`/doctor/records/${task.lsh}?${params.toString()}`)
+                          }}
                         >
                           查看详情
                         </button>

@@ -8,9 +8,6 @@ import type {
   LoginLogRow,
   MenuItem,
   MenuPermissionRow,
-  OrgCampusRow,
-  OrgDepartmentRow,
-  OrganizationSourceMode,
   OverviewData,
   PatientVisit,
   PermissionCode,
@@ -3312,6 +3309,7 @@ export const qcTasks: QcTask[] = [
     score: 90,
     highCount: 2,
     issueCount: 2,
+    roundId: 'round-001',
   },
   {
     id: 'task-002',
@@ -3365,6 +3363,7 @@ export const qcTasks: QcTask[] = [
     score: 95,
     highCount: 1,
     issueCount: 1,
+    roundId: 'round-002',
   },
   {
     id: 'task-006',
@@ -3517,6 +3516,7 @@ export const rectificationMessages: RectificationMessage[] = [
     patientName: '周明远',
     note: '请核对现病史起病时间及中医证型与治则的一致性。',
     feedbackTime: '2026-12-06 10:42:18',
+    sourceTaskId: 'task-001',
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
@@ -3532,6 +3532,7 @@ export const rectificationMessages: RectificationMessage[] = [
     patientName: '顾建国',
     note: '请核对病程记录中检查结果引用及血压记录。',
     feedbackTime: '2026-12-05 16:55:02',
+    sourceTaskId: 'task-005',
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
@@ -4468,107 +4469,24 @@ export const overviewData: OverviewData = {
   ],
 }
 
-const defaultCampusSeeds = [
-  { campusCode: 'C-MAIN', name: '总院区' },
-  { campusCode: 'C-EAST', name: '城东院区' },
-  { campusCode: 'C-ADMIN', name: '行政院区' },
-] as const
-
 const defaultDepartmentSeeds = [
-  { deptCode: 'D-CARD', name: '心病科', campusCode: 'C-MAIN' },
-  { deptCode: 'D-NEU', name: '脑病科', campusCode: 'C-MAIN' },
-  { deptCode: 'D-GI', name: '脾胃病科', campusCode: 'C-MAIN' },
-  { deptCode: 'D-RESP', name: '肺病科', campusCode: 'C-EAST' },
-  { deptCode: 'D-ENDO', name: '内分泌科', campusCode: 'C-EAST' },
-  { deptCode: 'D-OUT', name: '门诊部', campusCode: 'C-EAST' },
-  { deptCode: 'D-QC', name: '质控办', campusCode: 'C-ADMIN' },
-  { deptCode: 'D-MRR', name: '病案室', campusCode: 'C-ADMIN' },
-  { deptCode: 'D-IT', name: '信息科', campusCode: 'C-ADMIN' },
+  { deptCode: 'D-CARD', name: '心病科' },
+  { deptCode: 'D-NEU', name: '脑病科' },
+  { deptCode: 'D-GI', name: '脾胃病科' },
+  { deptCode: 'D-RESP', name: '肺病科' },
+  { deptCode: 'D-ENDO', name: '内分泌科' },
+  { deptCode: 'D-OUT', name: '门诊部' },
+  { deptCode: 'D-QC', name: '质控办' },
+  { deptCode: 'D-MRR', name: '病案室' },
+  { deptCode: 'D-IT', name: '信息科' },
 ] as const
 
-const campusNameByCode = new Map<string, string>(
-  defaultCampusSeeds.map((campus) => [campus.campusCode, campus.name]),
-)
 const departmentSeedByCode = new Map<string, (typeof defaultDepartmentSeeds)[number]>(
   defaultDepartmentSeeds.map((department) => [department.deptCode, department]),
 )
 const departmentSeedByName = new Map<string, (typeof defaultDepartmentSeeds)[number]>(
   defaultDepartmentSeeds.map((department) => [department.name, department]),
 )
-
-export const ORG_DEPARTMENT_OVERRIDE_KEY = 'qc_mock_org_departments_v1'
-export const ORG_CAMPUS_OVERRIDE_KEY = 'qc_mock_org_campuses_v1'
-export const ORG_SOURCE_MODE_KEY = 'qc_mock_org_source_mode_v1'
-
-export const defaultOrgDepartments: OrgDepartmentRow[] = defaultDepartmentSeeds.map(
-  (department, index) => ({
-    id: `org-dept-${index + 1}`,
-    deptCode: department.deptCode,
-    campusCode: department.campusCode,
-    name: department.name,
-    enabled: true,
-  }),
-)
-
-export const defaultOrgCampuses: OrgCampusRow[] = defaultCampusSeeds.map((campus, index) => ({
-  id: `org-campus-${index + 1}`,
-  campusCode: campus.campusCode,
-  name: campus.name,
-  enabled: true,
-}))
-
-export function getOrgSourceMode(): OrganizationSourceMode {
-  const stored = localStorage.getItem(ORG_SOURCE_MODE_KEY)
-  return stored === 'local_config' ? 'local_config' : 'hospital_sync'
-}
-
-export function saveOrgSourceMode(mode: OrganizationSourceMode) {
-  localStorage.setItem(ORG_SOURCE_MODE_KEY, mode)
-}
-
-export function getOrgCampuses(): OrgCampusRow[] {
-  try {
-    const stored = JSON.parse(
-      localStorage.getItem(ORG_CAMPUS_OVERRIDE_KEY) ?? 'null',
-    ) as OrgCampusRow[] | null
-    return Array.isArray(stored) && stored.length > 0
-      ? stored.map((campus) => ({
-          ...campus,
-          campusCode: campus.campusCode ?? campus.id,
-        }))
-      : defaultOrgCampuses
-  } catch {
-    return defaultOrgCampuses
-  }
-}
-
-export function getOrgDepartments(): OrgDepartmentRow[] {
-  try {
-    const stored = JSON.parse(
-      localStorage.getItem(ORG_DEPARTMENT_OVERRIDE_KEY) ?? 'null',
-    ) as OrgDepartmentRow[] | null
-    return Array.isArray(stored) && stored.length > 0
-      ? stored.map((department) => {
-          const seed = departmentSeedByName.get(department.name)
-          return {
-            ...department,
-            deptCode: department.deptCode ?? seed?.deptCode ?? department.id,
-            campusCode:
-              department.campusCode ??
-              seed?.campusCode ??
-              defaultCampusSeeds.find(
-                (campus) =>
-                  campus.name ===
-                  (department as OrgDepartmentRow & { campus?: string }).campus,
-              )?.campusCode ??
-              '',
-          }
-        })
-      : defaultOrgDepartments
-  } catch {
-    return defaultOrgDepartments
-  }
-}
 
 const extraSystemUserSeeds: Array<
   [string, string, string, SystemUserRow['roles'], SystemUserRow['status']]
@@ -4594,36 +4512,28 @@ const extraSystemUserSeeds: Array<
 ]
 
 export const systemUsers: SystemUserRow[] = [
-  ...users.map((user, index) => {
+  ...users.map((user) => {
     const department = departmentSeedByCode.get(user.deptCode)
-    const campusCode = department?.campusCode ?? ''
     return {
       id: user.id,
       userNo: user.account,
       name: user.name,
-      campusCode,
       deptCode: user.deptCode,
-      campus: campusNameByCode.get(campusCode) ?? '未匹配组织',
       dept: department?.name ?? user.deptName,
       roles: user.roleName,
       status: (user.status === 'active' ? '启用' : '停用') as SystemUserRow['status'],
-      lastLogin: index < 4 ? `2026-12-0${6 - index} 08:12:16` : '2026-11-28 16:08:42',
     }
   }),
   ...extraSystemUserSeeds.map(([userNo, name, dept, roles, status], index) => {
     const department = departmentSeedByName.get(dept)
-    const campusCode = department?.campusCode ?? ''
     return {
       id: `system-user-${index + 1}`,
       userNo,
       name,
-      campusCode,
       deptCode: department?.deptCode ?? '',
-      campus: campusNameByCode.get(campusCode) ?? '未匹配组织',
       dept: department?.name ?? '未匹配组织',
       roles,
       status,
-      lastLogin: `2026-12-0${(index % 7) + 1} ${String(8 + (index % 9)).padStart(2, '0')}:${String(10 + index).padStart(2, '0')}:16`,
     }
   }),
 ]
@@ -4720,7 +4630,6 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R01',
     name: '住院医师',
     scope: '医生工作台',
-    dataScope: 'self',
     description: '查看本人住院患者，负责病历书写、主动质控、整改与提交签名。',
     userCount: 196,
     status: '启用',
@@ -4730,7 +4639,6 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R02',
     name: '门诊接诊医师',
     scope: '医生工作台',
-    dataScope: 'self',
     description: '查看本人门诊患者，负责病历书写、主动质控、整改与提交签名。',
     userCount: 72,
     status: '启用',
@@ -4740,7 +4648,6 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R03',
     name: '质控主任',
     scope: '质控管理工作台',
-    dataScope: 'all',
     description: '负责质控总览、门诊/住院质控、批量任务、规则配置和系统管理。',
     userCount: 12,
     status: '启用',
@@ -4750,7 +4657,6 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R04',
     name: '病历质检员',
     scope: '质控管理工作台',
-    dataScope: 'all',
     description: '负责门诊/住院质控处理、定时批量任务和自主质控任务，不访问总览、规则与系统管理。',
     userCount: 6,
     status: '启用',
@@ -4760,8 +4666,7 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R05',
     name: '系统管理员',
     scope: '质控管理工作台',
-    dataScope: 'all',
-    description: '同步院方用户与院区—科室组织，维护用户角色、启停状态和系统权限。',
+    description: '维护院方同步用户的角色分配、启停状态和角色菜单/操作权限。',
     userCount: 3,
     status: '启用',
   },
@@ -4770,9 +4675,7 @@ export const roleRows: RoleRow[] = [
 export const ROLE_OVERRIDE_KEY = 'qc_mock_roles_v1'
 export const SYSTEM_USER_OVERRIDE_KEY = 'qc_mock_system_user_overrides_v1'
 
-export type SystemUserOverride = Partial<
-  Pick<SystemUserRow, 'roles' | 'status' | 'deptCode' | 'campusCode'>
->
+export type SystemUserOverride = Partial<Pick<SystemUserRow, 'roles' | 'status'>>
 
 const LEGACY_ROLE_NAME_MIGRATION: Record<string, string> = {
   '科室·住院医师': '住院医师',
@@ -4795,9 +4698,6 @@ export function getConfiguredRoleRows(): RoleRow[] {
       return stored.map((role) => ({
         ...role,
         name: normalizeLegacyRoleName(role.name),
-        dataScope:
-          role.dataScope ??
-          (role.scope === '医生工作台' ? 'self' : 'all'),
       }))
     }
   } catch {
@@ -4829,14 +4729,10 @@ export function resolveAuthUser(user: User): User {
   if (!override) return user
   const roleName = override.roles ?? user.roleName
   const role = getConfiguredRoleRows().find((item) => item.name === roleName)
-  const deptCode = override.deptCode ?? user.deptCode
-  const department = getOrgDepartments().find((item) => item.deptCode === deptCode)
   return {
     ...user,
     roleName,
     roleCode: role?.code ?? user.roleCode,
-    deptCode,
-    deptName: department?.name ?? user.deptName,
     status: override.status === '停用' ? 'disabled' : user.status,
   }
 }

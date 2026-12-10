@@ -1,7 +1,6 @@
 export type RoleCode = string
 export type Workbench = 'doctor' | 'management'
 export type RoleScope = '医生工作台' | '质控管理工作台'
-export type RoleDataScope = 'all' | 'campus' | 'dept' | 'self'
 export type AuthChannel = 'sso' | 'embed'
 export type VisitScope = 'outpatient' | 'inpatient'
 
@@ -271,6 +270,7 @@ export interface QcTask {
   score?: number
   highCount: number
   issueCount: number
+  roundId?: string
   recordVersion?: number
   cancelReason?: string
   cancelReasonCode?: 'doctor_unlock' | 'manual_cancel' | 'service_timeout'
@@ -332,6 +332,7 @@ export interface RectificationMessage {
     | '复核通过'
   reviewResult?: '复核通过' | '退回整改'
   sourceRoundId?: string
+  sourceTaskId?: string
   issueIds?: string[]
   reviewTime?: string
   reviewer?: string
@@ -535,13 +536,10 @@ export interface SystemUserRow {
   id: string
   userNo: string
   name: string
-  campusCode: string
   deptCode: string
-  campus: string
   dept: string
   roles: string
   status: '启用' | '停用'
-  lastLogin: string
 }
 
 export interface AuditLogRow {
@@ -572,28 +570,10 @@ export interface RoleRow {
   roleNo: string
   name: string
   scope: RoleScope
-  dataScope: RoleDataScope
   description: string
   userCount: number
   status: '启用' | '停用'
 }
-
-export interface OrgCampusRow {
-  id: string
-  campusCode: string
-  name: string
-  enabled: boolean
-}
-
-export interface OrgDepartmentRow {
-  id: string
-  deptCode: string
-  campusCode: string
-  name: string
-  enabled: boolean
-}
-
-export type OrganizationSourceMode = 'hospital_sync' | 'local_config'
 
 export interface MenuPermissionRow {
   id: string
