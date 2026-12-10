@@ -4,6 +4,19 @@ import type { AuthSession, EmbedParams } from '../types'
 import { ApiError, simulate } from './apiClient'
 
 const SESSION_KEY = 'qc_auth_session_v2'
+const DEMO_MODE_KEY = 'qc_demo_mode_v1'
+
+export function rememberDemoMode(enabled: boolean) {
+  if (enabled) {
+    sessionStorage.setItem(DEMO_MODE_KEY, '1')
+  } else {
+    sessionStorage.removeItem(DEMO_MODE_KEY)
+  }
+}
+
+export function getLoginPath() {
+  return sessionStorage.getItem(DEMO_MODE_KEY) === '1' ? '/login?demo=1' : '/login'
+}
 
 function persistSession(session: AuthSession) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))

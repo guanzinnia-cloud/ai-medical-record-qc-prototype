@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from './AppProviders'
+import { getLoginPath } from '../services/authService'
 import type { PermissionCode, Workbench } from '../types'
 
 export function RequireAuth({ workbench }: { workbench?: Workbench }) {
@@ -8,7 +9,7 @@ export function RequireAuth({ workbench }: { workbench?: Workbench }) {
   const location = useLocation()
 
   if (!session) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return <Navigate to={getLoginPath()} replace state={{ from: location.pathname }} />
   }
 
   if (workbench && session.workbench !== workbench) {
@@ -37,7 +38,7 @@ export function RequirePermission({
 
 export function RoleLanding() {
   const { session } = useAuth()
-  if (!session) return <Navigate to="/login" replace />
+  if (!session) return <Navigate to={getLoginPath()} replace />
   if (session.workbench === 'doctor') return <Navigate to="/doctor/patients" replace />
   const preferred =
     session.menus.find((menu) => menu.key === 'qc-overview')?.path ??

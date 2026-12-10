@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AppProviders'
+import { getLoginPath, rememberDemoMode } from '../services/authService'
 import { scenarioService } from '../services/scenarioService'
 import type { ScenarioState } from '../mocks/scenarios'
 
@@ -27,6 +28,10 @@ export function LoginPage() {
   const [etoken, setEtoken] = useState('')
   const [formError, setFormError] = useState('')
   const identities = demoMode ? scenarioService.listIdentities() : []
+
+  useEffect(() => {
+    rememberDemoMode(demoMode)
+  }, [demoMode])
 
   if (session) return <Navigate to="/" replace />
 
@@ -178,7 +183,7 @@ export function SsoCallbackPage() {
           <h1>认证未通过</h1>
           <p>{error ?? '医院统一认证票据无效，请重新认证。'}</p>
           <div className="state-actions">
-            <button className="btn" type="button" onClick={() => navigate('/login')}>
+            <button className="btn" type="button" onClick={() => navigate(getLoginPath())}>
               返回登录
             </button>
             <button
@@ -253,7 +258,7 @@ export function EmbedEntryPage() {
           <h1>入口校验失败</h1>
           <p>{error ?? '身份或入口参数无效，请从医院系统重新进入。'}</p>
           <div className="state-actions">
-            <button className="btn" type="button" onClick={() => navigate('/login')}>
+            <button className="btn" type="button" onClick={() => navigate(getLoginPath())}>
               返回登录
             </button>
           </div>
@@ -310,7 +315,7 @@ export function NoPermissionPage() {
             type="button"
             onClick={() => {
               logout()
-              navigate('/login')
+              navigate(getLoginPath())
             }}
           >
             重新认证
@@ -340,7 +345,7 @@ export function ScenarioPage() {
           <p>用于本地联调状态切换，不进入工作台导航。</p>
         </div>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-          <button className="btn" type="button" onClick={() => navigate('/login')}>
+          <button className="btn" type="button" onClick={() => navigate(getLoginPath())}>
             返回登录
           </button>
         </div>

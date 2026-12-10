@@ -1,22 +1,32 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
-  plugins: [react()],
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          charts: ['recharts'],
-          table: ['@tanstack/react-table'],
-          icons: ['lucide-react'],
-        },
+export default defineConfig(({ mode }) => {
+  const standalone = mode === 'standalone'
+  return {
+    base: standalone ? './' : '/',
+    plugins: [react()],
+    build: {
+      outDir: standalone ? 'dist-standalone' : 'dist',
+      emptyOutDir: true,
+      cssCodeSplit: !standalone,
+      assetsInlineLimit: standalone ? 100_000_000 : 4096,
+      rollupOptions: {
+        output: standalone
+          ? { inlineDynamicImports: true }
+          : {
+              manualChunks: {
+                react: ['react', 'react-dom', 'react-router-dom'],
+                charts: ['recharts'],
+                table: ['@tanstack/react-table'],
+                icons: ['lucide-react'],
+              },
+            },
       },
     },
-  },
-  server: {
-    host: '127.0.0.1',
-    port: 5173,
-  },
+    server: {
+      host: '127.0.0.1',
+      port: 5173,
+    },
+  }
 })

@@ -14,6 +14,8 @@
 
 原型只使用 mock 数据，不包含真实患者信息。
 
+演示模式规则：从`/login?demo=1`进入后，退出登录或会话失效会自动回到`/login?demo=1`；只有手动访问`/login`才会退出演示模式。
+
 ## 目录结构
 
 ```text
@@ -24,6 +26,8 @@
 ├─ vite.config.ts
 ├─ vercel.json
 ├─ README.md
+├─ scripts/
+│  └─ inline-standalone.mjs       # 生成单文件离线 HTML
 └─ V1.0需求留存/                # 内部资料，默认不进入公开仓库
    ├─ 01AI病历质控系统_需求说明文档.md
    ├─ 02AI病历质控系统_功能设计说明文档.md
@@ -149,7 +153,7 @@ git push
 | 登录认证 | `src/pages/AuthPages.tsx`、`src/services/authService.ts` | 登录、SSO 回调、嵌入入口 |
 | 医生工作台 | `src/pages/DoctorPages.tsx` | 患者列表、病历详情、质控、整改、语音、任务、模板 |
 | 质控管理端 | `src/pages/QcPages.tsx` | 总览、门诊/住院质控、规则、定时任务 |
-| 系统管理 | `src/pages/SystemPage.tsx` | 用户、角色权限、院区—科室组织 |
+| 系统管理 | `src/pages/SystemPage.tsx` | 院方同步用户、角色分配和角色菜单/操作权限 |
 | 数据类型 | `src/types/index.ts` | 角色、患者、文书、问题、任务等类型 |
 | Mock 数据 | `src/mocks/` | 用户、患者、文书、问题、任务、规则和场景 |
 | 数据适配 | `src/services/dataService.ts` | 页面数据读取、状态覆盖和 mock 流程 |
@@ -168,6 +172,14 @@ npm run dev -- --port 5174
 npm run typecheck
 npm run build
 ```
+
+生成可直接双击打开的单文件离线演示：
+
+```bash
+npm run build:standalone
+```
+
+输出：`dist-standalone/AI病历质控系统_离线演示.html`。该文件内置全部 JS/CSS，使用 `file://` 打开时自动切换 HashRouter 并进入`#/login?demo=1`，不依赖本地服务或网络。
 
 ## 公开仓库边界
 

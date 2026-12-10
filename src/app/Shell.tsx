@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { AuthSession, MenuItem } from '../types'
 import { dataService } from '../services/dataService'
+import { getLoginPath } from '../services/authService'
 import { useAuth } from './AppProviders'
 
 const iconMap = {
@@ -250,7 +251,7 @@ export function Shell() {
             type="button"
             onClick={() => {
               logout()
-              navigate('/login')
+              navigate(getLoginPath())
             }}
           >
             <LogOut size={13} />
