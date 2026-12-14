@@ -3777,24 +3777,6 @@ export function RuleLibraryPage() {
 
           {importPhase === 'preview' ? (
             <>
-              <div className="rule-parse-summary">
-                <div>
-                  <span>文件</span>
-                  <strong>{importFiles.length} 个</strong>
-                </div>
-                <div>
-                  <span>识别规则</span>
-                  <strong>{parsedRules.length} 条</strong>
-                </div>
-              </div>
-              <div className="rule-import-status">
-                {isImportRecognizing ? (
-                  <LoaderCircle className="spin-icon" size={15} />
-                ) : (
-                  <CheckCircle2 size={15} />
-                )}
-                <strong>{isImportRecognizing ? '识别中' : '识别完成'}</strong>
-              </div>
               <div className="rule-recognition-file-list">
                 {importFiles.map((item) => {
                   const failedUpload = item.uploadStatus === 'failed'
@@ -3814,15 +3796,27 @@ export function RuleLibraryPage() {
                     : failedRecognition
                       ? '识别失败'
                       : item.recognitionStatus === 'recognized'
-                        ? '识别成功'
+                        ? '识别完成'
                         : item.recognitionStatus === 'recognizing'
                           ? '识别中'
                           : '未识别'
                   return (
                     <div className="rule-recognition-file" key={item.id}>
-                      <FileText size={14} />
-                      <strong title={item.file.name}>{item.file.name}</strong>
+                      <div className="rule-recognition-file-main">
+                        <FileText size={16} />
+                        <div>
+                          <strong title={item.file.name}>
+                            {item.file.name}
+                          </strong>
+                          <span>{formatFileSize(item.file.size)}</span>
+                        </div>
+                      </div>
                       <span className={`rule-file-status ${status}`}>
+                        {isImportRecognizing && status === 'recognizing' ? (
+                          <LoaderCircle className="spin-icon" size={12} />
+                        ) : status === 'recognized' ? (
+                          <CheckCircle2 size={12} />
+                        ) : null}
                         {statusLabel}
                       </span>
                       <div className="rule-recognition-file-source">
@@ -3844,6 +3838,9 @@ export function RuleLibraryPage() {
                           }
                         />
                       </div>
+                      <span className="rule-recognition-file-count">
+                        {parsedRules.length} 条规则
+                      </span>
                       {failedUpload || failedRecognition ? (
                         <span className="rule-file-reason">
                           {item.error ??
@@ -3875,7 +3872,6 @@ export function RuleLibraryPage() {
               </div>
               <div className="rule-preview-header">
                 <strong>规则核对</strong>
-                <span>{parsedRules.length} 条</span>
                 <em>
                   {isImportRecognizing
                     ? '识别中'
