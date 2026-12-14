@@ -10,7 +10,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0002",
@@ -23,7 +24,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0003",
@@ -36,7 +38,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0004",
@@ -49,7 +52,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0005",
@@ -62,7 +66,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0006",
@@ -75,7 +80,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0007",
@@ -88,7 +94,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0008",
@@ -101,7 +108,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0009",
@@ -114,7 +122,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0010",
@@ -127,7 +136,8 @@
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0011",
@@ -140,7 +150,8 @@
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0012",
@@ -153,7 +164,8 @@
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0013",
@@ -166,7 +178,8 @@
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0014",
@@ -179,7 +192,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0015",
@@ -192,7 +206,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0016",
@@ -205,7 +220,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0017",
@@ -218,7 +234,8 @@
     "executor": "H 程序判断是否存在+llm判断是否正确",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0018",
@@ -231,7 +248,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0019",
@@ -244,7 +262,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0020",
@@ -257,7 +276,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0021",
@@ -270,7 +290,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0022",
@@ -283,7 +304,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0023",
@@ -296,7 +318,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0024",
@@ -309,7 +332,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0025",
@@ -322,7 +346,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0026",
@@ -335,7 +360,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0027",
@@ -348,7 +374,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0028",
@@ -361,7 +388,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0029",
@@ -374,7 +402,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0030",
@@ -387,7 +416,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0031",
@@ -400,7 +430,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0032",
@@ -413,7 +444,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0033",
@@ -426,7 +458,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0034",
@@ -439,7 +472,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0035",
@@ -452,7 +486,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0036",
@@ -465,7 +500,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0037",
@@ -478,7 +514,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0038",
@@ -491,7 +528,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0039",
@@ -504,7 +542,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0040",
@@ -517,7 +556,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0041",
@@ -530,7 +570,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0042",
@@ -543,7 +584,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0043",
@@ -556,7 +598,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0044",
@@ -569,7 +612,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0045",
@@ -582,7 +626,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0046",
@@ -595,7 +640,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0047",
@@ -608,7 +654,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0048",
@@ -621,7 +668,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0049",
@@ -634,7 +682,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0050",
@@ -647,7 +696,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0051",
@@ -660,7 +710,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0052",
@@ -673,7 +724,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0053",
@@ -686,7 +738,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0054",
@@ -699,7 +752,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0055",
@@ -712,7 +766,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0056",
@@ -725,7 +780,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0057",
@@ -738,7 +794,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0058",
@@ -751,7 +808,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0059",
@@ -764,7 +822,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0060",
@@ -777,7 +836,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0061",
@@ -790,7 +850,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0062",
@@ -803,7 +864,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0063",
@@ -816,7 +878,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0064",
@@ -829,7 +892,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0065",
@@ -842,7 +906,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0066",
@@ -855,7 +920,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0067",
@@ -868,7 +934,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0068",
@@ -881,7 +948,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0069",
@@ -894,7 +962,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0070",
@@ -907,7 +976,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0071",
@@ -920,7 +990,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0072",
@@ -933,7 +1004,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0073",
@@ -946,7 +1018,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0074",
@@ -959,7 +1032,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0075",
@@ -972,7 +1046,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0076",
@@ -985,7 +1060,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0077",
@@ -998,7 +1074,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0078",
@@ -1011,7 +1088,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0079",
@@ -1024,7 +1102,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0080",
@@ -1037,7 +1116,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0081",
@@ -1050,7 +1130,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0082",
@@ -1063,7 +1144,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0083",
@@ -1076,7 +1158,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0084",
@@ -1089,7 +1172,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0085",
@@ -1102,7 +1186,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0086",
@@ -1115,7 +1200,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0087",
@@ -1128,7 +1214,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0088",
@@ -1141,7 +1228,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0089",
@@ -1154,7 +1242,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0090",
@@ -1167,7 +1256,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0091",
@@ -1180,7 +1270,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0092",
@@ -1193,7 +1284,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0093",
@@ -1206,7 +1298,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0094",
@@ -1219,7 +1312,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0095",
@@ -1232,7 +1326,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0096",
@@ -1245,7 +1340,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0097",
@@ -1258,7 +1354,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0098",
@@ -1271,7 +1368,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0099",
@@ -1284,7 +1382,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0100",
@@ -1297,7 +1396,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0101",
@@ -1310,7 +1410,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0102",
@@ -1323,7 +1424,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0103",
@@ -1336,7 +1438,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0104",
@@ -1349,7 +1452,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0105",
@@ -1362,7 +1466,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0106",
@@ -1375,7 +1480,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0107",
@@ -1388,7 +1494,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0108",
@@ -1401,7 +1508,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0109",
@@ -1414,7 +1522,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0110",
@@ -1427,7 +1536,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0111",
@@ -1440,7 +1550,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0112",
@@ -1453,7 +1564,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0113",
@@ -1466,7 +1578,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0114",
@@ -1479,7 +1592,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0115",
@@ -1492,7 +1606,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0116",
@@ -1505,7 +1620,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0117",
@@ -1518,7 +1634,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0118",
@@ -1531,7 +1648,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0119",
@@ -1544,7 +1662,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0120",
@@ -1557,7 +1676,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0121",
@@ -1570,7 +1690,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0122",
@@ -1583,7 +1704,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0123",
@@ -1596,7 +1718,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0124",
@@ -1609,7 +1732,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0125",
@@ -1622,7 +1746,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0126",
@@ -1635,7 +1760,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0127",
@@ -1648,7 +1774,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0128",
@@ -1661,7 +1788,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0129",
@@ -1674,7 +1802,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0130",
@@ -1687,7 +1816,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0131",
@@ -1700,7 +1830,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0132",
@@ -1713,7 +1844,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0133",
@@ -1726,7 +1858,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0134",
@@ -1739,7 +1872,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0135",
@@ -1752,7 +1886,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0139",
@@ -1765,7 +1900,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0140",
@@ -1778,7 +1914,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0141",
@@ -1791,7 +1928,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0142",
@@ -1804,7 +1942,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0143",
@@ -1817,7 +1956,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0144",
@@ -1830,7 +1970,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0145",
@@ -1843,7 +1984,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0146",
@@ -1856,7 +1998,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0147",
@@ -1869,7 +2012,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0148",
@@ -1882,7 +2026,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0149",
@@ -1895,7 +2040,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0150",
@@ -1908,7 +2054,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0151",
@@ -1921,7 +2068,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0152",
@@ -1934,7 +2082,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0153",
@@ -1947,7 +2096,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0154",
@@ -1960,7 +2110,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0155",
@@ -1973,7 +2124,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0156",
@@ -1986,7 +2138,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0157",
@@ -1999,7 +2152,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0158",
@@ -2012,7 +2166,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0159",
@@ -2025,7 +2180,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0160",
@@ -2038,7 +2194,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0161",
@@ -2051,7 +2208,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0162",
@@ -2064,7 +2222,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0163",
@@ -2077,7 +2236,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0164",
@@ -2090,7 +2250,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0165",
@@ -2103,7 +2264,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0166",
@@ -2116,7 +2278,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0167",
@@ -2129,7 +2292,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0168",
@@ -2142,7 +2306,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0169",
@@ -2155,7 +2320,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0170",
@@ -2168,7 +2334,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0171",
@@ -2181,7 +2348,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0172",
@@ -2194,7 +2362,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0173",
@@ -2207,7 +2376,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0174",
@@ -2220,7 +2390,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0175",
@@ -2233,7 +2404,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0176",
@@ -2246,7 +2418,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0177",
@@ -2259,7 +2432,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0178",
@@ -2272,7 +2446,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0179",
@@ -2285,7 +2460,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0180",
@@ -2298,7 +2474,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0181",
@@ -2311,7 +2488,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0182",
@@ -2324,7 +2502,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0183",
@@ -2337,7 +2516,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0184",
@@ -2350,7 +2530,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0185",
@@ -2363,7 +2544,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0186",
@@ -2376,7 +2558,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0187",
@@ -2389,7 +2572,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0188",
@@ -2402,7 +2586,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0189",
@@ -2415,7 +2600,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0190",
@@ -2428,7 +2614,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0191",
@@ -2441,7 +2628,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0192",
@@ -2454,7 +2642,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0193",
@@ -2467,7 +2656,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0194",
@@ -2480,7 +2670,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0195",
@@ -2493,7 +2684,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0196",
@@ -2506,7 +2698,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0197",
@@ -2519,7 +2712,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0198",
@@ -2532,7 +2726,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0199",
@@ -2545,7 +2740,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0200",
@@ -2558,7 +2754,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0201",
@@ -2571,7 +2768,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0202",
@@ -2584,7 +2782,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0203",
@@ -2597,7 +2796,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0204",
@@ -2610,7 +2810,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0205",
@@ -2623,7 +2824,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0206",
@@ -2636,7 +2838,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0207",
@@ -2649,7 +2852,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0209",
@@ -2662,7 +2866,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0210",
@@ -2675,7 +2880,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0211",
@@ -2688,7 +2894,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0212",
@@ -2701,7 +2908,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0213",
@@ -2714,7 +2922,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0214",
@@ -2727,7 +2936,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0215",
@@ -2740,7 +2950,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0216",
@@ -2753,7 +2964,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0217",
@@ -2766,7 +2978,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0218",
@@ -2779,7 +2992,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0219",
@@ -2792,7 +3006,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0220",
@@ -2805,7 +3020,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0221",
@@ -2818,7 +3034,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0222",
@@ -2831,7 +3048,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0223",
@@ -2844,7 +3062,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0224",
@@ -2857,7 +3076,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0225",
@@ -2870,7 +3090,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0226",
@@ -2883,7 +3104,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0227",
@@ -2896,7 +3118,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0228",
@@ -2909,7 +3132,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0229",
@@ -2922,7 +3146,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0230",
@@ -2935,7 +3160,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0231",
@@ -2948,7 +3174,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0232",
@@ -2961,7 +3188,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0233",
@@ -2974,7 +3202,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0234",
@@ -2987,7 +3216,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0235",
@@ -3000,7 +3230,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0236",
@@ -3013,7 +3244,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0237",
@@ -3026,7 +3258,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0238",
@@ -3039,7 +3272,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0239",
@@ -3052,7 +3286,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0240",
@@ -3065,7 +3300,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0241",
@@ -3078,7 +3314,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0242",
@@ -3091,7 +3328,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0243",
@@ -3104,7 +3342,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0244",
@@ -3117,7 +3356,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0245",
@@ -3130,7 +3370,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0246",
@@ -3143,7 +3384,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0247",
@@ -3156,7 +3398,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0248",
@@ -3169,7 +3412,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0249",
@@ -3182,7 +3426,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0250",
@@ -3195,7 +3440,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0251",
@@ -3208,7 +3454,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0252",
@@ -3221,7 +3468,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0253",
@@ -3234,7 +3482,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0254",
@@ -3247,7 +3496,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0255",
@@ -3260,7 +3510,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0256",
@@ -3273,7 +3524,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0257",
@@ -3286,7 +3538,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0258",
@@ -3299,7 +3552,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0259",
@@ -3312,7 +3566,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0260",
@@ -3325,7 +3580,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0261",
@@ -3338,7 +3594,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0262",
@@ -3351,7 +3608,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0263",
@@ -3364,7 +3622,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0264",
@@ -3377,7 +3636,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0265",
@@ -3390,7 +3650,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0266",
@@ -3403,7 +3664,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0267",
@@ -3416,7 +3678,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0268",
@@ -3429,7 +3692,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0269",
@@ -3442,7 +3706,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0270",
@@ -3455,7 +3720,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0271",
@@ -3468,7 +3734,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0272",
@@ -3481,7 +3748,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0273",
@@ -3494,7 +3762,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0274",
@@ -3507,7 +3776,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0275",
@@ -3520,7 +3790,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0276",
@@ -3533,7 +3804,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0277",
@@ -3546,7 +3818,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0278",
@@ -3559,7 +3832,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0279",
@@ -3572,7 +3846,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0280",
@@ -3585,7 +3860,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0281",
@@ -3598,7 +3874,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0282",
@@ -3611,7 +3888,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0283",
@@ -3624,7 +3902,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0284",
@@ -3637,7 +3916,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0285",
@@ -3650,7 +3930,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0286",
@@ -3663,7 +3944,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0287",
@@ -3676,7 +3958,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0288",
@@ -3689,7 +3972,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0289",
@@ -3702,7 +3986,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0290",
@@ -3715,7 +4000,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0291",
@@ -3728,7 +4014,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0292",
@@ -3741,7 +4028,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0293",
@@ -3754,7 +4042,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0294",
@@ -3767,7 +4056,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0295",
@@ -3780,7 +4070,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0296",
@@ -3793,7 +4084,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0297",
@@ -3806,7 +4098,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0298",
@@ -3819,7 +4112,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0299",
@@ -3832,7 +4126,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0300",
@@ -3845,7 +4140,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0301",
@@ -3858,7 +4154,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0302",
@@ -3871,7 +4168,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0303",
@@ -3884,7 +4182,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0304",
@@ -3897,7 +4196,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0305",
@@ -3910,7 +4210,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0306",
@@ -3923,7 +4224,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0307",
@@ -3936,7 +4238,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0308",
@@ -3949,7 +4252,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0309",
@@ -3962,7 +4266,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0310",
@@ -3975,7 +4280,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0311",
@@ -3988,7 +4294,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0312",
@@ -4001,7 +4308,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0313",
@@ -4014,7 +4322,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0314",
@@ -4027,7 +4336,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0315",
@@ -4040,7 +4350,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0316",
@@ -4053,7 +4364,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0317",
@@ -4066,7 +4378,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0318",
@@ -4079,7 +4392,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0319",
@@ -4092,7 +4406,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0320",
@@ -4105,7 +4420,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0321",
@@ -4118,7 +4434,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0322",
@@ -4131,7 +4448,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0323",
@@ -4144,7 +4462,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0324",
@@ -4157,7 +4476,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0325",
@@ -4170,7 +4490,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0326",
@@ -4183,7 +4504,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0327",
@@ -4196,7 +4518,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0328",
@@ -4209,7 +4532,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0329",
@@ -4222,7 +4546,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0330",
@@ -4235,7 +4560,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0331",
@@ -4248,7 +4574,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0332",
@@ -4261,7 +4588,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0333",
@@ -4274,7 +4602,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0334",
@@ -4287,7 +4616,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0335",
@@ -4300,7 +4630,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0336",
@@ -4313,7 +4644,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0337",
@@ -4326,7 +4658,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0338",
@@ -4339,7 +4672,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0339",
@@ -4352,7 +4686,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0340",
@@ -4365,7 +4700,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0341",
@@ -4378,7 +4714,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0342",
@@ -4391,7 +4728,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0343",
@@ -4404,7 +4742,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0344",
@@ -4417,7 +4756,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0345",
@@ -4430,7 +4770,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0346",
@@ -4443,7 +4784,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0347",
@@ -4456,7 +4798,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0348",
@@ -4469,7 +4812,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0349",
@@ -4482,7 +4826,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0350",
@@ -4495,7 +4840,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0351",
@@ -4508,7 +4854,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0352",
@@ -4521,7 +4868,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0353",
@@ -4534,7 +4882,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0354",
@@ -4547,7 +4896,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0355",
@@ -4560,7 +4910,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0356",
@@ -4573,7 +4924,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0357",
@@ -4586,7 +4938,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0358",
@@ -4599,7 +4952,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0359",
@@ -4612,7 +4966,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0360",
@@ -4625,7 +4980,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0361",
@@ -4638,7 +4994,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0362",
@@ -4651,7 +5008,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0363",
@@ -4664,7 +5022,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0364",
@@ -4677,7 +5036,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0365",
@@ -4690,7 +5050,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0366",
@@ -4703,7 +5064,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0367",
@@ -4716,7 +5078,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0368",
@@ -4729,7 +5092,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0369",
@@ -4742,7 +5106,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0370",
@@ -4755,7 +5120,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0371",
@@ -4768,7 +5134,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0372",
@@ -4781,7 +5148,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0373",
@@ -4794,7 +5162,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0374",
@@ -4807,7 +5176,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0375",
@@ -4820,7 +5190,8 @@
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0376",
@@ -4833,7 +5204,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0377",
@@ -4846,7 +5218,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0378",
@@ -4859,7 +5232,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0379",
@@ -4872,7 +5246,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0380",
@@ -4885,7 +5260,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0381",
@@ -4898,7 +5274,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0382",
@@ -4911,7 +5288,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0383",
@@ -4924,7 +5302,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0384",
@@ -4937,7 +5316,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0385",
@@ -4950,7 +5330,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0386",
@@ -4963,7 +5344,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0387",
@@ -4976,7 +5358,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0388",
@@ -4989,7 +5372,8 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0389",
@@ -5002,1138 +5386,1226 @@
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0391",
     "ruleCode": "XLS-0391",
     "dimension": "病历内容缺失",
-    "module": "病历书写要求",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0392",
     "ruleCode": "XLS-0392",
     "dimension": "发现不真实报告",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0393",
     "ruleCode": "XLS-0393",
     "dimension": "内容欠客观准确，相互矛盾",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "2",
     "executor": "M 临床语义模型",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0394",
     "ruleCode": "XLS-0394",
     "dimension": "打印字迹不清，难以辨认",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "5",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0395",
     "ruleCode": "XLS-0395",
     "dimension": "字迹潦草难认",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0396",
     "ruleCode": "XLS-0396",
     "dimension": "手工书写使用非蓝黑墨水或碳素笔",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0397",
     "ruleCode": "XLS-0397",
     "dimension": "记录单一般项目（如姓名、病案号等）填写不完整或信息错误",
-    "module": "病历书写要求",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "1",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0398",
     "ruleCode": "XLS-0398",
     "dimension": "有大量修改（一页修改应不超过三处，且不超过20个字符）",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
-    "businessEvent": "",
-    "score": "2",
-    "executor": "R 纯程序规则",
-    "source": "XLS标准细则",
-    "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
-  },
-  {
-    "id": "XLS-0399",
-    "ruleCode": "XLS-0399",
-    "dimension": "修改处缺修改日期",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
-    "businessEvent": "",
-    "score": "2",
-    "executor": "R 纯程序规则",
-    "source": "XLS标准细则",
-    "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
-  },
-  {
-    "id": "XLS-0400",
-    "ruleCode": "XLS-0400",
-    "dimension": "修改处缺修改人签名",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
-    "businessEvent": "",
-    "score": "2",
-    "executor": "R 纯程序规则",
-    "source": "XLS标准细则",
-    "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
-  },
-  {
-    "id": "XLS-0401",
-    "ruleCode": "XLS-0401",
-    "dimension": "涂改/拷贝病历造成原则性错误",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
-    "businessEvent": "",
-    "score": "2",
-    "executor": "R 纯程序规则",
-    "source": "XLS标准细则",
-    "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
-  },
-  {
-    "id": "XLS-0402",
-    "ruleCode": "XLS-0402",
-    "dimension": "病历中模仿他人或代替他人签名",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
-    "businessEvent": "",
-    "score": "2",
-    "executor": "R 纯程序规则",
-    "source": "XLS标准细则",
-    "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
-  },
-  {
-    "id": "XLS-0403",
-    "ruleCode": "XLS-0403",
-    "dimension": "非本医疗机构注册的经治医师审阅、修改并签名",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
-    "businessEvent": "",
-    "score": "2",
-    "executor": "R 纯程序规则",
-    "source": "XLS标准细则",
-    "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
-  },
-  {
-    "id": "XLS-0404",
-    "ruleCode": "XLS-0404",
-    "dimension": "病历书写及下达医嘱未使用阿拉伯数字书写日期和时间（24小时制）",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
-    "businessEvent": "",
-    "score": "2",
-    "executor": "R 纯程序规则",
-    "source": "XLS标准细则",
-    "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
-  },
-  {
-    "id": "XLS-0405",
-    "ruleCode": "XLS-0405",
-    "dimension": "病历科室无质控",
-    "module": "病历书写要求",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
+  },
+  {
+    "id": "XLS-0399",
+    "ruleCode": "XLS-0399",
+    "dimension": "修改处缺修改日期",
+    "module": "病案首页",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "2",
+    "executor": "R 纯程序规则",
+    "source": "XLS标准细则",
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
+  },
+  {
+    "id": "XLS-0400",
+    "ruleCode": "XLS-0400",
+    "dimension": "修改处缺修改人签名",
+    "module": "病案首页",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "2",
+    "executor": "R 纯程序规则",
+    "source": "XLS标准细则",
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
+  },
+  {
+    "id": "XLS-0401",
+    "ruleCode": "XLS-0401",
+    "dimension": "涂改/拷贝病历造成原则性错误",
+    "module": "病案首页",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "2",
+    "executor": "R 纯程序规则",
+    "source": "XLS标准细则",
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
+  },
+  {
+    "id": "XLS-0402",
+    "ruleCode": "XLS-0402",
+    "dimension": "病历中模仿他人或代替他人签名",
+    "module": "病案首页",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "2",
+    "executor": "R 纯程序规则",
+    "source": "XLS标准细则",
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
+  },
+  {
+    "id": "XLS-0403",
+    "ruleCode": "XLS-0403",
+    "dimension": "非本医疗机构注册的经治医师审阅、修改并签名",
+    "module": "病案首页",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "2",
+    "executor": "R 纯程序规则",
+    "source": "XLS标准细则",
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
+  },
+  {
+    "id": "XLS-0404",
+    "ruleCode": "XLS-0404",
+    "dimension": "病历书写及下达医嘱未使用阿拉伯数字书写日期和时间（24小时制）",
+    "module": "医嘱",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "2",
+    "executor": "R 纯程序规则",
+    "source": "XLS标准细则",
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
+  },
+  {
+    "id": "XLS-0405",
+    "ruleCode": "XLS-0405",
+    "dimension": "病历科室无质控",
+    "module": "病案首页",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "2",
+    "executor": "R 纯程序规则",
+    "source": "XLS标准细则",
+    "enabled": true,
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0406",
     "ruleCode": "XLS-0406",
     "dimension": "病历科室质控缺项",
-    "module": "病历书写要求",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "0.5/项",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0407",
     "ruleCode": "XLS-0407",
     "dimension": "病历科室质控无医师签字",
-    "module": "病历书写要求",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "2",
     "executor": "R 纯程序规则",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "XLS-0408",
     "ruleCode": "XLS-0408",
     "dimension": "其他（以上未涉及的违规或错误）",
-    "module": "病历书写要求",
-    "recordType": "门诊病历、急诊病历、住院病历",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "1",
     "executor": "H 程序优先＋必要语义",
     "source": "XLS标准细则",
     "enabled": true,
-    "importedAt": "2026-11-28 09:12:36"
+    "importedAt": "2026-11-28 09:12:36",
+    "sourceCategory": "国家政策文件"
   },
   {
     "id": "DOCX-0003-1",
     "ruleCode": "DOCX-0003-1",
     "dimension": "方剂与患者的证候、治法高度匹配",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "首次病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0003-2",
     "ruleCode": "DOCX-0003-2",
     "dimension": "方剂与患者的证候、治法高度匹配",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "首次病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0004-1",
     "ruleCode": "DOCX-0004-1",
     "dimension": "治法与证候的匹配度；治法是否覆盖证候的兼夹病机、次要症状；治法表述是否有针对性，不笼统；【备注：需求有证候和治法的严重不符和轻微不符，所以在指令中加一个匹配度指标区分】",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "首次病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0005-1",
     "ruleCode": "DOCX-0005-1",
     "dimension": "疾病诊断是否准确",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "首次病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0006-1",
     "ruleCode": "DOCX-0006-1",
     "dimension": "辨病辩证依据是否幻觉",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "首次病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0007-1",
     "ruleCode": "DOCX-0007-1",
     "dimension": "鉴别诊断是否和本次辩证相关，鉴别诊断依据是否合理",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "首次病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0008-1",
     "ruleCode": "DOCX-0008-1",
     "dimension": "西医诊断是否正确，西医诊断和中医诊断能否匹配，是不是同一病",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "首次病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0009-1",
     "ruleCode": "DOCX-0009-1",
     "dimension": "治则治法的准确性：中医疾病诊断、中医证型、辨病辨证依据、鉴别诊断，判断治则治法对不对",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "首次病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0010-1",
     "ruleCode": "DOCX-0010-1",
     "dimension": "随证加减的正确性：加减的一些药，但是必须还是符合治则治法、中药方剂和药物组成及用量（比如去掉主要，那就不是这个方剂了，只能对佐药进行加减），且必须符合方剂配伍规律",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "日常病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0011-1",
     "ruleCode": "DOCX-0011-1",
     "dimension": "注意事项的准确性：中医证型（根据证型、药物组成 有啥禁忌），治则治法，煎服方式",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "日常病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0012-1",
     "ruleCode": "DOCX-0012-1",
     "dimension": "方剂用量的合理性",
-    "module": "逻辑推理部分",
-    "recordType": "通用",
+    "module": "日常病程记录",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0015-1",
     "ruleCode": "DOCX-0015-1",
     "dimension": "病历书写一律使用阿拉伯数字书写日期和时间，采用24小时制记录。",
-    "module": "字段判断",
-    "recordType": "通用",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0017-1",
     "ruleCode": "DOCX-0017-1",
     "dimension": "基本信息：出生地、职业、婚姻、户口地址及邮编未填或错误、工作单位地址及邮编未填或错误、联系人姓名、联系人与患者关系、联系人地址、联系人电话未填或错误",
-    "module": "字段判断",
-    "recordType": "通用",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0019-1",
     "ruleCode": "DOCX-0019-1",
     "dimension": "门（急）诊：中、西医诊断未填写或错误",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "门急诊记录",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0021-1",
     "ruleCode": "DOCX-0021-1",
     "dimension": "出院中医诊断主病有缺陷或错误",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0022-1",
     "ruleCode": "DOCX-0022-1",
     "dimension": "出院中医诊断主证有缺陷或错误",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0023-1",
     "ruleCode": "DOCX-0023-1",
     "dimension": "出院西医主要诊断有缺陷或错误",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "M 临床语义模型",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0024-1",
     "ruleCode": "DOCX-0024-1",
     "dimension": "首页诊断与出院小结诊断不符合",
-    "module": "字段判断",
+    "module": "出院记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0025-1",
     "ruleCode": "DOCX-0025-1",
     "dimension": "入院病情未填写",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0026-1",
     "ruleCode": "DOCX-0026-1",
     "dimension": "有病理报告但病理诊断未填写",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0027-1",
     "ruleCode": "DOCX-0027-1",
     "dimension": "病理诊断填写不正确",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0028-1",
     "ruleCode": "DOCX-0028-1",
     "dimension": "药物过敏未填写",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0029-1",
     "ruleCode": "DOCX-0029-1",
     "dimension": "血型未填写",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0030-1",
     "ruleCode": "DOCX-0030-1",
     "dimension": "缺科主任签名、缺主任（副主任）医师签名、缺主治医师签名、缺住院医师签名",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0032-1",
     "ruleCode": "DOCX-0032-1",
     "dimension": "可包括门（急）诊病历首页（门（急）诊手册封面）、病历记录、化验单（检验报告）、医学影像检查资料，除此之外不是门（急）诊病历范围。",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "辅助检查",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0033-1",
     "ruleCode": "DOCX-0033-1",
     "dimension": "病历首页内容应当包括患者姓名、性别、出生年月日、民族、婚姻状况、职业、工作单位、住址、药物过敏史等项目",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "病案首页",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0034-1",
     "ruleCode": "DOCX-0034-1",
     "dimension": "门诊手册封面内容应当包括患者姓名、性别、年龄、工作单位或住址、药物过敏史等项目",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "门急诊记录",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0035-1",
     "ruleCode": "DOCX-0035-1",
     "dimension": "初诊病历记录书写内容应当包括就诊时间、科别、主诉、现病史、既往史，阳性体征、必要的阴性体征和辅助检查结果，诊断及治疗意见和医师签名等。",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "辅助检查",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0036-1",
     "ruleCode": "DOCX-0036-1",
     "dimension": "复诊病历记录书写内容应当包括就诊时间、科别、主诉、病史、必要的体格检查和辅助检查结果、诊断、治疗处理意见和医师签名等。",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "辅助检查",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0037-1",
     "ruleCode": "DOCX-0037-1",
     "dimension": "急诊病历书写就诊时间应当具体到分钟。",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "门急诊记录",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0038-1",
     "ruleCode": "DOCX-0038-1",
     "dimension": "门（急）诊病历记录应当由接诊医师在患者就诊时及时完成。",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "门急诊记录",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0039-1",
     "ruleCode": "DOCX-0039-1",
     "dimension": "急诊留观重点记录观察期间病情变化和诊疗措施，并注明患者去向。抢救危重患者时，应当书写抢救记录。\n\n备注：是否为初诊、复诊、急诊病历，需要判断，是否有复诊或者急诊字样。",
-    "module": "字段判断",
-    "recordType": "门诊病历、急诊病历",
+    "module": "抢救记录",
+    "recordType": "门急诊病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0041-1",
     "ruleCode": "DOCX-0041-1",
     "dimension": "可包括住院病案首页、入院记录、病程记录、手术同意书、麻醉同意书、输血治疗知情同意书、特殊检查（特殊治疗）同意书、病危（重）通知书、医嘱单、辅助检查报告单、体温单、医学影像检查资料、病理资料，除此之外不是住院病历范围。（备注：住院病案首页、入院记录、病程记录",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0042-1",
     "ruleCode": "DOCX-0042-1",
     "dimension": "入院记录、再次或多次入院记录应当于患者入院后24小时内完成；24小时内入出院记录应当于患者出院后24小时内完成，24小时内入院死亡记录应当于患者死亡后24小时内完成。",
-    "module": "字段判断",
+    "module": "死亡记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0043-1",
     "ruleCode": "DOCX-0043-1",
     "dimension": "入院记录需要包括：包括姓名、性别、年龄、民族、婚姻状况、出生地、职业、入院时间、记录时间、病史陈述者、主诉、现病史、既往史、个人史、婚育史、月经史、家族史。",
-    "module": "字段判断",
+    "module": "入院记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0044-1",
     "ruleCode": "DOCX-0044-1",
     "dimension": "主诉需要记录患者本次入院的主要症状（或体征）及持续时间",
-    "module": "字段判断",
+    "module": "入院记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0045-1",
     "ruleCode": "DOCX-0045-1",
     "dimension": "患者入院不足24小时出院的，可以书写24小时内入出院记录。内容包括患者姓名、性别、年龄、职业、入院时间、出院时间、主诉、入院情况、入院诊断、诊疗经过、出院情况、出院诊断、出院医嘱，医师签名等",
-    "module": "字段判断",
+    "module": "出院记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0046-1",
     "ruleCode": "DOCX-0046-1",
     "dimension": "患者入院不足24小时死亡的，可以书写24小时内入院死亡记录。内容包括患者姓名、性别、年龄、职业、入院时间、死亡时间、主诉、入院情况、入院诊断、诊疗经过（抢救经过）、死亡原因、死亡诊断，医师签名等。",
-    "module": "字段判断",
+    "module": "抢救记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0047-1",
     "ruleCode": "DOCX-0047-1",
     "dimension": "病程记录书写要求：应有经治医师签名，每天至少1次，记录时间应当具体到分钟。",
-    "module": "字段判断",
+    "module": "日常病程记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0048-1",
     "ruleCode": "DOCX-0048-1",
     "dimension": "查房记录书写要求：应当于患者入院48小时内完成。内容包括查房医师的姓名、专业技术职务、补充的病史和体征、诊断依据与鉴别诊断的分析及诊疗计划等。",
-    "module": "字段判断",
+    "module": "上级医师查房记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0049-1",
     "ruleCode": "DOCX-0049-1",
     "dimension": "疑难病例讨论记录要求：内容包括讨论日期、主持人、参加人员姓名及专业技术职务、具体讨论意见及主持人小结意见等。",
-    "module": "字段判断",
+    "module": "疑难病例讨论",
     "recordType": "住院病历",
     "businessEvent": "疑难病例讨论",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0050-1",
     "ruleCode": "DOCX-0050-1",
     "dimension": "交（接）班记录要求：接班记录应当由接班医师于接班后24小时内完成。交（接）班记录的内容包括入院日期、交班或接班日期、患者姓名、性别、年龄、主诉、入院情况、入院诊断、诊疗经过、目前情况、目前诊断、交班注意事项或接班诊疗计划、医师签名等。",
-    "module": "字段判断",
+    "module": "交接班记录",
     "recordType": "住院病历",
     "businessEvent": "交接班",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0051-1",
     "ruleCode": "DOCX-0051-1",
     "dimension": "转科记录要求：转入记录由转入科室医师于患者转入后24小时内完成。转科记录内容包括入院日期、转出或转入日期，转出、转入科室，患者姓名、性别、年龄、主诉、入院情况、入院诊断、诊疗经过、目前情况、目前诊断、转科目的及注意事项或转入诊疗计划、医师签名等。",
-    "module": "字段判断",
+    "module": "转科记录",
     "recordType": "住院病历",
     "businessEvent": "转科",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0052-1",
     "ruleCode": "DOCX-0052-1",
     "dimension": "阶段小结要求：包括入院日期、小结日期，患者姓名、性别、年龄、主诉、入院情况、入院诊断、诊疗经过、目前情况、目前诊断、诊疗计划、医师签名等。（备注：交（接）班记录、转科记录可代替阶段小结。）",
-    "module": "字段判断",
+    "module": "交接班记录",
     "recordType": "住院病历",
     "businessEvent": "长期住院/阶段小结",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0053-1",
     "ruleCode": "DOCX-0053-1",
     "dimension": "抢救记录要求：因抢救急危患者，未能及时书写病历的，有关医务人员应当在抢救结束后6小时内据实补记，并加以注明。内容包括病情变化情况、抢救时间及措施、参加抢救的医务人员姓名及专业技术职称等。记录抢救时间应当具体到分钟。",
-    "module": "字段判断",
+    "module": "抢救记录",
     "recordType": "住院病历",
     "businessEvent": "抢救",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0054-1",
     "ruleCode": "DOCX-0054-1",
     "dimension": "有创诊疗操作记录要求：应当在操作完成后即刻书写。内容包括操作名称、操作时间、操作步骤、结果及患者一般情况，记录过程是否顺利、有无不良反应，术后注意事项及是否向患者说明，操作医师签名。",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "有创操作",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0055-1",
     "ruleCode": "DOCX-0055-1",
     "dimension": "会诊记录要求：会诊记录应另页书写。内容包括申请会诊记录和会诊意见记录。申请会诊记录应当简要载明患者病情及诊疗情况、申请会诊的理由和目的，申请会诊医师签名等。常规会诊意见记录应当由会诊医师在会诊申请发出后48小时内完成，急会诊时会诊医师应当在会诊申请发出后10分钟内到场，并在会诊结束后即刻完成会诊记录。会诊记录内容包括会诊意见、会诊医师所在的科别或者医疗机构名称、会诊时间及会诊医师签名等。申请会诊医师应在病程记录中记录会诊意见执行情况。",
-    "module": "字段判断",
+    "module": "日常病程记录",
     "recordType": "住院病历",
     "businessEvent": "会诊",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0056-1",
     "ruleCode": "DOCX-0056-1",
     "dimension": "术前小结要求：内容包括简要病情、术前诊断、手术指征、拟施手术名称和方式、拟施麻醉方式、注意事项，并记录手术者术前查看患者相关情况等。",
-    "module": "字段判断",
+    "module": "术前讨论",
     "recordType": "住院病历",
     "businessEvent": "手术",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0057-1",
     "ruleCode": "DOCX-0057-1",
     "dimension": "术前讨论记录要求：讨论内容包括术前准备情况、手术指征、手术方案、可能出现的意外及防范措施、参加讨论者的姓名及专业技术职务、具体讨论意见及主持人小结意见、讨论日期、记录者的签名等。",
-    "module": "字段判断",
+    "module": "术前讨论",
     "recordType": "住院病历",
     "businessEvent": "手术",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0058-1",
     "ruleCode": "DOCX-0058-1",
     "dimension": "麻醉术前访视记录要求：麻醉术前访视可另立单页，也可在病程中记录。内容包括姓名、性别、年龄、科别、病案号，患者一般情况、简要病史、与麻醉相关的辅助检查结果、拟行手术方式、拟行麻醉方式、麻醉适应证及麻醉中需注意的问题、术前麻醉医嘱、麻醉医师签字并填写日期。",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "麻醉",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0059-1",
     "ruleCode": "DOCX-0059-1",
     "dimension": "麻醉记录要求：麻醉记录应当另页书写，内容包括患者一般情况、术前特殊情况、麻醉前用药、术前诊断、术中诊断、手术方式及日期、麻醉方式、麻醉诱导及各项操作开始及结束时间、麻醉期间用药名称、方式及剂量、麻醉期间特殊或突发情况及处理、手术起止时间、麻醉医师签名等。",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "麻醉",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0060-1",
     "ruleCode": "DOCX-0060-1",
     "dimension": "手术记录要求：应当在术后24小时内完成。特殊情况下由第一助手书写时，应有手术者签名。手术记录应当另页书写，内容包括一般项目（患者姓名、性别、科别、病房、床位号、住院病历号或病案号）、手术日期、术前诊断、术中诊断、手术名称、手术者及助手姓名、麻醉方法、手术经过、术中出现的情况及处理等。",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "手术",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0061-1",
     "ruleCode": "DOCX-0061-1",
     "dimension": "手术安全核查记录要求：应有手术医师、麻醉医师和巡回护士三方核对、确认并签字。",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "手术",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0062-1",
     "ruleCode": "DOCX-0062-1",
     "dimension": "手术清点记录要求：手术清点记录应当另页书写，内容包括患者姓名、住院病历号（或病案号）、手术日期、手术名称、术中所用各种器械和敷料数量的清点核对、巡回护士和手术器械护士签名等。",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "手术",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0063-1",
     "ruleCode": "DOCX-0063-1",
     "dimension": "术后首次病程记录要求：内容包括手术时间、术中诊断、麻醉方式、手术方式、手术简要经过、术后处理措施、术后应当特别注意观察的事项等。",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "手术",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0064-1",
     "ruleCode": "DOCX-0064-1",
     "dimension": "麻醉术后访视记录要求：内容包括姓名、性别、年龄、科别、病案号，患者一般情况、麻醉恢复情况、清醒时间、术后医嘱、是否拔除气管插管等，如有特殊情况应详细记录，麻醉医师签字并填写日期。",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "麻醉",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0065-1",
     "ruleCode": "DOCX-0065-1",
     "dimension": "出院记录是指经治医师对患者此次住院期间诊疗情况的总结，应当在患者出院后24小时内完成。内容主要包括入院日期、出院日期、入院情况、入院诊断、诊疗经过、出院诊断、出院情况、出院医嘱、医师签名等。",
-    "module": "字段判断",
+    "module": "出院记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0066-1",
     "ruleCode": "DOCX-0066-1",
     "dimension": "死亡记录是指经治医师对死亡患者住院期间诊疗和抢救经过的记录，应当在患者死亡后24小时内完成。内容包括入院日期、死亡时间、入院情况、入院诊断、诊疗经过（重点记录病情演变、抢救经过）、死亡原因、死亡诊断等。记录死亡时间应当具体到分钟。",
-    "module": "字段判断",
+    "module": "抢救记录",
     "recordType": "住院病历",
     "businessEvent": "死亡",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0067-1",
     "ruleCode": "DOCX-0067-1",
     "dimension": "死亡病例讨论记录要求：内容包括讨论日期、主持人及参加人员姓名、专业技术职务、具体讨论意见及主持人小结意见、记录者的签名等。",
-    "module": "字段判断",
+    "module": "死亡讨论记录",
     "recordType": "住院病历",
     "businessEvent": "死亡",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0068-1",
     "ruleCode": "DOCX-0068-1",
     "dimension": "病重（病危）患者护理记录要求：内容包括患者姓名、科别、住院病历号（或病案号）、床位号、页码、记录日期和时间、出入液量、体温、脉搏、呼吸、血压等病情观察、护理措施和效果、护士签名等。记录时间应当具体到分钟。",
-    "module": "字段判断",
+    "module": "病重（危）记录",
     "recordType": "住院病历",
     "businessEvent": "病重/病危",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0069-1",
     "ruleCode": "DOCX-0069-1",
     "dimension": "手术同意书要求：内容包括术前诊断、手术名称、术中或术后可能出现的并发症、手术风险、患者签署意见并签名、经治医师和术者签名等。",
-    "module": "字段判断",
+    "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "手术",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0070-1",
     "ruleCode": "DOCX-0070-1",
     "dimension": "麻醉同意书要求：内容包括患者姓名、性别、年龄、病案号、科别、术前诊断、拟行手术方式、拟行麻醉方式，患者基础疾病及可能对麻醉产生影响的特殊情况，麻醉中拟行的有创操作和监测，麻醉风险、可能发生的并发症及意外情况，患者签署意见并签名、麻醉医师签名并填写日期。",
-    "module": "字段判断",
+    "module": "知情同意书",
     "recordType": "住院病历",
     "businessEvent": "麻醉",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0071-1",
     "ruleCode": "DOCX-0071-1",
     "dimension": "输血治疗知情同意书要求：内容包括患者姓名、性别、年龄、科别、病案号、诊断、输血指征、拟输血成份、输血前有关检查结果、输血风险及可能产生的不良后果、患者签署意见并签名、医师签名并填写日期。",
-    "module": "字段判断",
+    "module": "输血记录",
     "recordType": "住院病历",
     "businessEvent": "输血",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0072-1",
     "ruleCode": "DOCX-0072-1",
     "dimension": "特殊检查、特殊治疗同意书要求：容包括特殊检查、特殊治疗项目名称、目的、可能出现的并发症及风险、患者签名、医师签名等。",
-    "module": "字段判断",
+    "module": "知情同意书",
     "recordType": "住院病历",
     "businessEvent": "特殊检查/治疗",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0073-1",
     "ruleCode": "DOCX-0073-1",
     "dimension": "病危（重）通知书要求：内容包括患者姓名、性别、年龄、科别，目前诊断及病情危重情况，患方签名、医师签名并填写日期。一式两份，一份交患方保存，另一份归病历中保存。",
-    "module": "字段判断",
+    "module": "病重（危）记录",
     "recordType": "住院病历",
     "businessEvent": "病重/病危",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0074-1",
     "ruleCode": "DOCX-0074-1",
     "dimension": "长期医嘱单要求：内容包括患者姓名、科别、住院病历号（或病案号）、页码、起始日期和时间、长期医嘱内容、停止日期和时间、医师签名、执行时间、执行护士签名。临时医嘱单内容包括医嘱时间、临时医嘱内容、医师签名、执行时间、执行护士签名等。",
-    "module": "字段判断",
+    "module": "医嘱",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0075-1",
     "ruleCode": "DOCX-0075-1",
     "dimension": "医嘱要求：内容及起始、停止时间应当由医师书写。每项医嘱应当只包含一个内容，并注明下达时间，应当具体到分钟。医嘱不得涂改。需要取消时，应当使用红色墨水标注“取消”字样并签名。",
-    "module": "字段判断",
+    "module": "医嘱",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0076-1",
     "ruleCode": "DOCX-0076-1",
     "dimension": "辅助检查报告单要求：内容包括患者姓名、性别、年龄、住院病历号（或病案号）、检查项目、检查结果、报告日期、报告人员签名或者印章等。",
-    "module": "字段判断",
+    "module": "辅助检查",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "DOCX-0077-1",
     "ruleCode": "DOCX-0077-1",
     "dimension": "体温单要求：为表格式，内容包括患者姓名、科室、床号、入院日期、住院病历号（或病案号）、日期、手术后天数、体温、脉博、呼吸、血压、大便次数、出入液量、体重、住院周数等。",
-    "module": "字段判断",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "无独立分值",
     "executor": "R 纯程序规则",
     "source": "DOCX质控维度",
     "enabled": true,
-    "importedAt": "2026-12-02 15:40:18"
+    "importedAt": "2026-12-02 15:40:18",
+    "sourceCategory": "行业规范/指南"
   },
   {
     "id": "XLS-0136",
@@ -6146,7 +6618,8 @@
     "executor": "R 纯程序规则",
     "source": "409修订",
     "enabled": true,
-    "importedAt": "2026-12-06 10:25:44"
+    "importedAt": "2026-12-06 10:25:44",
+    "sourceCategory": "院内制度"
   },
   {
     "id": "XLS-0137",
@@ -6159,7 +6632,8 @@
     "executor": "R 纯程序规则",
     "source": "409修订",
     "enabled": true,
-    "importedAt": "2026-12-06 10:25:44"
+    "importedAt": "2026-12-06 10:25:44",
+    "sourceCategory": "院内制度"
   },
   {
     "id": "XLS-0138",
@@ -6172,7 +6646,8 @@
     "executor": "R 纯程序规则",
     "source": "409修订",
     "enabled": true,
-    "importedAt": "2026-12-06 10:25:44"
+    "importedAt": "2026-12-06 10:25:44",
+    "sourceCategory": "院内制度"
   },
   {
     "id": "XLS-0208",
@@ -6185,20 +6660,22 @@
     "executor": "R 纯程序规则",
     "source": "409修订",
     "enabled": true,
-    "importedAt": "2026-12-06 10:25:44"
+    "importedAt": "2026-12-06 10:25:44",
+    "sourceCategory": "院内制度"
   },
   {
     "id": "XLS-0390",
     "ruleCode": "XLS-0390",
     "dimension": "一页中有2处及以上错别字、标点符号错误或语句不通顺",
-    "module": "病历书写要求",
-    "recordType": "通用",
+    "module": "病案首页",
+    "recordType": "住院病历",
     "businessEvent": "",
     "score": "0.5/页",
     "executor": "R 纯程序规则",
     "source": "409修订",
     "enabled": true,
-    "importedAt": "2026-12-06 10:25:44"
+    "importedAt": "2026-12-06 10:25:44",
+    "sourceCategory": "院内制度"
   },
   {
     "id": "NEW-0001",
@@ -6211,7 +6688,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0002",
@@ -6224,7 +6702,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0003",
@@ -6237,7 +6716,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0004",
@@ -6250,7 +6730,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0005",
@@ -6263,7 +6744,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0006",
@@ -6276,7 +6758,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0007",
@@ -6289,7 +6772,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0008",
@@ -6302,7 +6786,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0009",
@@ -6315,7 +6800,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0010",
@@ -6328,7 +6814,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0011",
@@ -6337,11 +6824,12 @@
     "module": "入院记录",
     "recordType": "住院病历",
     "businessEvent": "",
-    "score": "待确认（原文未标）",
+    "score": "待设置",
     "executor": "M 临床语义模型",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0012",
@@ -6354,7 +6842,8 @@
     "executor": "M 临床语义模型",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0013",
@@ -6367,7 +6856,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0014",
@@ -6380,7 +6870,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0015",
@@ -6393,7 +6884,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0016",
@@ -6406,7 +6898,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0017",
@@ -6419,7 +6912,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0018",
@@ -6432,7 +6926,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0019",
@@ -6445,7 +6940,8 @@
     "executor": "M 临床语义模型",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0020",
@@ -6458,7 +6954,8 @@
     "executor": "M 临床语义模型",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0021",
@@ -6471,7 +6968,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0022",
@@ -6484,7 +6982,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0023",
@@ -6497,7 +6996,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0024",
@@ -6510,7 +7010,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0025",
@@ -6523,7 +7024,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0026",
@@ -6536,7 +7038,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0027",
@@ -6549,7 +7052,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0028",
@@ -6562,7 +7066,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0029",
@@ -6575,7 +7080,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0030",
@@ -6588,7 +7094,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0031",
@@ -6601,7 +7108,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0032",
@@ -6614,7 +7122,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0033",
@@ -6627,7 +7136,8 @@
     "executor": "M 临床语义模型",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0034",
@@ -6640,7 +7150,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0035",
@@ -6653,7 +7164,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0036",
@@ -6662,11 +7174,12 @@
     "module": "手术相关记录",
     "recordType": "住院病历",
     "businessEvent": "",
-    "score": "待确认（原文未标）",
+    "score": "待设置",
     "executor": "M 临床语义模型",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0037",
@@ -6679,7 +7192,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0038",
@@ -6692,7 +7206,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0039",
@@ -6701,11 +7216,12 @@
     "module": "出院记录",
     "recordType": "住院病历",
     "businessEvent": "",
-    "score": "待确认（原文未标）",
+    "score": "待设置",
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0040",
@@ -6718,7 +7234,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0041",
@@ -6731,7 +7248,8 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0042",
@@ -6744,45 +7262,105 @@
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0043",
     "ruleCode": "NEW-0043",
     "dimension": "电子签名缺失、不规范",
-    "module": "病历书写要求",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "2/份",
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0044",
     "ruleCode": "NEW-0044",
     "dimension": "病历中存在无意义空白行",
-    "module": "病历书写要求",
+    "module": "病案首页",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "0.2/页",
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
   },
   {
     "id": "NEW-0045",
     "ruleCode": "NEW-0045",
     "dimension": "病程记录存在复制粘贴错误，导致内容与患者实际情况不符",
-    "module": "病历书写要求",
+    "module": "日常病程记录",
     "recordType": "住院病历",
     "businessEvent": "",
     "score": "2/处",
     "executor": "R 纯程序规则",
     "source": "409新增",
     "enabled": true,
-    "importedAt": "2026-12-06 10:26:12"
+    "importedAt": "2026-12-06 10:26:12",
+    "sourceCategory": "科室质控细则"
+  },
+  {
+    "id": "MOCK-CONFLICT-0001",
+    "ruleCode": "MOCK-CONFLICT-0001",
+    "dimension": "入院记录应于患者入院后24小时内完成",
+    "module": "入院记录",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "1",
+    "executor": "AI 语义规则",
+    "source": "科室质控细则",
+    "sourceCategory": "科室质控细则",
+    "enabled": true,
+    "importedAt": "2026-12-14 09:30:00"
+  },
+  {
+    "id": "MOCK-CONFLICT-0002",
+    "ruleCode": "MOCK-CONFLICT-0002",
+    "dimension": "所有手术患者均需完成术前讨论",
+    "module": "手术相关记录",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "1",
+    "executor": "AI 语义规则",
+    "source": "科室质控细则",
+    "sourceCategory": "科室质控细则",
+    "enabled": true,
+    "importedAt": "2026-12-14 09:30:00"
+  },
+  {
+    "id": "MOCK-CONFLICT-0003",
+    "ruleCode": "MOCK-CONFLICT-0003",
+    "dimension": "术前讨论应由术者本人主持",
+    "module": "术前讨论",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "1",
+    "executor": "AI 语义规则",
+    "source": "科室质控细则",
+    "sourceCategory": "科室质控细则",
+    "enabled": true,
+    "importedAt": "2026-12-14 09:30:00"
+  },
+  {
+    "id": "MOCK-CONFLICT-0004",
+    "ruleCode": "MOCK-CONFLICT-0004",
+    "dimension": "患者体温≥38.5℃时须记录处理措施",
+    "module": "日常病程记录",
+    "recordType": "住院病历",
+    "businessEvent": "",
+    "score": "1",
+    "executor": "AI 语义规则",
+    "source": "科室质控细则",
+    "sourceCategory": "科室质控细则",
+    "enabled": true,
+    "importedAt": "2026-12-14 09:30:00"
   }
 ]

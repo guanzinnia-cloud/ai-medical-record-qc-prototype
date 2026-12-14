@@ -453,6 +453,7 @@ export type RuleMatchStatus = 'duplicate' | 'conflict' | 'new'
 export interface RuleMatchResult {
   status: RuleMatchStatus
   rules: QcRule[]
+  reason?: string
 }
 
 export interface RuleMatchChange {

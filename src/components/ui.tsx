@@ -16,6 +16,7 @@ export function TablePagination({
   pageSize,
   selectedCount,
   leftContent,
+  rightContent,
   onPageChange,
   onPageSizeChange,
 }: {
@@ -24,6 +25,7 @@ export function TablePagination({
   pageSize: number
   selectedCount?: number
   leftContent?: ReactNode
+  rightContent?: ReactNode
   onPageChange: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
 }) {
@@ -49,6 +51,7 @@ export function TablePagination({
       {leftContent ?? <span>共 {total} 条</span>}
       {selectedCount != null ? <span>已选 {selectedCount} 条</span> : null}
       <span className="right">
+        {rightContent}
         <select
           className="select"
           style={{ width: 92 }}

@@ -94,7 +94,9 @@ interface RuleScoreDraft {
 }
 
 const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024
-const RECOGNITION_FIRST_FILE_DELAY_MS = 2200
+const MAX_PDF_WORD_PAGES = 200
+const MAX_EXCEL_ROWS = 5000
+const RECOGNITION_FIRST_FILE_DELAY_MS = 4500
 const RECOGNITION_FILE_STAGGER_MS = 700
 
 const scoreModeOptions: Array<{ value: RuleScoreMode; label: string }> = [
@@ -108,35 +110,93 @@ const editScoreModeOptions: Array<{ value: RuleScoreMode; label: string }> = [
 ]
 
 const scoreUnitOptions: RuleScoreUnit[] = ['次', '项', '页', '处', '份']
-const inpatientRuleModules = [
-  '病案首页',
-  '入院记录',
-  '首次病程记录',
-  '日常病程记录',
-  '手术相关记录',
-  '出院记录',
-  '医嘱',
-  '辅助检查',
-  '会诊记录',
-  '知情同意书',
-  '输血记录',
-  '抢救记录',
-  '转科记录',
-]
-const sourceCategoryOptions: RuleSourceCategory[] = [
-  '政策文件',
-  '质控标准',
+const ruleRecordTypes = ['住院病历', '门急诊病历'] as const
+const ruleModulesByRecordType: Record<string, string[]> = {
+  住院病历: [
+    '病案首页',
+    '入院记录',
+    '首次病程记录',
+    '日常病程记录',
+    '上级医师查房记录',
+    '术前讨论',
+    '手术相关记录',
+    '有创操作记录',
+    '麻醉记录',
+    '会诊记录',
+    '抢救记录',
+    '死亡记录',
+    '出院记录',
+    '转科记录',
+    '阶段小结',
+    '交接班记录',
+    '疑难病例讨论',
+    '病重（危）记录',
+    '医嘱',
+    '辅助检查',
+    '知情同意书',
+    '输血记录',
+    '死亡讨论记录',
+    '24小时出入院记录',
+    '告知委托',
+  ],
+  门急诊病历: [
+    '门急诊病历首页',
+    '门急诊记录',
+    '主诉',
+    '现病史',
+    '既往史',
+    '体格检查',
+    '初步诊断',
+    '处置意见',
+    '门急诊医嘱',
+    '门急诊手术记录',
+    '急诊留观记录',
+    '抢救记录',
+    '知情同意书',
+  ],
+}
+const allRuleModules = Array.from(
+  new Set(Object.values(ruleModulesByRecordType).flat()),
+)
+const DEFAULT_SOURCE_CATEGORY_OPTIONS: RuleSourceCategory[] = [
+  '国家政策文件',
+  '行业规范/指南',
   '院内制度',
-  '术语与映射',
+  '科室质控细则',
+  '专家共识',
+  '其他',
 ]
+const SOURCE_CATEGORY_STORAGE_KEY = 'qc_rule_source_categories_v1'
+const LEGACY_SOURCE_CATEGORY_MAP: Record<string, RuleSourceCategory> = {
+  政策文件: '国家政策文件',
+  质控标准: '行业规范/指南',
+  术语与映射: '院内制度',
+  未识别: '',
+  手工创建: '',
+}
 
-function detectSourceCategory(fileName: string): RuleSourceCategory {
-  if (/术语|词表|编码|映射/i.test(fileName)) return '术语与映射'
-  if (/制度|管理办法|院感|护理|药事|输血|会诊|危急值/i.test(fileName)) {
-    return '院内制度'
+function readSourceCategoryOptions(): RuleSourceCategory[] {
+  try {
+    const stored = JSON.parse(
+      window.localStorage.getItem(SOURCE_CATEGORY_STORAGE_KEY) ?? '[]',
+    ) as unknown
+    if (Array.isArray(stored)) {
+      return Array.from(
+        new Set([
+          ...DEFAULT_SOURCE_CATEGORY_OPTIONS,
+          ...stored.filter((item): item is string => typeof item === 'string'),
+        ]),
+      )
+    }
+  } catch {
+    // Fall back to the built-in labels.
   }
-  if (/评分|质控|检查表|清单|细则|扣分/i.test(fileName)) return '质控标准'
-  return '政策文件'
+  return DEFAULT_SOURCE_CATEGORY_OPTIONS
+}
+
+function normalizeSourceCategory(value?: string): RuleSourceCategory {
+  const normalized = value?.trim() ?? ''
+  return LEGACY_SOURCE_CATEGORY_MAP[normalized] ?? normalized
 }
 
 function emptyCreateRuleForm(): CreateRuleInput {
@@ -170,7 +230,7 @@ function ruleToEditForm(rule: QcRule): UpdateRuleInput {
     ruleContent: rule.dimension,
     module: rule.module,
     recordType: rule.recordType,
-    sourceCategory: rule.sourceCategory ?? '质控标准',
+    sourceCategory: rule.sourceCategory ?? '',
     scoreMode,
     scoreValue: rule.scoreValue ?? (parsedValue ? Number(parsedValue[1]) : undefined),
     scoreUnit: rule.scoreUnit ?? parsedUnit ?? '次',
@@ -179,17 +239,15 @@ function ruleToEditForm(rule: QcRule): UpdateRuleInput {
 }
 
 function modulesForRecordType(rules: QcRule[], recordType: string) {
-  const source = recordType
-    ? rules.filter((rule) => rule.recordType === recordType)
-    : rules
-  return Array.from(new Set(source.map((rule) => rule.module)))
+  if (recordType) return ruleModulesByRecordType[recordType] ?? []
+  return allRuleModules
 }
 
-function recordTypesForModule(rules: QcRule[], module: string) {
-  const source = module
-    ? rules.filter((rule) => rule.module === module)
-    : rules
-  return Array.from(new Set(source.map((rule) => rule.recordType)))
+function recordTypesForModule(rules: QcRule[], module: string): string[] {
+  if (!module) return [...ruleRecordTypes]
+  return ruleRecordTypes.filter((recordType) =>
+    (ruleModulesByRecordType[recordType] ?? []).includes(module),
+  )
 }
 
 const RULE_SOURCE_IMPORT_TIME: Record<string, string> = {
@@ -254,17 +312,7 @@ function mockRuleHistory(rule: QcRule, sourceCategory: string): RuleVersionSnaps
 }
 
 function normalizeRule(rule: QcRule): QcRule {
-  const sourceCategory: RuleSourceCategory =
-    rule.sourceCategory ??
-    (rule.source === '手工创建'
-      ? '手工创建'
-      : rule.source.includes('政策')
-        ? '政策文件'
-        : rule.source.includes('制度')
-          ? '院内制度'
-          : rule.source.includes('术语')
-            ? '术语与映射'
-            : '质控标准')
+  const sourceCategory = normalizeSourceCategory(rule.sourceCategory)
   const sourceFile = resolveSourceFileName(
     rule.sourceFile ?? rule.source,
     rule.source,
@@ -354,6 +402,12 @@ function RuleMatchBlock({
           {match.status === 'duplicate' ? '重复' : '冲突'}
         </span>
         <strong>已有规则（{match.rules.length}）</strong>
+        {match.reason ? (
+          <span className="rule-match-reason">
+            {match.status === 'conflict' ? '冲突原因' : '判定依据'}：
+            {match.reason}
+          </span>
+        ) : null}
       </div>
       <div className="rule-conflict-list">
         {match.rules.map((rule) => {
@@ -383,7 +437,7 @@ function RuleMatchBlock({
               </div>
               <div>
                 <em>来源类型</em>
-                <span>{rule.sourceCategory ?? '未识别'}</span>
+                <span>{rule.sourceCategory?.trim() || '-'}</span>
               </div>
             </div>
             <div className="rule-conflict-existing-actions">
@@ -454,6 +508,8 @@ function RulePagination({
   enabledCount,
   page,
   pageSize,
+  pendingScoreCount,
+  onBatchScore,
   onPageChange,
   onPageSizeChange,
 }: {
@@ -461,6 +517,8 @@ function RulePagination({
   enabledCount?: number
   page: number
   pageSize: number
+  pendingScoreCount?: number
+  onBatchScore?: () => void
   onPageChange: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
 }) {
@@ -476,6 +534,23 @@ function RulePagination({
           <span className="rule-count-disabled">停用 {total - enabledCount}</span>
         </span>
       ) : undefined}
+      rightContent={
+        pendingScoreCount != null && pendingScoreCount > 0 && onBatchScore ? (
+          <span className="rule-pending-hint">
+            <span>{pendingScoreCount} 条规则待设置分值</span>
+            <span
+              className="rule-help"
+              tabIndex={0}
+              title="统一设置规则库中所有待设置分值的规则，设置后仍可逐条编辑"
+            >
+              <CircleHelp size={14} />
+            </span>
+            <button className="btn sm" type="button" onClick={onBatchScore}>
+              批量设置
+            </button>
+          </span>
+        ) : undefined
+      }
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
     />
@@ -486,10 +561,12 @@ function SourceCategoryField({
   value,
   options,
   onChange,
+  onCreate,
 }: {
   value: string
   options: string[]
   onChange: (value: string) => void
+  onCreate?: (value: string) => void
 }) {
   const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState('')
@@ -499,6 +576,7 @@ function SourceCategoryField({
   const commit = () => {
     const next = draft.trim()
     if (!next) return
+    onCreate?.(next)
     onChange(next)
     setAdding(false)
     setDraft('')
@@ -574,93 +652,127 @@ function SourceCategoryField({
 function buildPreviewRules(fileName: string, sourceRules: QcRule[]): QcRule[] {
   const source = fileName.replace(/\.(pdf|docx?|xlsx?|csv)$/i, '')
   const seed = Array.from(fileName).reduce((sum, char) => sum + char.charCodeAt(0), 0)
-  const inpatientRules = sourceRules.filter(
-    (rule) =>
-      rule.recordType === '住院病历' &&
-      inpatientRuleModules.includes(rule.module),
-  )
-  const duplicateCount = Math.min(2, sourceRules.length)
-  const duplicateStart =
-    inpatientRules.length > duplicateCount
-      ? seed % (inpatientRules.length - duplicateCount)
-      : 0
-  const duplicates = inpatientRules
-    .slice(duplicateStart, duplicateStart + duplicateCount)
-    .map((rule, index) => ({
-      ...rule,
-      id: `import-duplicate-${Date.now()}-${index + 1}`,
-      source,
-      enabled: isRuleScoreConfigured(rule),
-    }))
-  const conflictBases = inpatientRules
-    .slice(duplicateStart + duplicateCount)
-    .slice(0, 2)
-  const conflicts = conflictBases.map((rule, index) => ({
-    ...rule,
-    id: `import-conflict-${Date.now()}-${index + 1}`,
-    dimension: `${rule.dimension}或记录不完整`,
-    source,
-    enabled: isRuleScoreConfigured(rule),
-  }))
-  const newRulePool = [
-    ['首次病程记录未记录上级医师查房意见', '首次病程记录'],
-    ['入院记录未记录患者职业及工作单位', '入院记录'],
-    ['出院记录未记录出院后复诊安排', '出院记录'],
-    ['日常病程记录未记录异常检验结果复查计划', '日常病程记录'],
-    ['手术相关记录未记录植入物名称及数量', '手术相关记录'],
-    ['会诊记录未记录会诊医师职称', '会诊记录'],
-    ['输血记录未记录输血后疗效评价', '输血记录'],
-    ['抢救记录未记录抢救结束时间', '抢救记录'],
-    ['知情同意书未记录替代治疗方案', '知情同意书'],
-    ['转科记录未记录转科后注意事项', '转科记录'],
-  ]
-  const newRules = newRulePool
-    .map(([title, module], index) => ({
-      title,
-      module,
-      scoreMode: index === 3 || index === 4 ? ('unset' as const) : ('fixed' as const),
-      scoreValue: index === 3 || index === 4 ? undefined : index === 1 ? 0.5 : 1,
-    }))
-    .filter(
-      (item) =>
-        matchRule(
-          {
-            dimension: item.title,
-            module: item.module,
-            recordType: '住院病历',
-          },
-          sourceRules,
-        ).status === 'new',
-    )
-    .slice(0, 4)
-  const newCandidates = newRules.map((item, index) => {
-    const template =
-      inpatientRules[
-        (duplicateStart + duplicateCount + conflictBases.length + index) %
-          inpatientRules.length
-      ]
+  const fallbackRule =
+    sourceRules.find((rule) => rule.recordType === '住院病历') ?? sourceRules[0]
+  const baseRule = (ruleCode: string) =>
+    sourceRules.find((rule) => rule.ruleCode === ruleCode) ?? fallbackRule
+  const candidate = (
+    kind: 'duplicate' | 'conflict' | 'new',
+    index: number,
+    ruleCode: string,
+    patch: Partial<QcRule>,
+  ): QcRule => {
+    const template = baseRule(ruleCode)
     return {
       ...template,
-      id: `import-new-${Date.now()}-${index + 1}`,
+      id: `import-${kind}-${Date.now()}-${index + 1}`,
       ruleCode: `IMP-${String((seed % 9000) + 1000)}-${index + 1}`,
-      dimension: item.title,
-      module: item.module,
-      recordType: '住院病历',
       businessEvent: '',
-      score:
-        item.scoreMode === 'unset' ? '待设置' : String(item.scoreValue),
-      scoreMode: item.scoreMode,
-      scoreValue: item.scoreValue,
-      scoreUnit: undefined,
       source,
+      sourceCategory: '',
+      sourceFile: fileName,
       importedAt: undefined,
       updatedAt: undefined,
-      enabled: item.scoreMode !== 'unset',
       version: 1,
       history: [],
+      enabled: true,
+      ...patch,
     }
-  })
-  return [...duplicates, ...conflicts, ...newCandidates]
+  }
+
+  return [
+    candidate('duplicate', 0, 'XLS-0008', {
+      dimension: '基本信息--联系人地址未填或错误',
+      module: '病案首页',
+      recordType: '住院病历',
+      scoreMode: 'fixed',
+      scoreValue: 0.5,
+      scoreUnit: undefined,
+      score: '0.5',
+    }),
+    candidate('duplicate', 1, 'XLS-0110', {
+      dimension: '入院记录未在24小时内完成',
+      module: '入院记录',
+      recordType: '住院病历',
+      scoreMode: 'fixed',
+      scoreValue: 2,
+      scoreUnit: undefined,
+      score: '2',
+    }),
+    candidate('conflict', 2, 'MOCK-CONFLICT-0001', {
+      dimension: '入院记录应于患者入院后8小时内完成',
+      module: '入院记录',
+      recordType: '住院病历',
+      scoreMode: 'fixed',
+      scoreValue: 1,
+      scoreUnit: undefined,
+      score: '1',
+    }),
+    candidate('conflict', 3, 'MOCK-CONFLICT-0002', {
+      dimension: '一级手术患者无需进行术前讨论',
+      module: '手术相关记录',
+      recordType: '住院病历',
+      scoreMode: 'fixed',
+      scoreValue: 1,
+      scoreUnit: undefined,
+      score: '1',
+    }),
+    candidate('conflict', 4, 'MOCK-CONFLICT-0003', {
+      dimension: '术前讨论应由科主任主持',
+      module: '术前讨论',
+      recordType: '住院病历',
+      scoreMode: 'fixed',
+      scoreValue: 1,
+      scoreUnit: undefined,
+      score: '1',
+    }),
+    candidate('conflict', 5, 'MOCK-CONFLICT-0004', {
+      dimension: '患者体温≥39℃时须记录处理措施',
+      module: '日常病程记录',
+      recordType: '住院病历',
+      scoreMode: 'fixed',
+      scoreValue: 1,
+      scoreUnit: undefined,
+      score: '1',
+    }),
+    candidate('new', 6, 'XLS-0110', {
+      dimension: '出院记录未记录出院后复诊安排',
+      module: '出院记录',
+      recordType: '住院病历',
+      scoreMode: 'fixed',
+      scoreValue: 1,
+      scoreUnit: undefined,
+      score: '1',
+    }),
+    candidate('new', 7, 'XLS-0110', {
+      dimension: '日常病程记录未记录异常检验结果复查计划',
+      module: '日常病程记录',
+      recordType: '住院病历',
+      scoreMode: 'fixed',
+      scoreValue: 1,
+      scoreUnit: undefined,
+      score: '1',
+    }),
+    candidate('new', 8, 'XLS-0110', {
+      dimension: '会诊记录未记录会诊医师职称',
+      module: '会诊记录',
+      recordType: '住院病历',
+      scoreMode: 'unset',
+      scoreValue: undefined,
+      scoreUnit: undefined,
+      score: '待设置',
+      enabled: false,
+    }),
+    candidate('new', 9, 'XLS-0110', {
+      dimension: '门急诊记录未记录患者离开时的去向',
+      module: '门急诊记录',
+      recordType: '门急诊病历',
+      scoreMode: 'fixed',
+      scoreValue: 1,
+      scoreUnit: undefined,
+      score: '1',
+    }),
+  ]
 }
 
 function previewRequiredComplete(rule: QcRule) {
@@ -669,7 +781,6 @@ function previewRequiredComplete(rule: QcRule) {
       rule.dimension.trim() &&
       rule.module.trim() &&
       rule.recordType.trim() &&
-      Boolean(rule.sourceCategory?.trim()) &&
       rule.score.trim() &&
       rule.executor.trim(),
   )
@@ -713,6 +824,28 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`
 }
 
+function validateImportFile(file: File) {
+  if (!/\.(pdf|docx|xlsx)$/i.test(file.name)) {
+    return '仅支持 PDF、DOCX、XLSX 文件，JPG 等图片请先转为 PDF'
+  }
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
+    return '文件超过 50MB，请压缩后重试'
+  }
+  const isExcel = /\.xlsx$/i.test(file.name)
+  if (isExcel) {
+    const rows = Number(file.name.match(/(\d+)\s*行/)?.[1] ?? 0)
+    if (rows > MAX_EXCEL_ROWS) {
+      return `Excel 最多 ${MAX_EXCEL_ROWS} 行，当前文件为 ${rows} 行`
+    }
+    return ''
+  }
+  const pages = Number(file.name.match(/(\d+)\s*页/)?.[1] ?? 0)
+  if (pages > MAX_PDF_WORD_PAGES) {
+    return `PDF/Word 最多 ${MAX_PDF_WORD_PAGES} 页，当前文件为 ${pages} 页`
+  }
+  return ''
+}
+
 function importFileRemoveHint(item: ImportFileItem | null) {
   if (!item) return ''
   if (item.recognitionStatus === 'failed') {
@@ -748,60 +881,6 @@ function applyRuleScore(
           ? `${value ?? ''}/${unit ?? '次'}`
           : String(value ?? ''),
   }
-}
-
-function median(values: number[]) {
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 0
-    ? (sorted[middle - 1] + sorted[middle]) / 2
-    : sorted[middle]
-}
-
-function recommendedFixedScore(candidates: QcRule[], existingRules: QcRule[]) {
-  const target = candidates[0]
-  if (target) {
-    const sameScopeValues = existingRules
-      .filter(
-        (rule) =>
-          !rule.deletedAt &&
-          rule.module === target.module &&
-          rule.recordType === target.recordType,
-      )
-      .map((rule) => resolveRuleScore(rule))
-      .filter(
-        (score) =>
-          score.mode === 'fixed' &&
-          score.value != null &&
-          score.value > 0,
-      )
-      .map((score) => score.value as number)
-    if (sameScopeValues.length > 0) {
-      return { value: median(sameScopeValues), source: '同模块中位数' }
-    }
-  }
-
-  const allValues = existingRules
-    .filter((rule) => !rule.deletedAt)
-    .map((rule) => resolveRuleScore(rule))
-    .filter(
-      (score) =>
-        score.mode === 'fixed' &&
-        score.value != null &&
-        score.value > 0,
-    )
-    .map((score) => score.value as number)
-  if (allValues.length > 0) {
-    const counts = new Map<number, number>()
-    allValues.forEach((value) =>
-      counts.set(value, (counts.get(value) ?? 0) + 1),
-    )
-    const mode = Array.from(counts.entries()).sort(
-      (a, b) => b[1] - a[1] || a[0] - b[0],
-    )[0][0]
-    return { value: mode, source: '全库常见值' }
-  }
-  return { value: 1, source: '默认值' }
 }
 
 function formatDateInput(value: Date) {
@@ -870,6 +949,9 @@ export function RuleLibraryPage() {
   const [moduleFilter, setModuleFilter] = useState('all')
   const [enabledFilter, setEnabledFilter] = useState('all')
   const [sortBy, setSortBy] = useState<RuleSort>('imported_desc')
+  const [sourceCategoryOptions, setSourceCategoryOptions] = useState<
+    RuleSourceCategory[]
+  >(readSourceCategoryOptions)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [feedbackSearch, setFeedbackSearch] = useState('')
@@ -973,6 +1055,20 @@ export function RuleLibraryPage() {
     persistRules(nextRules)
   }
 
+  const addSourceCategoryOption = (value: string) => {
+    const next = value.trim()
+    if (!next) return
+    setSourceCategoryOptions((current) => {
+      if (current.includes(next)) return current
+      const updated = [...current, next]
+      window.localStorage.setItem(
+        SOURCE_CATEGORY_STORAGE_KEY,
+        JSON.stringify(updated),
+      )
+      return updated
+    })
+  }
+
   const createScoreValid =
     createForm.scoreMode === 'none' ||
     (createForm.scoreValue != null &&
@@ -982,7 +1078,6 @@ export function RuleLibraryPage() {
     Boolean(createForm.ruleContent.trim()) &&
     Boolean(createForm.module) &&
     Boolean(createForm.recordType) &&
-    Boolean(createForm.sourceCategory.trim()) &&
     createScoreValid
 
   const openCreateRule = () => {
@@ -1058,7 +1153,6 @@ export function RuleLibraryPage() {
     Boolean(editRuleForm.ruleContent.trim()) &&
     Boolean(editRuleForm.module) &&
     Boolean(editRuleForm.recordType) &&
-    Boolean(editRuleForm.sourceCategory.trim()) &&
     editScoreValid
 
   const startEditRule = (rule: QcRule) => {
@@ -1164,7 +1258,10 @@ export function RuleLibraryPage() {
             rule.dimension.toLowerCase().includes(keyword) ||
             rule.ruleCode.toLowerCase().includes(keyword) ||
             (rule.sourceFile ?? '').toLowerCase().includes(keyword)) &&
-          (sourceFilter === 'all' || rule.sourceCategory === sourceFilter) &&
+          (sourceFilter === 'all' ||
+            (sourceFilter === '__unset__'
+              ? !rule.sourceCategory?.trim()
+              : rule.sourceCategory === sourceFilter)) &&
           (recordTypeFilter === 'all' ||
             rule.recordType === recordTypeFilter) &&
           (moduleFilter === 'all' || rule.module === moduleFilter) &&
@@ -1351,19 +1448,16 @@ export function RuleLibraryPage() {
       return
     }
     const file = selected[0]
-    if (!/\.(pdf|docx|xlsx)$/i.test(file.name)) {
-      setParseError('仅支持 PDF、DOCX、XLSX 文件')
-      return
-    }
-    if (file.size > MAX_IMPORT_FILE_BYTES) {
-      setParseError('单个文件不能超过 50MB')
+    const fileError = validateImportFile(file)
+    if (fileError) {
+      setParseError(fileError)
       return
     }
     setParseError('')
     const nextItem: ImportFileItem = {
       id: `import-file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       file,
-      sourceCategory: detectSourceCategory(file.name),
+      sourceCategory: '',
       uploadProgress: 0,
       uploadStatus: 'pending',
       uploadAttempts: 0,
@@ -1484,6 +1578,26 @@ export function RuleLibraryPage() {
       }
       return next
     })
+  }
+
+  const updateImportFileSourceCategory = (
+    fileId: string,
+    sourceCategory: RuleSourceCategory,
+  ) => {
+    const target = importFiles.find((item) => item.id === fileId)
+    if (!target) return
+    setImportFiles((current) =>
+      current.map((item) =>
+        item.id === fileId ? { ...item, sourceCategory } : item,
+      ),
+    )
+    setParsedRules((current) =>
+      current.map((rule) =>
+        rule.sourceFile === target.file.name
+          ? { ...rule, sourceCategory }
+          : rule,
+      ),
+    )
   }
 
   const cancelUpload = () => {
@@ -1664,17 +1778,6 @@ export function RuleLibraryPage() {
     )
   }
 
-  const updateParsedRuleSourceCategory = (
-    index: number,
-    sourceCategory: RuleSourceCategory,
-  ) => {
-    setParsedRules((current) =>
-      current.map((rule, ruleIndex) =>
-        ruleIndex === index ? { ...rule, sourceCategory } : rule,
-      ),
-    )
-  }
-
   const removeParsedRule = (index: number) => {
     const removed = parsedRules[index]
     if (!removed) return
@@ -1720,11 +1823,10 @@ export function RuleLibraryPage() {
       return
     }
     const drafts = ruleListPendingScoreRules.map((rule) => {
-      const recommendation = recommendedFixedScore([rule], activeRules)
       return {
         ruleId: rule.id,
         mode: 'fixed' as const,
-        value: recommendation.value,
+        value: 1,
         unit: '次' as const,
         enabled: true,
       }
@@ -1803,7 +1905,6 @@ export function RuleLibraryPage() {
         ),
       }))
       .filter((batch) => batch.candidates.length > 0)
-    if (batches.some((batch) => !batch.sourceCategory.trim())) return
     void dataService
       .commitRuleImport(batches, importMatchChanges)
       .then((imported) => {
@@ -1922,6 +2023,9 @@ export function RuleLibraryPage() {
   const isImportRecognizing = importFiles.some(
     (item) => item.recognitionStatus === 'recognizing',
   )
+  const importNewCandidateCount = parsedRuleRows.filter(
+    (item) => item.status === 'new',
+  ).length
   const canStartRecognition =
     importFiles.some((item) => item.uploadStatus === 'uploaded') &&
     importPhase === 'uploaded'
@@ -2573,8 +2677,11 @@ export function RuleLibraryPage() {
               setPage(1)
             }}
           >
-            <option value="all">全部来源</option>
-            {sourceCategories.map((sourceCategory) => (
+            <option value="all">全部来源类型</option>
+            <option value="__unset__">未设置来源</option>
+            {Array.from(
+              new Set([...sourceCategoryOptions, ...sourceCategories]),
+            ).map((sourceCategory) => (
               <option key={sourceCategory} value={sourceCategory}>
                 {sourceCategory}
               </option>
@@ -2659,30 +2766,6 @@ export function RuleLibraryPage() {
           >
             重置
           </button>
-          <div className="rule-list-summary">
-            {ruleListPendingScoreRules.length > 0 ? (
-              <div className="rule-pending-hint">
-                <span>
-                  {ruleListPendingScoreRules.length} 条规则待设置分值
-                </span>
-                <span
-                  className="rule-help"
-                  tabIndex={0}
-                  title="统一设置规则库中所有待设置分值的规则，设置后仍可逐条编辑"
-                  aria-label="统一设置规则库中所有待设置分值的规则，设置后仍可逐条编辑"
-                >
-                  <CircleHelp size={14} />
-                </span>
-                <button
-                  className="btn sm"
-                  type="button"
-                  onClick={openBatchScore}
-                >
-                  批量设置
-                </button>
-              </div>
-            ) : null}
-          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -2714,9 +2797,13 @@ export function RuleLibraryPage() {
                         <span title={rule.dimension}>{rule.dimension}</span>
                       </td>
                       <td>
-                        <span className="tag blue">
-                          {rule.sourceCategory ?? '质控标准'}
-                        </span>
+                        {rule.sourceCategory?.trim() ? (
+                          <span className="tag blue">
+                            {rule.sourceCategory}
+                          </span>
+                        ) : (
+                          <span className="muted-text">-</span>
+                        )}
                       </td>
                       <td
                         className="rule-source-name"
@@ -2803,6 +2890,8 @@ export function RuleLibraryPage() {
           enabledCount={filteredEnabledCount}
           page={safePage}
           pageSize={pageSize}
+          pendingScoreCount={ruleListPendingScoreRules.length}
+          onBatchScore={openBatchScore}
           onPageChange={setPage}
           onPageSizeChange={(nextPageSize) => {
             setPageSize(nextPageSize)
@@ -2855,14 +2944,13 @@ export function RuleLibraryPage() {
               />
             </label>
             <div className="form-field full">
-              <span>
-                来源类型<span className="required-mark">*</span>
-              </span>
+              <span>来源类型</span>
               <SourceCategoryField
                 value={createForm.sourceCategory}
                 options={Array.from(
                   new Set([...sourceCategoryOptions, ...sourceCategories]),
                 )}
+                onCreate={addSourceCategoryOption}
                 onChange={(sourceCategory) =>
                   setCreateForm((current) => ({
                     ...current,
@@ -3102,14 +3190,13 @@ export function RuleLibraryPage() {
               />
             </label>
             <div className="form-field full">
-              <span>
-                来源类型<span className="required-mark">*</span>
-              </span>
+              <span>来源类型</span>
               <SourceCategoryField
                 value={editRuleForm.sourceCategory}
                 options={Array.from(
                   new Set([...sourceCategoryOptions, ...sourceCategories]),
                 )}
+                onCreate={addSourceCategoryOption}
                 onChange={(sourceCategory) =>
                   setEditRuleForm((current) => ({
                     ...current,
@@ -3304,7 +3391,9 @@ export function RuleLibraryPage() {
                       <div>
                         <em>来源类型</em>
                         <span>
-                          {version.sourceCategory ?? editingRule.sourceCategory}
+                          {version.sourceCategory?.trim() ||
+                            editingRule.sourceCategory?.trim() ||
+                            '-'}
                         </span>
                       </div>
                       <div>
@@ -3571,8 +3660,8 @@ export function RuleLibraryPage() {
               >
                 {isImportRecognizing
                   ? '识别中'
-                  : parsedRules.length > 0
-                    ? `确认导入（${parsedRules.length}）`
+                  : importNewCandidateCount > 0
+                    ? `确认导入（${importNewCandidateCount}）`
                     : `保存变更（${importChangedRuleCount}）`}
               </button>
             ) : (
@@ -3595,7 +3684,10 @@ export function RuleLibraryPage() {
                 <label className="upload-box rule-pdf-upload">
                   <FileText size={22} />
                   <span>选择或拖入 PDF、DOCX、XLSX 文件</span>
-                  <em>单个文件不超过 50MB</em>
+                  <em>
+                    单个文件不超过 50MB；PDF/Word 不超过 200 页，Excel
+                    不超过 5000 行
+                  </em>
                   <input
                     type="file"
                     accept=".pdf,.docx,.xlsx"
@@ -3733,6 +3825,25 @@ export function RuleLibraryPage() {
                       <span className={`rule-file-status ${status}`}>
                         {statusLabel}
                       </span>
+                      <div className="rule-recognition-file-source">
+                        <span>来源类型</span>
+                        <SourceCategoryField
+                          value={item.sourceCategory}
+                          options={Array.from(
+                            new Set([
+                              ...sourceCategoryOptions,
+                              ...sourceCategories,
+                            ]),
+                          )}
+                          onCreate={addSourceCategoryOption}
+                          onChange={(sourceCategory) =>
+                            updateImportFileSourceCategory(
+                              item.id,
+                              sourceCategory,
+                            )
+                          }
+                        />
+                      </div>
                       {failedUpload || failedRecognition ? (
                         <span className="rule-file-reason">
                           {item.error ??
@@ -3946,30 +4057,6 @@ export function RuleLibraryPage() {
                             </select>
                           </label>
                           <label>
-                            <span>来源类型</span>
-                            <select
-                              className="select"
-                              value={rule.sourceCategory ?? '质控标准'}
-                              onChange={(event) =>
-                                updateParsedRuleSourceCategory(
-                                  index,
-                                  event.target.value as RuleSourceCategory,
-                                )
-                              }
-                            >
-                              {Array.from(
-                                new Set([
-                                  ...sourceCategoryOptions,
-                                  ...sourceCategories,
-                                ]),
-                              ).map((category) => (
-                                <option key={category} value={category}>
-                                  {category}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label>
                             <span>计分方式</span>
                             <select
                               className="select"
@@ -4054,10 +4141,6 @@ export function RuleLibraryPage() {
                           <div>
                             <em>分值/扣分</em>
                             <span>{formatRuleScore(rule)}</span>
-                          </div>
-                          <div className="rule-preview-source-item">
-                            <em>来源类型</em>
-                            <span>{rule.sourceCategory ?? '未识别'}</span>
                           </div>
                         </div>
                       )}

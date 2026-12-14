@@ -195,9 +195,6 @@ function validateRuleInput(input: CreateRuleInput, allowUnset = false) {
   if (!input.recordType.trim()) {
     throw new ApiError('VALIDATION', '请选择适用病历类型')
   }
-  if (!input.sourceCategory.trim()) {
-    throw new ApiError('VALIDATION', '请选择或填写来源类型')
-  }
   if (input.scoreMode === 'unset' && !allowUnset) {
     throw new ApiError('VALIDATION', '请选择计分方式')
   }
@@ -2095,7 +2092,7 @@ export const dataService = {
       const rule: QcRule = {
         id: `rule-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
         source: '手工创建',
-        sourceCategory: input.sourceCategory.trim() || '手工创建',
+        sourceCategory: input.sourceCategory.trim(),
         sourceFile: '手工创建',
         importedAt: formatDateTime(),
         ruleCode,
@@ -2165,7 +2162,7 @@ export const dataService = {
         dimension: input.ruleContent.trim(),
         module: input.module,
         recordType: input.recordType,
-        sourceCategory: input.sourceCategory.trim() || previous.sourceCategory,
+        sourceCategory: input.sourceCategory.trim(),
         score: formatRuleScore(
           input.scoreMode,
           input.scoreValue,
@@ -2245,9 +2242,6 @@ export const dataService = {
   ): Promise<QcRule[]> {
     const session = requireSession()
     return simulate(() => {
-      if (batches.some((batch) => !batch.sourceCategory.trim())) {
-        throw new ApiError('VALIDATION', '请选择或填写来源类型')
-      }
       const importedAt = formatDateTime()
       const baseRules = readRuleCatalog()
       const candidateCount = batches.reduce(
