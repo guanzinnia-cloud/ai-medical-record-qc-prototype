@@ -508,8 +508,6 @@ function RulePagination({
   enabledCount,
   page,
   pageSize,
-  pendingScoreCount,
-  onBatchScore,
   onPageChange,
   onPageSizeChange,
 }: {
@@ -517,8 +515,6 @@ function RulePagination({
   enabledCount?: number
   page: number
   pageSize: number
-  pendingScoreCount?: number
-  onBatchScore?: () => void
   onPageChange: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
 }) {
@@ -534,23 +530,6 @@ function RulePagination({
           <span className="rule-count-disabled">停用 {total - enabledCount}</span>
         </span>
       ) : undefined}
-      rightContent={
-        pendingScoreCount != null && pendingScoreCount > 0 && onBatchScore ? (
-          <span className="rule-pending-hint">
-            <span>{pendingScoreCount} 条规则待设置分值</span>
-            <span
-              className="rule-help"
-              tabIndex={0}
-              title="统一设置规则库中所有待设置分值的规则，设置后仍可逐条编辑"
-            >
-              <CircleHelp size={14} />
-            </span>
-            <button className="btn sm" type="button" onClick={onBatchScore}>
-              批量设置
-            </button>
-          </span>
-        ) : undefined
-      }
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
     />
@@ -846,23 +825,6 @@ function validateImportFile(file: File) {
   return ''
 }
 
-function importFileRemoveHint(item: ImportFileItem | null) {
-  if (!item) return ''
-  if (item.recognitionStatus === 'failed') {
-    return `确认移除“${item.file.name}”？该文件识别失败，不会进入导入。`
-  }
-  if (item.uploadStatus === 'failed') {
-    return `确认移除“${item.file.name}”？该文件上传失败，不会进入识别。`
-  }
-  if (item.uploadStatus === 'uploading') {
-    return `确认移除“${item.file.name}”？将中止当前上传。`
-  }
-  if (item.uploadStatus === 'uploaded') {
-    return `确认移除“${item.file.name}”？该文件不会进入识别。`
-  }
-  return `确认移除“${item.file.name}”？该文件尚未上传。`
-}
-
 function applyRuleScore(
   rule: QcRule,
   mode: RuleScoreMode,
@@ -995,8 +957,6 @@ export function RuleLibraryPage() {
   const [batchScoreCancelOpen, setBatchScoreCancelOpen] = useState(false)
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null)
-  const [pendingRemoveImportFile, setPendingRemoveImportFile] =
-    useState<ImportFileItem | null>(null)
   const [importCancelConfirmOpen, setImportCancelConfirmOpen] =
     useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -1404,7 +1364,6 @@ export function RuleLibraryPage() {
     setImportMatchChanges({})
     setEditingIndex(null)
     setDeleteIndex(null)
-    setPendingRemoveImportFile(null)
     setImportCancelConfirmOpen(false)
   }
 
@@ -1444,7 +1403,7 @@ export function RuleLibraryPage() {
     const selected = Array.from(fileList ?? [])
     if (selected.length === 0) return
     if (importFiles.length > 0) {
-      setParseError('请先移除当前文件后再选择新文件')
+      setParseError('一次只能导入一个文件，请取消本次导入后重新选择')
       return
     }
     const file = selected[0]
@@ -1559,25 +1518,6 @@ export function RuleLibraryPage() {
       ),
     )
     setImportPhase('uploading')
-  }
-
-  const removeImportFile = (fileId: string) => {
-    setPendingRemoveImportFile(null)
-    const removedFile = importFiles.find((item) => item.id === fileId)
-    if (removedFile) {
-      setParsedRules((current) =>
-        current.filter((rule) => rule.sourceFile !== removedFile.file.name),
-      )
-    }
-    setImportFiles((current) => {
-      const next = current.filter((item) => item.id !== fileId)
-      if (next.length === 0) {
-        setImportPhase('select')
-      } else if (next.every((item) => item.uploadStatus === 'uploaded')) {
-        setImportPhase('uploaded')
-      }
-      return next
-    })
   }
 
   const updateImportFileSourceCategory = (
@@ -2023,9 +1963,6 @@ export function RuleLibraryPage() {
   const isImportRecognizing = importFiles.some(
     (item) => item.recognitionStatus === 'recognizing',
   )
-  const importNewCandidateCount = parsedRuleRows.filter(
-    (item) => item.status === 'new',
-  ).length
   const canStartRecognition =
     importFiles.some((item) => item.uploadStatus === 'uploaded') &&
     importPhase === 'uploaded'
@@ -2766,6 +2703,22 @@ export function RuleLibraryPage() {
           >
             重置
           </button>
+          <div className="rule-list-summary">
+            {ruleListPendingScoreRules.length > 0 ? (
+              <div className="rule-pending-hint">
+                <span>
+                  {ruleListPendingScoreRules.length} 条规则待设置分值
+                </span>
+                <button
+                  className="btn sm"
+                  type="button"
+                  onClick={openBatchScore}
+                >
+                  批量设置
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -2890,8 +2843,6 @@ export function RuleLibraryPage() {
           enabledCount={filteredEnabledCount}
           page={safePage}
           pageSize={pageSize}
-          pendingScoreCount={ruleListPendingScoreRules.length}
-          onBatchScore={openBatchScore}
           onPageChange={setPage}
           onPageSizeChange={(nextPageSize) => {
             setPageSize(nextPageSize)
@@ -3660,8 +3611,8 @@ export function RuleLibraryPage() {
               >
                 {isImportRecognizing
                   ? '识别中'
-                  : importNewCandidateCount > 0
-                    ? `确认导入（${importNewCandidateCount}）`
+                  : parsedRules.length > 0
+                    ? `确认导入（${parsedRules.length}）`
                     : `保存变更（${importChangedRuleCount}）`}
               </button>
             ) : (
@@ -3757,15 +3708,6 @@ export function RuleLibraryPage() {
                               重试识别
                             </button>
                           ) : null}
-                          <button
-                            className="icon-btn rule-delete-btn"
-                            type="button"
-                            title="移除文件"
-                            aria-label={`移除${item.file.name}`}
-                            onClick={() => setPendingRemoveImportFile(item)}
-                          >
-                            <Trash2 size={13} />
-                          </button>
                         </div>
                       )
                     })}
@@ -3804,68 +3746,58 @@ export function RuleLibraryPage() {
                     <div className="rule-recognition-file" key={item.id}>
                       <div className="rule-recognition-file-main">
                         <FileText size={16} />
-                        <div>
-                          <strong title={item.file.name}>
-                            {item.file.name}
-                          </strong>
-                          <span>{formatFileSize(item.file.size)}</span>
-                        </div>
-                      </div>
-                      <span className={`rule-file-status ${status}`}>
-                        {isImportRecognizing && status === 'recognizing' ? (
-                          <LoaderCircle className="spin-icon" size={12} />
-                        ) : status === 'recognized' ? (
-                          <CheckCircle2 size={12} />
-                        ) : null}
-                        {statusLabel}
-                      </span>
-                      <div className="rule-recognition-file-source">
-                        <span>来源类型</span>
-                        <SourceCategoryField
-                          value={item.sourceCategory}
-                          options={Array.from(
-                            new Set([
-                              ...sourceCategoryOptions,
-                              ...sourceCategories,
-                            ]),
-                          )}
-                          onCreate={addSourceCategoryOption}
-                          onChange={(sourceCategory) =>
-                            updateImportFileSourceCategory(
-                              item.id,
-                              sourceCategory,
-                            )
-                          }
-                        />
-                      </div>
-                      <span className="rule-recognition-file-count">
-                        {parsedRules.length} 条规则
-                      </span>
-                      {failedUpload || failedRecognition ? (
-                        <span className="rule-file-reason">
-                          {item.error ??
-                            (failedUpload ? '上传失败' : '未识别到有效规则')}
+                        <strong title={item.file.name}>
+                          {item.file.name}
+                        </strong>
+                        <span className={`rule-file-status ${status}`}>
+                          {isImportRecognizing && status === 'recognizing' ? (
+                            <LoaderCircle className="spin-icon" size={12} />
+                          ) : status === 'recognized' ? (
+                            <CheckCircle2 size={12} />
+                          ) : null}
+                          {statusLabel}
                         </span>
-                      ) : null}
-                      {failedRecognition ? (
-                        <button
-                          className="btn sm"
-                          type="button"
-                          onClick={() => retryRecognitionFile(item.id)}
-                        >
-                          重新识别
-                        </button>
-                      ) : null}
-                      <button
-                        className="icon-btn rule-delete-btn"
-                        type="button"
-                        title="移除文件"
-                        aria-label={`移除${item.file.name}`}
-                        disabled={item.recognitionStatus === 'recognizing'}
-                        onClick={() => setPendingRemoveImportFile(item)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                        {failedUpload || failedRecognition ? (
+                          <span className="rule-file-reason">
+                            {item.error ??
+                              (failedUpload ? '上传失败' : '未识别到有效规则')}
+                          </span>
+                        ) : null}
+                        {failedRecognition ? (
+                          <button
+                            className="btn sm"
+                            type="button"
+                            onClick={() => retryRecognitionFile(item.id)}
+                          >
+                            重新识别
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="rule-recognition-file-meta">
+                        <span>{formatFileSize(item.file.size)}</span>
+                        <div className="rule-recognition-file-source">
+                          <span>来源类型</span>
+                          <SourceCategoryField
+                            value={item.sourceCategory}
+                            options={Array.from(
+                              new Set([
+                                ...sourceCategoryOptions,
+                                ...sourceCategories,
+                              ]),
+                            )}
+                            onCreate={addSourceCategoryOption}
+                            onChange={(sourceCategory) =>
+                              updateImportFileSourceCategory(
+                                item.id,
+                                sourceCategory,
+                              )
+                            }
+                          />
+                        </div>
+                        <span className="rule-recognition-file-count">
+                          {parsedRules.length} 条规则
+                        </span>
+                      </div>
                     </div>
                   )
                 })}
@@ -4176,21 +4108,6 @@ export function RuleLibraryPage() {
         onConfirm={closeImport}
       >
         {importCancelHint()}
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={pendingRemoveImportFile !== null}
-        title="移除文件"
-        confirmText="移除"
-        danger
-        onCancel={() => setPendingRemoveImportFile(null)}
-        onConfirm={() => {
-          if (pendingRemoveImportFile) {
-            removeImportFile(pendingRemoveImportFile.id)
-          }
-        }}
-      >
-        {importFileRemoveHint(pendingRemoveImportFile)}
       </ConfirmDialog>
 
       <ConfirmDialog
