@@ -41,7 +41,6 @@ import type {
   RuleFeedbackRecord,
   RuleImportDecision,
   RuleImportResolution,
-  RuleMatchChange,
   RuleMatchResult,
   RuleSourceCategory,
   RuleScoreMode,
@@ -345,120 +344,6 @@ function RuleSwitch({
   )
 }
 
-function RuleMatchBlock({
-  match,
-  changes,
-  onChange,
-}: {
-  match: RuleMatchResult
-  changes: Record<string, RuleMatchChange>
-  onChange: (ruleId: string, change: RuleMatchChange) => void
-}) {
-  const [pendingDelete, setPendingDelete] = useState<QcRule | null>(null)
-  if (match.status === 'new') return null
-  if (match.rules.length === 0) return null
-  return (
-    <div className={`rule-conflict ${match.status}`}>
-      <div className="rule-conflict-title">
-        <span className={`rule-status-tag ${match.status}`}>
-          {match.status === 'duplicate' ? '重复' : '冲突'}
-        </span>
-        <strong>已有规则（{match.rules.length}）</strong>
-      </div>
-      <div className="rule-conflict-list">
-        {match.rules.map((rule) => {
-          const deleted = changes[rule.id]?.deleted ?? false
-          const enabled = changes[rule.id]?.enabled ?? rule.enabled
-          return (
-          <div
-            className={`rule-conflict-existing ${deleted ? 'deleted' : ''}`}
-            key={rule.id}
-          >
-            <div className="rule-conflict-existing-fields">
-              <div>
-                <em>规则ID</em>
-                <span>{rule.ruleCode}</span>
-              </div>
-              <div>
-                <em>所属模块</em>
-                <span>{rule.module}</span>
-              </div>
-              <div>
-                <em>适用病历类型</em>
-                <span>{rule.recordType}</span>
-              </div>
-              <div>
-                <em>分值/扣分</em>
-                <span>{formatRuleScore(rule)}</span>
-              </div>
-              <div>
-                <em>来源类型</em>
-                <span>{rule.sourceCategory?.trim() || '-'}</span>
-              </div>
-            </div>
-            <div className="rule-conflict-existing-actions">
-              {deleted ? (
-                <>
-                  <span className="rule-deleted-state">已删除</span>
-                  <button
-                    className="btn sm"
-                    type="button"
-                    onClick={() =>
-                      onChange(rule.id, { enabled: rule.enabled })
-                    }
-                  >
-                    恢复
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="rule-switch-state">
-                    {enabled ? '启用' : '停用'}
-                  </span>
-                  <RuleSwitch
-                    checked={enabled}
-                    disabled={!isRuleScoreConfigured(rule)}
-                    disabledTitle="请先设置分值后再启用"
-                    label={`${enabled ? '停用' : '启用'}${rule.ruleCode}`}
-                    onChange={() =>
-                      onChange(rule.id, { enabled: !enabled })
-                    }
-                  />
-                  <button
-                    className="btn sm rule-preview-delete"
-                    type="button"
-                    onClick={() => setPendingDelete(rule)}
-                  >
-                    <Trash2 size={12} />
-                    删除
-                  </button>
-                </>
-              )}
-            </div>
-            <p>{rule.dimension}</p>
-          </div>
-          )
-        })}
-      </div>
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title="删除已有规则"
-        confirmText="删除"
-        danger
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => {
-          if (pendingDelete) {
-            onChange(pendingDelete.id, { enabled: false, deleted: true })
-          }
-          setPendingDelete(null)
-        }}
-      >
-        确认删除“{pendingDelete?.ruleCode ?? ''}”吗？本次保存后，该规则将从规则库中删除，历史质控记录保留；取消不产生变更。
-      </ConfirmDialog>
-    </div>
-  )
-}
-
 function ImportMatchBlock({
   match,
   resolution,
@@ -511,7 +396,6 @@ function ImportMatchBlock({
           <div className="rule-conflict-existing readonly" key={rule.id}>
             {match.status === 'conflict' ? (
               <div className="rule-conflict-existing-head">
-                <strong>{rule.ruleCode}</strong>
                 <span>{rule.dimension}</span>
               </div>
             ) : null}
@@ -822,18 +706,6 @@ function defaultImportResolution(
   return 'create'
 }
 
-function countChangedRules(
-  rules: QcRule[],
-  changes: Record<string, RuleMatchChange>,
-) {
-  const byId = new Map(rules.map((rule) => [rule.id, rule]))
-  return Object.entries(changes).filter(([ruleId, change]) => {
-    const rule = byId.get(ruleId)
-    if (!rule || rule.deletedAt) return false
-    return Boolean(change.deleted) || change.enabled !== rule.enabled
-  }).length
-}
-
 function formatRuleScore(rule: QcRule) {
   const resolved = resolveRuleScore(rule)
   if (resolved.mode === 'none') return '不计分'
@@ -1021,9 +893,8 @@ export function RuleLibraryPage() {
   const [createForm, setCreateForm] = useState<CreateRuleInput>(emptyCreateRuleForm)
   const [createMatchResult, setCreateMatchResult] =
     useState<RuleMatchResult | null>(null)
-  const [createMatchChanges, setCreateMatchChanges] = useState<
-    Record<string, RuleMatchChange>
-  >({})
+  const [createResolution, setCreateResolution] =
+    useState<RuleImportResolution>('create')
   const [createCancelConfirmOpen, setCreateCancelConfirmOpen] = useState(false)
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null)
   const [editRuleForm, setEditRuleForm] = useState<UpdateRuleInput>(
@@ -1049,7 +920,7 @@ export function RuleLibraryPage() {
 
   useEffect(() => {
     setCreateMatchResult(null)
-    setCreateMatchChanges({})
+    setCreateResolution('create')
     setCreateError('')
   }, [createForm])
 
@@ -1099,7 +970,7 @@ export function RuleLibraryPage() {
   const openCreateRule = () => {
     setCreateForm(emptyCreateRuleForm())
     setCreateMatchResult(null)
-    setCreateMatchChanges({})
+    setCreateResolution('create')
     setCreateCancelConfirmOpen(false)
     setCreateError('')
     setCreateOpen(true)
@@ -1109,16 +980,13 @@ export function RuleLibraryPage() {
     setCreateOpen(false)
     setCreateError('')
     setCreateMatchResult(null)
-    setCreateMatchChanges({})
+    setCreateResolution('create')
     setCreateCancelConfirmOpen(false)
     setCreateForm(emptyCreateRuleForm())
   }
 
   const requestCloseCreateRule = () => {
-    if (
-      countChangedRules(activeRules, createMatchChanges) > 0 ||
-      Boolean(createForm.ruleContent.trim())
-    ) {
+    if (Boolean(createForm.ruleContent.trim())) {
       setCreateCancelConfirmOpen(true)
       return
     }
@@ -1128,30 +996,33 @@ export function RuleLibraryPage() {
   const submitCreateRule = () => {
     if (!createValid) return
     setCreateError('')
-    const save = () => dataService.createRule(createForm, createMatchChanges)
+    const save = (decision: RuleImportDecision) =>
+      dataService.createRule(createForm, decision)
     const pending = createMatchResult
-      ? save()
+      ? save({
+          resolution: createResolution,
+          targetRuleIds: createMatchResult.rules.map((rule) => rule.id),
+        })
       : dataService.checkCreateRule(createForm).then((match) => {
           if (match.status !== 'new') {
             setCreateMatchResult(match)
-            setCreateMatchChanges(
-              Object.fromEntries(
-                match.rules.map((rule) => [
-                  rule.id,
-                  { enabled: rule.enabled },
-                ]),
-              ),
-            )
+            setCreateResolution(defaultImportResolution(match.status))
             return null
           }
-          return save()
+          return save({ resolution: 'create', targetRuleIds: [] })
         })
 
     void pending
       .then((rule) => {
-        if (!rule) return
+        if (!rule) {
+          if (createMatchResult && createResolution === 'keep_existing') {
+            push('已保留已有规则')
+            closeCreateRule()
+          }
+          return
+        }
         load()
-        push('规则已新增')
+        push(createResolution === 'merge' ? '规则已合并' : '规则已新增')
         closeCreateRule()
       })
       .catch((reason) => {
@@ -2935,7 +2806,13 @@ export function RuleLibraryPage() {
               disabled={!createValid}
               onClick={submitCreateRule}
             >
-              {createMatchResult ? '保存并新增' : '保存'}
+              {createMatchResult
+                ? createResolution === 'keep_existing'
+                  ? '保留已有规则'
+                  : createResolution === 'merge'
+                    ? '保存并合并'
+                    : '保存并新增'
+                : '保存'}
             </button>
           </>
         }
@@ -3140,16 +3017,13 @@ export function RuleLibraryPage() {
             ) : null}
           </div>
           {createMatchResult ? (
-            <RuleMatchBlock
-              match={createMatchResult}
-              changes={createMatchChanges}
-              onChange={(ruleId, change) =>
-                setCreateMatchChanges((current) => ({
-                  ...current,
-                  [ruleId]: change,
-                }))
-              }
-            />
+            <div className="rule-related-existing">
+              <ImportMatchBlock
+                match={createMatchResult}
+                resolution={createResolution}
+                onResolutionChange={setCreateResolution}
+              />
+            </div>
           ) : null}
           {createError ? <div className="form-error">{createError}</div> : null}
         </div>

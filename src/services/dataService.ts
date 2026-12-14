@@ -47,7 +47,6 @@ import type {
   RuleFeedbackRecord,
   RuleImportCommitResult,
   RuleImportDecision,
-  RuleMatchChange,
   RuleMatchResult,
   RuleScoreMode,
   ScheduledRun,
@@ -130,52 +129,6 @@ function nextManualRuleCode(existing: QcRule[]) {
     return match ? Math.max(current, Number(match[1])) : current
   }, 0)
   return `RULE-${String(max + 1).padStart(6, '0')}`
-}
-
-function applyRuleMatchChanges(
-  existingRules: QcRule[],
-  changes: Record<string, RuleMatchChange>,
-  changedAt: string,
-  operator: string,
-) {
-  const nextRules = existingRules.map((rule) => ({ ...rule }))
-  const deletedRuleCodes = new Set<string>()
-
-  Object.entries(changes).forEach(([ruleId, change]) => {
-    const index = nextRules.findIndex((rule) => rule.id === ruleId)
-    if (index < 0) return
-    const current = nextRules[index]
-    if (current.deletedAt) return
-
-    if (change.deleted) {
-      deletedRuleCodes.add(current.ruleCode)
-      nextRules[index] = {
-        ...current,
-        enabled: false,
-        deletedAt: changedAt,
-        deletedBy: operator,
-      }
-      return
-    }
-
-    nextRules[index] = {
-      ...current,
-      enabled: change.enabled && isRuleScoreConfigured(current),
-    }
-  })
-
-  return { nextRules, deletedRuleCodes }
-}
-
-function hasEffectiveRuleChanges(
-  existingRules: QcRule[],
-  changes: Record<string, RuleMatchChange>,
-) {
-  return Object.entries(changes).some(([ruleId, change]) => {
-    const rule = existingRules.find((item) => item.id === ruleId)
-    if (!rule || rule.deletedAt) return false
-    return Boolean(change.deleted) || change.enabled !== rule.enabled
-  })
 }
 
 function formatRuleScore(
@@ -2079,25 +2032,90 @@ export const dataService = {
 
   async createRule(
     input: CreateRuleInput,
-    changes: Record<string, RuleMatchChange> = {},
-  ): Promise<QcRule> {
+    decision: RuleImportDecision = {
+      resolution: 'create',
+      targetRuleIds: [],
+    },
+  ): Promise<QcRule | null> {
     const session = requireSession()
     return simulate(() => {
+      if (decision.resolution === 'keep_existing') return null
       validateRuleInput(input)
       const ruleContent = input.ruleContent.trim()
-      const baseRules = readRuleCatalog()
+      const existingRules = readRuleCatalog().map((rule) => ({ ...rule }))
       const changedAt = formatDateTime()
-      const { nextRules: existingRules, deletedRuleCodes } =
-        applyRuleMatchChanges(baseRules, changes, changedAt, session.user.name)
+      const enabled =
+        input.enabled &&
+        (input.scoreMode === 'none' ||
+          ((input.scoreMode === 'fixed' ||
+            input.scoreMode === 'per_unit') &&
+            Boolean(input.scoreValue && input.scoreValue > 0)))
 
-      const ruleCode = nextManualRuleCode(existingRules)
+      if (decision.resolution === 'merge') {
+        const targetIndex = existingRules.findIndex(
+          (rule) =>
+            rule.id === decision.targetRuleIds[0] && !rule.deletedAt,
+        )
+        if (targetIndex < 0) {
+          throw new ApiError('NOT_FOUND', '未找到要合并的已有规则')
+        }
+        const previous = existingRules[targetIndex]
+        const merged: QcRule = {
+          ...previous,
+          dimension: ruleContent,
+          module: input.module,
+          recordType: input.recordType,
+          sourceCategory: input.sourceCategory.trim(),
+          source: '手工创建',
+          sourceFile: '手工创建',
+          score: formatRuleScore(
+            input.scoreMode,
+            input.scoreValue,
+            input.scoreUnit,
+          ),
+          scoreMode: input.scoreMode,
+          scoreValue: input.scoreValue,
+          scoreUnit: input.scoreUnit,
+          executor: '人工录入',
+          enabled,
+          updatedAt: changedAt,
+        }
+        existingRules[targetIndex] = merged
+        writeRuleCatalog(existingRules)
+        appendAudit(
+          '编辑规则',
+          merged.ruleCode,
+          session.user.name,
+          session.user.roleName,
+        )
+        return merged
+      }
+
+      const replacedRuleCodes: string[] = []
+      if (decision.resolution === 'replace') {
+        decision.targetRuleIds.forEach((targetRuleId) => {
+          const targetIndex = existingRules.findIndex(
+            (rule) => rule.id === targetRuleId && !rule.deletedAt,
+          )
+          if (targetIndex < 0) return
+          const target = existingRules[targetIndex]
+          existingRules[targetIndex] = {
+            ...target,
+            enabled: false,
+            deletedAt: changedAt,
+            deletedBy: session.user.name,
+          }
+          replacedRuleCodes.push(target.ruleCode)
+        })
+      }
+
       const rule: QcRule = {
         id: `rule-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
         source: '手工创建',
         sourceCategory: input.sourceCategory.trim(),
         sourceFile: '手工创建',
         importedAt: formatDateTime(),
-        ruleCode,
+        ruleCode: nextManualRuleCode(existingRules),
         dimension: ruleContent,
         module: input.module,
         recordType: input.recordType,
@@ -2111,16 +2129,11 @@ export const dataService = {
         scoreValue: input.scoreValue,
         scoreUnit: input.scoreUnit,
         executor: '人工录入',
-        enabled:
-          input.enabled &&
-          (input.scoreMode === 'none' ||
-            ((input.scoreMode === 'fixed' ||
-              input.scoreMode === 'per_unit') &&
-              Boolean(input.scoreValue && input.scoreValue > 0))),
+        enabled,
       }
       writeRuleCatalog([rule, ...existingRules])
       appendAudit('新增规则', rule.ruleCode, session.user.name, session.user.roleName)
-      deletedRuleCodes.forEach((ruleCode) => {
+      replacedRuleCodes.forEach((ruleCode) => {
         appendAudit(
           '删除规则',
           ruleCode,
