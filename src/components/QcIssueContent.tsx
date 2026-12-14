@@ -6,7 +6,10 @@ export function issueDimension(issue: QcIssue, rule?: QcRule) {
   return rule?.dimension ?? issue.title
 }
 
-export function issueDeduction(rule?: QcRule) {
+export function issueDeduction(issue: QcIssue, rule?: QcRule) {
+  if (issue.deduction != null && issue.deduction > 0) {
+    return `扣${issue.deduction}分`
+  }
   const match = rule?.score?.match(/(\d+(?:\.\d+)?)/)
   return match ? `扣${match[1]}分` : ''
 }
@@ -73,7 +76,7 @@ export function QcIssueContent({
   actions?: ReactNode
 }) {
   const evidenceVisible = showEvidence ?? hasAdditionalIssueEvidence(issue)
-  const deduction = issueDeduction(rule)
+  const deduction = issueDeduction(issue, rule)
 
   return (
     <>
@@ -99,14 +102,14 @@ export function QcIssueContent({
       </div>
       {issue.aiExplanation ? (
         <div className="issue-copy">
-          <strong style={{ color: 'var(--text)' }}>AI判断说明：</strong>
+          <strong style={{ color: 'var(--text)' }}>判断说明：</strong>
           {issue.aiExplanation}
         </div>
       ) : null}
       {issue.original ? <IssueOriginal text={issue.original} /> : null}
       {issue.suggestion ? (
         <div className="issue-copy">
-          <strong style={{ color: 'var(--text)' }}>AI整改建议：</strong>
+          <strong style={{ color: 'var(--text)' }}>整改建议：</strong>
           {issue.suggestion}
         </div>
       ) : null}

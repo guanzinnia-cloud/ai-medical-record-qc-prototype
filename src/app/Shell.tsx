@@ -39,6 +39,7 @@ interface WorkspaceTab {
   key: string
   label: string
   path: string
+  menuKey: string
   closable: boolean
 }
 
@@ -47,37 +48,55 @@ function homeFor(session: AuthSession) {
   return session.menus.find((menu) => menu.key === 'qc-overview')?.path ?? session.menus[0]?.path
 }
 
+function rootMenuFor(session: AuthSession) {
+  const home = homeFor(session)
+  return session.menus.find((menu) => menu.path === home) ?? session.menus[0]
+}
+
 function localDateKey(value: Date = new Date()) {
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
 }
 
 function resolveMenu(session: AuthSession, pathname: string): MenuItem | undefined {
+  const path = pathname.split(/[?#]/, 1)[0]
   const systemMenu = session.menus.find((menu) => menu.key === 'system')
-  if (systemMenu && pathname.startsWith('/qc/system/')) return systemMenu
+  if (systemMenu && path.startsWith('/qc/system/')) return systemMenu
   const scheduledMenu = session.menus.find((menu) => menu.key === 'qc-scheduled')
-  if (scheduledMenu && pathname.startsWith('/qc/scheduled-runs/')) return scheduledMenu
+  if (scheduledMenu && path.startsWith('/qc/scheduled-runs/')) return scheduledMenu
+  if (scheduledMenu && path.startsWith('/qc/tasks')) return scheduledMenu
   return [...session.menus]
     .sort((a, b) => b.path.length - a.path.length)
-    .find((menu) => pathname === menu.path || pathname.startsWith(`${menu.path}/`))
+    .find((menu) => path === menu.path || path.startsWith(`${menu.path}/`))
 }
 
-function resolveTab(session: AuthSession, pathname: string): WorkspaceTab {
+function resolveTab(
+  session: AuthSession,
+  pathname: string,
+  search: string,
+): WorkspaceTab {
+  const rootMenu = rootMenuFor(session)
   const recordMatch = pathname.match(/^\/doctor\/records\/([^/]+)/)
   if (recordMatch) {
+    const returnTo = new URLSearchParams(search).get('returnTo') ?? ''
+    const contextMenu = returnTo ? resolveMenu(session, returnTo) : undefined
     return {
       key: `record:${recordMatch[1]}`,
       label: `病历 ${recordMatch[1]}`,
-      path: pathname,
+      path: `${pathname}${search}`,
+      menuKey: contextMenu?.key ?? rootMenu?.key ?? 'home',
       closable: true,
     }
   }
   const qcRecordMatch = pathname.match(/^\/qc\/records\/([^/]+)/)
   if (qcRecordMatch) {
+    const returnTo = new URLSearchParams(search).get('returnTo') ?? ''
+    const contextMenu = returnTo ? resolveMenu(session, returnTo) : undefined
     return {
       key: `qc-record:${qcRecordMatch[1]}`,
       label: `病历 ${qcRecordMatch[1]}`,
-      path: pathname,
+      path: `${pathname}${search}`,
+      menuKey: contextMenu?.key ?? rootMenu?.key ?? 'home',
       closable: true,
     }
   }
@@ -86,9 +105,10 @@ function resolveTab(session: AuthSession, pathname: string): WorkspaceTab {
     const scheduledMenu = session.menus.find((menu) => menu.key === 'qc-scheduled')
     if (scheduledMenu) {
       return {
-        key: scheduledMenu.key,
-        label: scheduledMenu.label,
-        path: scheduledMenu.path,
+        key: 'qc-scheduled-detail',
+        label: '批次详情',
+        path: `${pathname}${search}`,
+        menuKey: scheduledMenu.key,
         closable: true,
       }
     }
@@ -99,13 +119,15 @@ function resolveTab(session: AuthSession, pathname: string): WorkspaceTab {
       key: menu.key,
       label: menu.label,
       path: menu.path,
-      closable: session.workbench !== 'doctor' || menu.key !== 'doctor-patients',
+      menuKey: menu.key,
+      closable: false,
     }
   }
   return {
     key: `route:${pathname}`,
     label: '工作区',
     path: pathname,
+    menuKey: rootMenu?.key ?? 'home',
     closable: true,
   }
 }
@@ -123,28 +145,35 @@ export function Shell() {
   })
 
   const currentTab = useMemo(
-    () => (session ? resolveTab(session, location.pathname) : null),
-    [session, location.pathname],
+    () => (session ? resolveTab(session, location.pathname, location.search) : null),
+    [session, location.pathname, location.search],
   )
 
   useEffect(() => {
     if (!session || !currentTab) return
     setTabs((current) => {
-      const fixedMenu = session.menus.find(
-        (menu) => menu.path === homeFor(session) || menu.key === (session.workbench === 'doctor' ? 'doctor-patients' : 'qc-overview'),
-      )
+      const fixedMenu = rootMenuFor(session)
       const fixed = fixedMenu?.path ?? homeFor(session)
-      const base =
-        current.length > 0
-          ? current
-          : [
-              {
-                key: fixedMenu?.key ?? (session.workbench === 'doctor' ? 'doctor-patients' : 'qc-overview'),
-                label: fixedMenu?.label ?? (session.workbench === 'doctor' ? '患者列表' : '质控总览'),
-                path: fixed ?? currentTab.path,
-                closable: false,
-              },
-            ]
+      const base = [...current]
+      if (base.length === 0) {
+        base.push({
+          key: fixedMenu?.key ?? (session.workbench === 'doctor' ? 'doctor-patients' : 'qc-overview'),
+          label: fixedMenu?.label ?? (session.workbench === 'doctor' ? '患者列表' : '质控总览'),
+          path: fixed ?? currentTab.path,
+          menuKey: fixedMenu?.key ?? currentTab.menuKey,
+          closable: false,
+        })
+      }
+      const activeMenu = session.menus.find((menu) => menu.key === currentTab.menuKey)
+      if (activeMenu && !base.some((tab) => tab.key === activeMenu.key)) {
+        base.push({
+          key: activeMenu.key,
+          label: activeMenu.label,
+          path: activeMenu.path,
+          menuKey: activeMenu.key,
+          closable: false,
+        })
+      }
       const exists = base.some((tab) => tab.key === currentTab.key)
       return exists
         ? base.map((tab) =>
@@ -214,16 +243,24 @@ export function Shell() {
 
   const closeTab = (tab: WorkspaceTab) => {
     if (!tab.closable) return
-    const index = tabs.findIndex((item) => item.key === tab.key)
+    const siblings = tabs.filter((item) => item.menuKey === tab.menuKey)
+    const index = siblings.findIndex((item) => item.key === tab.key)
     const next = tabs.filter((item) => item.key !== tab.key)
     setTabs(next)
     if (location.pathname === tab.path) {
-      const fallback = next[Math.max(0, index - 1)] ?? next[0]
+      const nextSiblings = next.filter((item) => item.menuKey === tab.menuKey)
+      const fallback =
+        nextSiblings[Math.max(0, index - 1)] ??
+        nextSiblings[0] ??
+        session.menus.find((menu) => menu.key === tab.menuKey)?.path
       navigate(fallback?.path ?? homeFor(session) ?? '/')
     }
   }
 
-  const activeMenu = resolveMenu(session, location.pathname)
+  const activeMenu =
+    session.menus.find((menu) => menu.key === currentTab.menuKey) ??
+    resolveMenu(session, location.pathname)
+  const visibleTabs = tabs.filter((tab) => tab.menuKey === currentTab.menuKey)
   const isEmbed = session.channel === 'embed'
   const roleSuffix = session.user.roleName.split('·').pop() ?? session.user.roleName
 
@@ -234,7 +271,7 @@ export function Shell() {
           <span className="brand-mark" aria-hidden="true">
             <Activity size={18} />
           </span>
-          AI病历质控系统
+          病历智能质控系统
         </div>
         <div className="workspace-switch">
           <span>{session.workbench === 'doctor' ? '医生工作台' : '质控管理工作台'}</span>
@@ -298,7 +335,7 @@ export function Shell() {
 
         <main className="workspace">
           <div className="tabbar" role="tablist" aria-label="工作区页签">
-            {tabs.map((tab) => (
+            {visibleTabs.map((tab) => (
               <button
                 key={tab.key}
                 type="button"

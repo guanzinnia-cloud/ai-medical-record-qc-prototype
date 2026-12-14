@@ -86,13 +86,21 @@ export type QcStatus =
   | 'failed'
   | 'cancelled'
 
+export type QcFailureReasonCode =
+  | 'timeout'
+  | 'model_error'
+  | 'data_unsynced'
+  | 'version_changed'
+  | 'cancelled'
+  | 'permission_denied'
+  | 'other'
+
+export type QcResultSource = 'doctor' | 'management'
+
 export type ProcessStatus =
   | '编辑中/未提交'
   | '已提交待质控'
   | '待处理'
-  | '已处理待整改'
-  | '已申诉待复核'
-  | '已整改待复核'
   | '已归档'
 
 export interface PatientVisit {
@@ -123,6 +131,10 @@ export interface PatientVisit {
   highCount: number
   reviewCount: number
   latestQcTime?: string
+  qcResultSource?: QcResultSource
+  qcResultTaskId?: string
+  qcResultVersion?: number
+  qcResultAt?: string
   archiveTime?: string
   archiveOperator?: string
   historyAvailable: boolean
@@ -130,7 +142,7 @@ export interface PatientVisit {
 
 export interface QcRunResult {
   issues: QcIssue[]
-  score: number
+  score?: number
   latestQcTime: string
 }
 
@@ -247,12 +259,19 @@ export interface QcIssue {
   ruleBasis: string
   targetFieldKey?: string
   targetFieldLabel?: string
+  fixMode?: 'none' | 'replace_field'
   proposedValue?: string
   evidenceStatus: EvidenceStatus
   evidence: QcEvidence[]
   modifiable: boolean
   marked?: boolean
   ruleCode: string
+  ruleVersion?: number
+  scoreMode?: RuleScoreMode
+  scoreValue?: number
+  scoreUnit?: RuleScoreUnit
+  scoreQuantity?: number
+  deduction?: number
   status: 'open' | 'fixed' | 'appealed' | 'false_positive'
   falsePositiveReason?: string
 }
@@ -273,7 +292,9 @@ export interface QcTask {
   roundId?: string
   recordVersion?: number
   cancelReason?: string
+  // status=cancelled 时必须写入取消来源，页面据此展示两个取消子状态。
   cancelReasonCode?: 'doctor_unlock' | 'manual_cancel' | 'service_timeout'
+  failureReasonCode?: QcFailureReasonCode
   cancelledAt?: string
 }
 
@@ -318,6 +339,7 @@ export interface RectificationMessage {
   id: string
   roundId: string
   roundNo: number
+  caseId?: string
   lsh: string
   patientName: string
   note: string
@@ -330,16 +352,19 @@ export interface RectificationMessage {
     | '已申诉待复核'
     | '已整改待复核'
     | '复核通过'
+    | '已退回'
   reviewResult?: '复核通过' | '退回整改'
   sourceRoundId?: string
   sourceTaskId?: string
   issueIds?: string[]
   reviewTime?: string
   reviewer?: string
+  reviewerId?: string
   reviewNote?: string
   doctorSubmitTime?: string
   doctorNote?: string
   markedIssueIds?: string[]
+  closedAt?: string
   issueStates?: Record<
     string,
     {
@@ -352,6 +377,7 @@ export interface RectificationMessage {
 
 export interface RuleFeedbackRecord {
   id: string
+  appealId: string
   time: string
   source: '自主质控' | '整改申诉'
   doctorId: string
@@ -365,8 +391,13 @@ export interface RuleFeedbackRecord {
   original: string
   aiExplanation: string
   reason: string
+  roundId?: string
   roundNo?: number
   reviewNote?: string
+  reviewResult?: '复核通过' | '退回整改'
+  reviewerId?: string
+  reviewer?: string
+  reviewedAt?: string
   processed?: boolean
   processedAt?: string
 }
@@ -383,16 +414,68 @@ export interface TemplateItem {
 export interface QcRule {
   id: string
   source: string
+  sourceCategory?: RuleSourceCategory
+  sourceFile?: string
   importedAt?: string
+  updatedAt?: string
   ruleCode: string
   dimension: string
   module: string
   recordType: string
   businessEvent?: string
   score: string
+  scoreMode?: RuleScoreMode
+  scoreValue?: number
+  scoreUnit?: RuleScoreUnit
   executor: string
   enabled: boolean
+  version?: number
+  history?: RuleVersionSnapshot[]
+  deletedAt?: string
+  deletedBy?: string
 }
+
+export interface RuleVersionSnapshot {
+  version: number
+  ruleCode?: string
+  ruleContent: string
+  sourceCategory?: RuleSourceCategory
+  sourceFile?: string
+  module?: string
+  recordType?: string
+  score?: string
+  importedAt?: string
+  operator?: string
+}
+
+export type RuleMatchStatus = 'duplicate' | 'conflict' | 'new'
+
+export interface RuleMatchResult {
+  status: RuleMatchStatus
+  rules: QcRule[]
+}
+
+export interface RuleMatchChange {
+  enabled: boolean
+  deleted?: boolean
+}
+
+export type RuleScoreMode = 'fixed' | 'per_unit' | 'none' | 'unset'
+export type RuleScoreUnit = '次' | '项' | '页' | '处' | '份'
+export type RuleSourceCategory = string
+
+export interface CreateRuleInput {
+  ruleContent: string
+  module: string
+  recordType: string
+  sourceCategory: string
+  scoreMode: RuleScoreMode
+  scoreValue?: number
+  scoreUnit?: RuleScoreUnit
+  enabled: boolean
+}
+
+export type UpdateRuleInput = CreateRuleInput
 
 export interface ScheduledTask {
   id: string
@@ -429,6 +512,7 @@ export interface ScheduledRunRecord {
   recordVersion?: number
   cancelReason?: string
   cancelReasonCode?: 'doctor_unlock' | 'manual_cancel' | 'service_timeout'
+  failureReasonCode?: QcFailureReasonCode
   cancelledAt?: string
 }
 

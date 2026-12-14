@@ -25,7 +25,13 @@ import type {
   TemplateItem,
   User,
 } from '../types'
+import {
+  calculateQcScore,
+  decorateIssueDeductions,
+} from '../services/ruleScoring'
 import ruleCatalog from './ruleCatalog.json'
+
+const scoringRules = ruleCatalog as QcRule[]
 
 export const users: User[] = [
   {
@@ -222,7 +228,7 @@ export const managementMenus: MenuItem[] = [
   },
   {
     key: 'qc-scheduled',
-    label: '定时批量质控',
+    label: '批量质控',
     path: '/qc/scheduled-tasks',
     permission: 'qc.scheduled.view',
     icon: 'clock',
@@ -240,13 +246,6 @@ export const managementMenus: MenuItem[] = [
     path: '/qc/inpatient',
     permission: 'qc.inpatient.view',
     icon: 'bed',
-  },
-  {
-    key: 'qc-tasks',
-    label: '自主质控任务',
-    path: '/qc/tasks',
-    permission: 'qc.tasks.view',
-    icon: 'tasks',
   },
   {
     key: 'qc-rules',
@@ -335,7 +334,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '已处理待整改',
+    processStatus: '待处理',
     score: 95,
     highCount: 1,
     reviewCount: 0,
@@ -435,7 +434,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '已整改待复核',
+    processStatus: '待处理',
     score: 82,
     highCount: 1,
     reviewCount: 2,
@@ -603,7 +602,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '已处理待整改',
+    processStatus: '待处理',
     score: 84,
     highCount: 1,
     reviewCount: 0,
@@ -626,7 +625,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '已整改待复核',
+    processStatus: '待处理',
     score: 92,
     highCount: 0,
     reviewCount: 1,
@@ -649,7 +648,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '已申诉待复核',
+    processStatus: '待处理',
     score: 91,
     highCount: 1,
     reviewCount: 0,
@@ -751,7 +750,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '已处理待整改',
+    processStatus: '待处理',
     score: 82,
     highCount: 3,
     reviewCount: 3,
@@ -778,7 +777,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '已整改待复核',
+    processStatus: '待处理',
     score: 89,
     highCount: 1,
     reviewCount: 1,
@@ -805,7 +804,7 @@ const seededPatientVisits: PatientVisit[] = [
     submitStatus: 'submitted',
     archiveStatus: 'pending',
     qcStatus: 'done',
-    processStatus: '已申诉待复核',
+    processStatus: '待处理',
     score: 89,
     highCount: 1,
     reviewCount: 1,
@@ -964,16 +963,9 @@ function createDemoPatients(
       ? '编辑中/未提交'
       : archiveStatus === 'archived'
         ? '已归档'
-        : qcStatus === 'queued' ||
-            qcStatus === 'running' ||
-            qcStatus === 'failed' ||
-            qcStatus === 'not_run'
-          ? '已提交待质控'
-          : index % 4 === 0
-            ? '待处理'
-            : index % 3 === 0
-              ? '待处理'
-              : '已处理待整改'
+        : qcStatus === 'done'
+          ? '待处理'
+          : '已提交待质控'
     const hasScore = qcStatus === 'done'
 
     return {
@@ -1051,9 +1043,9 @@ const demoIssueTemplates: Array<
     issueType: '关键错误',
     title: '现病史缺少明确起病时间',
     location: '本次记录—病历文书—现病史',
-    original: '患者近期出现腹胀纳差。',
+    original: '患者 1 月前出现腹胀、纳差。',
     suggestion: '补充首次症状出现的年月。',
-    aiExplanation: '现病史只描述“近期”，缺少可核对的病程起点。',
+    aiExplanation: '现病史只描述“1 月前”，缺少可核对的起病年月。',
     ruleBasis: '现病史应记录症状出现时间、诱因、经过和变化。',
     targetFieldKey: 'present_illness',
     targetFieldLabel: '现病史',
@@ -1356,6 +1348,11 @@ function createDemoIssues(
           modifiable:
             Boolean(template.targetFieldKey) &&
             template.targetFieldKey !== 'treatment_plan',
+          fixMode:
+            Boolean(template.targetFieldKey) &&
+            template.targetFieldKey !== 'treatment_plan'
+              ? 'replace_field'
+              : 'none',
           ruleCode:
             demoIssueRuleCodes[template.title] ??
             `${isOutpatient ? 'MZ' : 'ZY'}-DEMO-${String(
@@ -2382,6 +2379,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: true,
     ruleCode: 'XLS-0054',
     status: 'open',
@@ -2426,6 +2424,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: false,
+    fixMode: 'none',
     marked: true,
     ruleCode: 'DOCX-0010-1',
     status: 'open',
@@ -2470,6 +2469,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: false,
+    fixMode: 'none',
     ruleCode: 'NEW-0045',
     status: 'open',
   },
@@ -2513,6 +2513,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: false,
+    fixMode: 'none',
     ruleCode: 'XLS-0338',
     status: 'open',
   },
@@ -2547,6 +2548,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: true,
     ruleCode: 'XLS-0045',
     status: 'open',
@@ -2583,6 +2585,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     ruleCode: 'DOCX-0036-1',
     status: 'open',
   },
@@ -2617,6 +2620,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: true,
     ruleCode: 'DOCX-0035-1',
     status: 'open',
@@ -2652,6 +2656,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     ruleCode: 'DOCX-0036-1',
     status: 'open',
   },
@@ -2685,6 +2690,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: false,
+    fixMode: 'none',
     marked: true,
     ruleCode: 'DOCX-0003-1',
     status: 'open',
@@ -2719,6 +2725,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: false,
+    fixMode: 'none',
     marked: true,
     ruleCode: 'NEW-0045',
     status: 'open',
@@ -2755,6 +2762,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: false,
     ruleCode: 'XLS-0148',
     status: 'open',
@@ -2791,6 +2799,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: true,
     ruleCode: 'XLS-0339',
     status: 'open',
@@ -2827,6 +2836,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: false,
     ruleCode: 'XLS-0341',
     status: 'open',
@@ -2863,6 +2873,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: false,
     ruleCode: 'DOCX-0009-1',
     status: 'open',
@@ -2897,6 +2908,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: false,
     ruleCode: 'DOCX-0010-1',
     status: 'open',
@@ -2932,6 +2944,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     marked: true,
     ruleCode: 'XLS-0341',
     status: 'open',
@@ -2966,6 +2979,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: false,
+    fixMode: 'none',
     marked: true,
     ruleCode: 'DOCX-0008-1',
     status: 'open',
@@ -3000,6 +3014,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: true,
+    fixMode: 'replace_field',
     ruleCode: 'DOCX-0035-1',
     status: 'open',
   },
@@ -3032,6 +3047,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: false,
+    fixMode: 'none',
     ruleCode: 'NEW-0020',
     status: 'open',
   },
@@ -3064,6 +3080,7 @@ const baseQcIssues: QcIssue[] = [
       },
     ],
     modifiable: false,
+    fixMode: 'none',
     marked: false,
     ruleCode: 'XLS-0339',
     status: 'open',
@@ -3093,6 +3110,10 @@ export function createFallbackIssue(
     evidence: createDemoIssueEvidence(template, issueId, docName),
     modifiable:
       Boolean(template.targetFieldKey) && template.targetFieldKey !== 'treatment_plan',
+    fixMode:
+      Boolean(template.targetFieldKey) && template.targetFieldKey !== 'treatment_plan'
+        ? 'replace_field'
+        : 'none',
     marked: false,
     ruleCode:
       demoIssueRuleCodes[template.title] ??
@@ -3173,7 +3194,6 @@ function normalizeQcData(
       ).length
       return {
         ...normalizedPatient,
-        score: Math.max(60, Math.min(99, 100 - highCount * 5 - reviewCount * 2)),
         highCount,
         reviewCount,
       }
@@ -3184,7 +3204,26 @@ function normalizeQcData(
       reviewCount: generated.filter((issue) => issue.severity === 'review').length,
     }
   })
-  return { patients: normalizedPatients, issues }
+  const decoratedIssues = decorateIssueDeductions(issues, scoringRules)
+  const finalIssuesByLsh = new Map<string, QcIssue[]>()
+  decoratedIssues.forEach((issue) => {
+    const patientIssues = finalIssuesByLsh.get(issue.lsh) ?? []
+    patientIssues.push(issue)
+    finalIssuesByLsh.set(issue.lsh, patientIssues)
+  })
+  return {
+    patients: normalizedPatients.map((patient) => {
+      if (patient.qcStatus !== 'done') return patient
+      return {
+        ...patient,
+        score: calculateQcScore(
+          finalIssuesByLsh.get(patient.lsh) ?? [],
+          scoringRules,
+        ),
+      }
+    }),
+    issues: decoratedIssues,
+  }
 }
 
 const normalizedQcData = normalizeQcData(rawPatientVisits, baseQcIssues)
@@ -3203,10 +3242,11 @@ function createDemoMessages(
   ]
   return demoEligibleIssueIndices()
     .slice(0, limit)
-    .map((index, messageIndex) => {
+    .flatMap((index, messageIndex) => {
       const doctor = doctors[index % doctors.length]
       const status = statuses[messageIndex % statuses.length]
       const issueIds = demoIssueIds(visitType, index)
+      const roundCount = 1 + ((index + 1) % 3)
       const submittedAt =
         status === '待整改'
           ? undefined
@@ -3261,37 +3301,72 @@ function createDemoMessages(
         0,
         Math.min(issueIds.length, 1 + (messageIndex % 3)),
       )
-      return {
-        id: `demo-msg-${visitType}-${messageIndex + 1}`,
-        roundId: `demo-round-${visitType}-${messageIndex + 1}`,
-        roundNo: 1,
-        lsh: demoLsh(visitType, index),
-        patientName: demoPatientName(index),
-        note:
-          messageIndex % 2 === 0
-            ? '请核对现病史时间、检查结果引用及诊疗依据。'
-            : '请补充本次病情变化及处理意见的对应依据。',
-        feedbackTime: `2026-12-${String(6 - Math.floor(messageIndex / 8)).padStart(
-          2,
-          '0',
-        )} ${String(9 + (messageIndex % 8)).padStart(2, '0')}:${String(
-          (messageIndex * 7) % 60,
-        ).padStart(2, '0')}:12`,
-        doctorId: doctor.id,
-        doctorNo: `D${String(200300 + messageIndex).padStart(6, '0')}`,
-        doctorName: doctor.name,
-        status,
-        doctorSubmitTime: submittedAt,
-        doctorNote:
-          status === '待整改'
+      return Array.from({ length: roundCount }, (_, roundIndex) => {
+        const roundNo = roundIndex + 1
+        const isLatest = roundNo === roundCount
+        const roundDay = Math.max(
+          1,
+          6 - Math.floor(messageIndex / 8) - (roundCount - roundNo),
+        )
+        const roundSubmittedAt = isLatest
+          ? submittedAt
+          : `2026-12-${String(roundDay).padStart(2, '0')} ${String(
+              14 + (roundNo % 4),
+            ).padStart(2, '0')}:${String(
+              (messageIndex * 11 + roundNo) % 60,
+            ).padStart(2, '0')}:36`
+        const feedbackTime =
+          roundNo === 1
+            ? `2026-12-${String(roundDay).padStart(2, '0')} ${String(
+                9 + (messageIndex % 8),
+              ).padStart(2, '0')}:${String(
+                (messageIndex * 7 + roundNo) % 60,
+              ).padStart(2, '0')}:12`
+            : `2026-12-${String(roundDay - 1).padStart(2, '0')} 18:20:16`
+        return {
+          id: `demo-msg-${visitType}-${messageIndex + 1}-${roundNo}`,
+          roundId: `demo-round-${visitType}-${messageIndex + 1}-${roundNo}`,
+          roundNo,
+          lsh: demoLsh(visitType, index),
+          patientName: demoPatientName(index),
+          note:
+            roundNo === 1
+              ? messageIndex % 2 === 0
+                ? '请核对现病史时间、检查结果引用及诊疗依据。'
+                : '请补充本次病情变化及处理意见的对应依据。'
+              : '',
+          feedbackTime,
+          doctorId: doctor.id,
+          doctorNo: `D${String(200300 + messageIndex).padStart(6, '0')}`,
+          doctorName: doctor.name,
+          status: isLatest ? status : '已退回',
+          sourceRoundId:
+            roundNo > 1
+              ? `demo-round-${visitType}-${messageIndex + 1}-${roundNo - 1}`
+              : undefined,
+          doctorSubmitTime: roundSubmittedAt,
+          doctorNote:
+            isLatest && status === '待整改'
+              ? undefined
+              : isLatest && status === '已申诉待复核'
+                ? '已核对相关记录，对该问题提出申诉。'
+                : '已补充相关记录并完成本轮整改。',
+          reviewResult: isLatest ? undefined : '退回整改',
+          reviewTime: isLatest
             ? undefined
-            : status === '已申诉待复核'
-              ? '已核对相关记录，对该问题提出申诉。'
-              : '已补充相关记录并完成本轮整改。',
-        issueIds,
-        markedIssueIds,
-        issueStates,
-      } satisfies RectificationMessage
+            : `2026-12-${String(roundDay).padStart(2, '0')} 18:20:16`,
+          reviewer: isLatest ? undefined : '王敏',
+          reviewNote: isLatest
+            ? undefined
+            : '本轮整改未完全通过，请继续补充依据后提交。',
+          closedAt: isLatest
+            ? undefined
+            : `2026-12-${String(roundDay).padStart(2, '0')} 18:20:16`,
+          issueIds,
+          markedIssueIds,
+          issueStates,
+        } satisfies RectificationMessage
+      })
     })
 }
 
@@ -3349,6 +3424,8 @@ export const qcTasks: QcTask[] = [
     triggerTime: '2026-12-03 15:06:36',
     highCount: 0,
     issueCount: 0,
+    cancelReason: '病历版本已变化：医生在质控期间保存了新版本',
+    failureReasonCode: 'version_changed',
   },
   {
     id: 'task-005',
@@ -3377,6 +3454,9 @@ export const qcTasks: QcTask[] = [
     triggerTime: '2026-12-04 22:00:00',
     highCount: 0,
     issueCount: 0,
+    cancelReason: '管理端手动取消',
+    cancelReasonCode: 'manual_cancel',
+    cancelledAt: '2026-12-04 22:06:18',
   },
   {
     id: 'task-007',
@@ -3417,6 +3497,8 @@ export const qcTasks: QcTask[] = [
     triggerTime: '2026-12-06 08:30:00',
     highCount: 0,
     issueCount: 0,
+    cancelReason: '模型调用失败：上游服务返回异常',
+    failureReasonCode: 'model_error',
   },
   {
     id: 'task-010',
@@ -3472,7 +3554,8 @@ export const qcTasks: QcTask[] = [
     triggerTime: '2026-12-07 16:42:48',
     highCount: 0,
     issueCount: 0,
-    cancelReason: 'AI质控服务响应超时',
+    cancelReason: '服务超时：智能质控服务响应超过 10 秒',
+    failureReasonCode: 'timeout',
   },
   {
     id: 'task-014',
@@ -3900,8 +3983,15 @@ function buildRuleFeedbackRecord(spec: {
   const issue = qcIssues.find((item) => item.id === spec.issueId)
   const patient = patientVisits.find((item) => item.lsh === issue?.lsh)
   const doctor = users.find((item) => item.id === spec.doctorId)
+  const round =
+    spec.roundNo != null
+      ? rectificationMessages.find(
+          (item) => item.lsh === issue?.lsh && item.roundNo === spec.roundNo,
+        )
+      : undefined
   return {
     id: spec.id,
+    appealId: `appeal-${spec.id}`,
     time: spec.time,
     source: spec.source,
     doctorId: spec.doctorId,
@@ -3915,6 +4005,7 @@ function buildRuleFeedbackRecord(spec: {
     original: issue?.original ?? '-',
     aiExplanation: issue?.aiExplanation ?? '-',
     reason: spec.reason,
+    roundId: round?.roundId,
     roundNo: spec.roundNo,
     reviewNote: spec.reviewNote,
     processed: Boolean(spec.reviewNote),
@@ -4051,12 +4142,12 @@ export const templates: TemplateItem[] = [
   },
 ]
 
-export const rules: QcRule[] = ruleCatalog as QcRule[]
+export const rules: QcRule[] = scoringRules
 
 export const scheduledTasks: ScheduledTask[] = [
   {
     id: 'schedule-001',
-    name: '住院病历每日AI质控',
+    name: '住院病历每日智能质控',
     type: '住院质控',
     repeat: 'daily',
     time: '09:00',
@@ -4072,7 +4163,7 @@ export const scheduledTasks: ScheduledTask[] = [
   },
   {
     id: 'schedule-002',
-    name: '门诊病历每周AI质控',
+    name: '门诊病历每周智能质控',
     type: '门诊质控',
     repeat: 'weekly',
     weekDays: [3, 7],
@@ -4089,7 +4180,7 @@ export const scheduledTasks: ScheduledTask[] = [
   },
   {
     id: 'schedule-003',
-    name: '住院病历月度AI质控',
+    name: '住院病历月度智能质控',
     type: '住院质控',
     repeat: 'monthly',
     monthDay: 1,
@@ -4113,7 +4204,7 @@ export const scheduledRuns: ScheduledRun[] = [
   {
     id: 'scheduled-run-001',
     scheduleId: 'schedule-001',
-    scheduleName: '住院病历每日AI质控',
+    scheduleName: '住院病历每日智能质控',
     runName: '住院质控批次 · 2026-12-09 09:00',
     qcType: '住院质控',
     scheduledAt: '2026-12-09 09:00',
@@ -4168,13 +4259,15 @@ export const scheduledRuns: ScheduledRun[] = [
         status: 'failed',
         highCount: 0,
         issueCount: 0,
+        cancelReason: '模型调用失败：上游服务返回异常',
+        failureReasonCode: 'model_error',
       },
     ],
   },
   {
     id: 'scheduled-run-002',
     scheduleId: 'schedule-002',
-    scheduleName: '门诊病历每周AI质控',
+    scheduleName: '门诊病历每周智能质控',
     runName: '门诊质控批次 · 2026-12-06 18:00',
     qcType: '门诊质控',
     scheduledAt: '2026-12-06 18:00',
@@ -4225,7 +4318,7 @@ export const scheduledRuns: ScheduledRun[] = [
   {
     id: 'scheduled-run-003',
     scheduleId: 'schedule-001',
-    scheduleName: '住院病历每日AI质控',
+    scheduleName: '住院病历每日智能质控',
     runName: '住院质控批次 · 2026-12-07 09:00',
     qcType: '住院质控',
     scheduledAt: '2026-12-07 09:00',
@@ -4264,7 +4357,7 @@ export const scheduledRuns: ScheduledRun[] = [
   {
     id: 'scheduled-run-004',
     scheduleId: 'schedule-002',
-    scheduleName: '门诊病历每周AI质控',
+    scheduleName: '门诊病历每周智能质控',
     runName: '门诊质控批次 · 2026-12-02 18:00',
     qcType: '门诊质控',
     scheduledAt: '2026-12-02 18:00',
@@ -4286,6 +4379,8 @@ export const scheduledRuns: ScheduledRun[] = [
         status: 'failed',
         highCount: 0,
         issueCount: 0,
+        cancelReason: '病历数据未同步：院方视图返回为空',
+        failureReasonCode: 'data_unsynced',
       },
       {
         id: 'scheduled-record-011',
@@ -4296,6 +4391,8 @@ export const scheduledRuns: ScheduledRun[] = [
         status: 'failed',
         highCount: 0,
         issueCount: 0,
+        cancelReason: '病历数据未同步：院方视图返回为空',
+        failureReasonCode: 'data_unsynced',
       },
       {
         id: 'scheduled-record-012',
@@ -4306,13 +4403,15 @@ export const scheduledRuns: ScheduledRun[] = [
         status: 'failed',
         highCount: 0,
         issueCount: 0,
+        cancelReason: '病历数据未同步：院方视图返回为空',
+        failureReasonCode: 'data_unsynced',
       },
     ],
   },
   {
     id: 'scheduled-run-005',
     scheduleId: 'schedule-001',
-    scheduleName: '住院病历每日AI质控',
+    scheduleName: '住院病历每日智能质控',
     runName: '住院质控批次 · 2026-12-08 09:00',
     qcType: '住院质控',
     scheduledAt: '2026-12-08 09:00',
@@ -4379,7 +4478,7 @@ export const scheduledRuns: ScheduledRun[] = [
   {
     id: 'scheduled-run-006',
     scheduleId: 'schedule-003',
-    scheduleName: '住院病历月度AI质控',
+    scheduleName: '住院病历月度智能质控',
     runName: '住院质控批次 · 2026-12-01 08:30',
     qcType: '住院质控',
     scheduledAt: '2026-12-01 08:30',
@@ -4544,7 +4643,7 @@ export const auditLogs: AuditLogRow[] = [
     time: '2026-12-06 10:28:16',
     operator: '李舒然',
     role: '住院医师',
-    module: 'AI质控',
+    module: '智能质控',
     action: '发起质控',
     object: 'ZY20261206001',
     result: '成功',
@@ -4657,7 +4756,7 @@ export const roleRows: RoleRow[] = [
     roleNo: 'R04',
     name: '病历质检员',
     scope: '质控管理工作台',
-    description: '负责门诊/住院质控处理、定时批量任务和自主质控任务，不访问总览、规则与系统管理。',
+    description: '负责门诊/住院质控处理和批量质控任务，不访问总览、规则与系统管理。',
     userCount: 6,
     status: '启用',
   },
@@ -4818,20 +4917,10 @@ export const menuPermissionRows: MenuPermissionRow[] = [
     id: 'perm-scheduled',
     workbench: 'management',
     module: '质控管理工作台',
-    menu: '定时批量质控',
+    menu: '批量质控',
     path: '/qc/scheduled-tasks',
     viewKey: 'qc.scheduled.view',
     operateKey: 'qc.scheduled.operate',
-    roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
-  },
-  {
-    id: 'perm-auto-tasks',
-    workbench: 'management',
-    module: '质控管理工作台',
-    menu: '自主质控任务',
-    path: '/qc/tasks',
-    viewKey: 'qc.tasks.view',
-    operateKey: 'qc.tasks.operate',
     roles: { qc_director: 'operate', medical_record_qc: 'operate', system_admin: 'view' },
   },
   {

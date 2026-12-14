@@ -28,6 +28,7 @@ import {
 import { readScenario } from '../mocks/scenarios'
 import type {
   AuthSession,
+  CreateRuleInput,
   DocumentNode,
   OverviewDashboardData,
   OverviewData,
@@ -44,15 +45,25 @@ import type {
   RoleRow,
   RoleScope,
   RuleFeedbackRecord,
+  RuleMatchChange,
+  RuleMatchResult,
+  RuleScoreMode,
   ScheduledRun,
   ScheduledRunRecord,
   ScheduledTask,
   SystemUserRow,
   TemplateItem,
+  UpdateRuleInput,
 } from '../types'
 import { ApiError, simulate } from './apiClient'
 import { authService } from './authService'
 import { formatDateTime } from './dateTime'
+import { matchRule } from './ruleMatching'
+import {
+  calculateQcScore,
+  decorateIssueDeductions,
+  isRuleScoreConfigured,
+} from './ruleScoring'
 
 interface PatientOverride {
   submitStatus?: PatientVisit['submitStatus']
@@ -66,6 +77,11 @@ interface PatientOverride {
   highCount?: number
   reviewCount?: number
   latestQcTime?: string
+  qcResultSource?: PatientVisit['qcResultSource']
+  qcResultTaskId?: string
+  qcResultVersion?: number
+  qcResultAt?: string
+  clearQcResult?: boolean
   archiveTime?: string
   archiveOperator?: string
   unlockReason?: string
@@ -86,6 +102,147 @@ const SCHEDULED_TASK_OVERRIDE_KEY = 'qc_mock_scheduled_tasks_v1'
 const SCHEDULED_RUN_CREATED_KEY = 'qc_mock_scheduled_runs_created_v1'
 const SCHEDULED_RUN_OVERRIDE_KEY = 'qc_mock_scheduled_run_overrides_v1'
 const SCHEDULED_RUN_RECORD_OVERRIDE_KEY = 'qc_mock_scheduled_run_record_overrides_v1'
+const DOCTOR_QC_RESULT_KEY = 'qc_mock_doctor_qc_results_v1'
+export const RULE_CATALOG_STORAGE_KEY = 'qc_rule_catalog_v2'
+
+function readRuleCatalog(): QcRule[] {
+  try {
+    const stored = localStorage.getItem(RULE_CATALOG_STORAGE_KEY)
+    if (!stored) return rules.map((rule) => ({ ...rule }))
+    const parsed = JSON.parse(stored) as QcRule[]
+    return Array.isArray(parsed) && parsed.length > 0
+      ? parsed
+      : rules.map((rule) => ({ ...rule }))
+  } catch {
+    return rules.map((rule) => ({ ...rule }))
+  }
+}
+
+function writeRuleCatalog(nextRules: QcRule[]) {
+  localStorage.setItem(RULE_CATALOG_STORAGE_KEY, JSON.stringify(nextRules))
+}
+
+function nextManualRuleCode(existing: QcRule[]) {
+  const max = existing.reduce((current, rule) => {
+    const match = rule.ruleCode.match(/^RULE-(\d+)$/)
+    return match ? Math.max(current, Number(match[1])) : current
+  }, 0)
+  return `RULE-${String(max + 1).padStart(6, '0')}`
+}
+
+function applyRuleMatchChanges(
+  existingRules: QcRule[],
+  changes: Record<string, RuleMatchChange>,
+  changedAt: string,
+  operator: string,
+) {
+  const nextRules = existingRules.map((rule) => ({ ...rule }))
+  const deletedRuleCodes = new Set<string>()
+
+  Object.entries(changes).forEach(([ruleId, change]) => {
+    const index = nextRules.findIndex((rule) => rule.id === ruleId)
+    if (index < 0) return
+    const current = nextRules[index]
+    if (current.deletedAt) return
+
+    if (change.deleted) {
+      deletedRuleCodes.add(current.ruleCode)
+      nextRules[index] = {
+        ...current,
+        enabled: false,
+        deletedAt: changedAt,
+        deletedBy: operator,
+      }
+      return
+    }
+
+    nextRules[index] = {
+      ...current,
+      enabled: change.enabled && isRuleScoreConfigured(current),
+    }
+  })
+
+  return { nextRules, deletedRuleCodes }
+}
+
+function hasEffectiveRuleChanges(
+  existingRules: QcRule[],
+  changes: Record<string, RuleMatchChange>,
+) {
+  return Object.entries(changes).some(([ruleId, change]) => {
+    const rule = existingRules.find((item) => item.id === ruleId)
+    if (!rule || rule.deletedAt) return false
+    return Boolean(change.deleted) || change.enabled !== rule.enabled
+  })
+}
+
+function formatRuleScore(
+  mode: RuleScoreMode,
+  value?: number,
+  unit?: string,
+) {
+  if (mode === 'none') return '不计分'
+  if (mode === 'unset') return '待设置'
+  if (mode === 'per_unit') return `${value}/${unit}`
+  return String(value)
+}
+
+function validateRuleInput(input: CreateRuleInput, allowUnset = false) {
+  if (!input.ruleContent.trim()) {
+    throw new ApiError('VALIDATION', '请填写规则内容')
+  }
+  if (!input.module.trim()) throw new ApiError('VALIDATION', '请选择所属模块')
+  if (!input.recordType.trim()) {
+    throw new ApiError('VALIDATION', '请选择适用病历类型')
+  }
+  if (!input.sourceCategory.trim()) {
+    throw new ApiError('VALIDATION', '请选择或填写来源类型')
+  }
+  if (input.scoreMode === 'unset' && !allowUnset) {
+    throw new ApiError('VALIDATION', '请选择计分方式')
+  }
+  if (
+    (input.scoreMode === 'fixed' || input.scoreMode === 'per_unit') &&
+    (!input.scoreValue || input.scoreValue <= 0)
+  ) {
+    throw new ApiError('VALIDATION', '请填写大于 0 的扣分值')
+  }
+  if (input.scoreMode === 'per_unit' && !input.scoreUnit) {
+    throw new ApiError('VALIDATION', '请选择计分单位')
+  }
+}
+
+interface DoctorQcResultSnapshot {
+  lsh: string
+  taskId: string
+  recordVersion: number
+  score?: number
+  highCount: number
+  reviewCount: number
+  latestQcTime: string
+  savedAt: string
+}
+
+export interface RecordContextSnapshot {
+  patient: PatientVisit
+  documents: DocumentNode[]
+  issues: QcIssue[]
+  rounds: RectificationMessage[]
+  rules: QcRule[]
+  messages: RectificationMessage[]
+  prefetchedAt: number
+}
+
+const RECORD_CONTEXT_TTL_MS = 60_000
+const recordContextCache = new Map<
+  string,
+  { createdAt: number; value: Promise<RecordContextSnapshot> }
+>()
+
+function invalidateRecordContext(lsh: string) {
+  recordContextCache.delete(lsh)
+}
+
 function writeSystemUserOverrides(overrides: Record<string, SystemUserOverride>) {
   localStorage.setItem(SYSTEM_USER_OVERRIDE_KEY, JSON.stringify(overrides))
 }
@@ -112,31 +269,36 @@ function writePatientOverride(lsh: string, patch: PatientOverride) {
   localStorage.setItem(PATIENT_OVERRIDE_KEY, JSON.stringify(current))
 }
 
+function readDoctorQcResults(): Record<string, DoctorQcResultSnapshot> {
+  try {
+    return JSON.parse(localStorage.getItem(DOCTOR_QC_RESULT_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+function writeDoctorQcResult(snapshot: DoctorQcResultSnapshot) {
+  const current = readDoctorQcResults()
+  current[snapshot.lsh] = snapshot
+  localStorage.setItem(DOCTOR_QC_RESULT_KEY, JSON.stringify(current))
+}
+
 function applyPatientOverride(patient: PatientVisit): PatientVisit {
   const storedOverride = readPatientOverrides()[patient.lsh] ?? {}
-  const override =
-    storedOverride.score != null && storedOverride.score >= 100
-      ? (() => {
-          const seed = Array.from(patient.lsh).reduce(
-            (sum, char) => sum + char.charCodeAt(0),
-            0,
-          )
-          const highCount = (seed % 3) + 1
-          const reviewCount = seed % 2
-          return {
-            ...storedOverride,
-            score: 100 - highCount * 5 - reviewCount * 2,
-            highCount,
-            reviewCount,
-          }
-        })()
-      : storedOverride
+  const override = storedOverride
   const merged = { ...patient, ...override }
+  if (override.clearQcResult) {
+    merged.score = undefined
+    merged.highCount = 0
+    merged.reviewCount = 0
+    merged.latestQcTime = undefined
+    merged.qcResultSource = undefined
+    merged.qcResultTaskId = undefined
+    merged.qcResultVersion = undefined
+    merged.qcResultAt = undefined
+  }
   if (merged.submissionVersion == null) {
     merged.submissionVersion = 1
-  }
-  if (merged.score != null && merged.score >= 100) {
-    merged.score = 99
   }
   if (merged.submitStatus === 'submitted' && !merged.submitTime) {
     merged.submitTime = merged.visitTime
@@ -173,14 +335,17 @@ function applyIssueOverrides(issues: QcIssue[]): QcIssue[] {
   } catch {
     notes = {}
   }
-  return issues.map((issue) =>
-    statuses[issue.id]
-      ? {
-          ...issue,
-          status: statuses[issue.id],
-          falsePositiveReason: notes[issue.id] ?? issue.falsePositiveReason,
-        }
-      : issue,
+  return decorateIssueDeductions(
+    issues.map((issue) =>
+      statuses[issue.id]
+        ? {
+            ...issue,
+            status: statuses[issue.id],
+            falsePositiveReason: notes[issue.id] ?? issue.falsePositiveReason,
+          }
+        : issue,
+    ),
+    readRuleCatalog(),
   )
 }
 
@@ -228,6 +393,7 @@ function appendRuleFeedback(
   source: RuleFeedbackRecord['source'],
   session: AuthSession,
   roundNo?: number,
+  roundId?: string,
 ) {
   const trimmedReason = reason.trim()
   if (!trimmedReason) return
@@ -246,6 +412,7 @@ function appendRuleFeedback(
   const patient = patientVisits.find((item) => item.lsh === issue.lsh)
   const record: RuleFeedbackRecord = {
     id: `rule-feedback-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+    appealId: `appeal-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
     time: formatDateTime(),
     source,
     doctorId: session.user.id,
@@ -259,6 +426,7 @@ function appendRuleFeedback(
     original: issue.original,
     aiExplanation: issue.aiExplanation,
     reason: trimmedReason,
+    roundId,
     roundNo,
     processed: false,
   }
@@ -297,7 +465,10 @@ function normalizeRectificationMessage(
     return { ...message, status: '复核通过', reviewResult: '复核通过' }
   }
   if (legacyStatus === '复核退回') {
-    return { ...message, status: '已整改待复核', reviewResult: '退回整改' }
+    return { ...message, status: '已退回', reviewResult: '退回整改' }
+  }
+  if (message.reviewResult === '退回整改' && legacyStatus !== '已退回') {
+    return { ...message, status: '已退回' }
   }
   return message
 }
@@ -324,6 +495,7 @@ function nextRoundNo(messages: RectificationMessage[], lsh: string) {
 function createRound(
   source: {
     lsh: string
+    caseId?: string
     patientName: string
     doctorId: string
     doctorNo: string
@@ -332,6 +504,7 @@ function createRound(
     issueIds: string[]
     markedIssueIds: string[]
     sourceRoundId?: string
+    feedbackTime?: string
   },
   existing: RectificationMessage[],
 ): RectificationMessage {
@@ -340,10 +513,11 @@ function createRound(
     id: `msg-${source.lsh}-${roundNo}-${Date.now()}`,
     roundId: `round-${source.lsh}-${roundNo}`,
     roundNo,
+    caseId: source.caseId,
     lsh: source.lsh,
     patientName: source.patientName,
     note: source.note,
-    feedbackTime: nowText(),
+    feedbackTime: source.feedbackTime ?? nowText(),
     doctorId: source.doctorId,
     doctorNo: source.doctorNo,
     doctorName: source.doctorName,
@@ -444,44 +618,16 @@ function writeCreatedTask(task: QcTask) {
   localStorage.setItem(TASK_CREATED_KEY, JSON.stringify(next.slice(0, 80)))
 }
 
-function removeLegacyPerfectScoreTasks() {
-  const created = readCreatedTasks()
-  const legacy = created.filter(
-    (task) =>
-      task.status === 'done' && task.score === 100 && task.issueCount === 0,
-  )
-  if (legacy.length === 0) return
-
-  const legacyIds = new Set(legacy.map((task) => task.id))
-  const legacyLshs = new Set(legacy.map((task) => task.lsh))
-  localStorage.setItem(
-    TASK_CREATED_KEY,
-    JSON.stringify(created.filter((task) => !legacyIds.has(task.id))),
-  )
-
-  const taskOverrides = readTaskOverrides()
-  legacyIds.forEach((id) => delete taskOverrides[id])
-  localStorage.setItem(TASK_OVERRIDE_KEY, JSON.stringify(taskOverrides))
-
-  const patientOverrides = readPatientOverrides()
-  legacyLshs.forEach((lsh) => {
-    if (patientOverrides[lsh]?.score === 100) delete patientOverrides[lsh]
-  })
-  localStorage.setItem(PATIENT_OVERRIDE_KEY, JSON.stringify(patientOverrides))
-}
-
 function applyTaskOverrides(tasks: QcTask[]) {
-  removeLegacyPerfectScoreTasks()
   const overrides = readTaskOverrides()
   const knownIds = new Set(tasks.map((task) => task.id))
   const merged = [
     ...tasks,
     ...readCreatedTasks().filter((task) => !knownIds.has(task.id)),
   ]
-  return merged.map((task) => {
-    const next = overrides[task.id] ? { ...task, ...overrides[task.id] } : task
-    return next.score != null && next.score >= 100 ? { ...next, score: 99 } : next
-  })
+  return merged.map((task) =>
+    overrides[task.id] ? { ...task, ...overrides[task.id] } : task,
+  )
 }
 
 function readScheduledTaskOverrides(): Record<string, ScheduledTask> {
@@ -617,6 +763,35 @@ function cancelOpenTasksForPatient(lsh: string) {
   })
 }
 
+function latestDoctorQcResultForVersion(
+  lsh: string,
+  recordVersion: number,
+): DoctorQcResultSnapshot | null {
+  const snapshot = readDoctorQcResults()[lsh]
+  if (snapshot && snapshot.recordVersion === recordVersion) return snapshot
+  const task = applyTaskOverrides(qcTasks)
+    .filter(
+      (item) =>
+        item.lsh === lsh &&
+        item.triggerType === 'doctor' &&
+        item.status === 'done' &&
+        item.score != null &&
+        (item.recordVersion == null || item.recordVersion === recordVersion),
+    )
+    .sort((a, b) => b.triggerTime.localeCompare(a.triggerTime))[0]
+  if (!task || task.score == null) return null
+  return {
+    lsh,
+    taskId: task.id,
+    recordVersion: task.recordVersion ?? recordVersion,
+    score: task.score,
+    highCount: task.highCount,
+    reviewCount: Math.max(0, task.issueCount - task.highCount),
+    latestQcTime: task.triggerTime,
+    savedAt: task.triggerTime,
+  }
+}
+
 function notifyQcDataChanged() {
   window.dispatchEvent(new Event('qc:tasks-changed'))
   window.dispatchEvent(new Event('qc:patients-changed'))
@@ -655,10 +830,11 @@ function computeQcRunResult(lsh: string, patient: PatientVisit): QcRunResult & {
     writeCreatedIssues(lsh, issues)
     qcIssues.push(...issues)
   }
+  const currentRules = readRuleCatalog()
+  issues = decorateIssueDeductions(issues, currentRules, true)
   const high = issues.filter((issue) => issue.severity === 'high').length
   const review = issues.filter((issue) => issue.severity === 'review').length
-  const score =
-    Math.max(60, Math.min(99, 100 - high * 5 - review * 2))
+  const score = calculateQcScore(issues, currentRules)
   return { issues, score, high, review, latestQcTime: formatDateTime() }
 }
 
@@ -693,6 +869,7 @@ function beginQcTask(
   completion: Promise<QcRunResult>
 } {
   const session = requireSession()
+  const scenario = readScenario()
   const isManagementTask = triggerType === 'realtime_batch'
   const patient = patientVisits.find((item) => item.lsh === lsh)
   if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
@@ -741,8 +918,9 @@ function beginQcTask(
   }
   writeCreatedTask(task)
   writePatientOverride(lsh, { qcStatus: 'queued' })
+  invalidateRecordContext(lsh)
   appendAudit(
-    isManagementTask ? '创建管理端AI质控任务' : '创建医生AI质控任务',
+    isManagementTask ? '创建管理端智能质控任务' : '创建医生智能质控任务',
     task.id,
     session.user.name,
     session.user.roleName,
@@ -775,20 +953,32 @@ function beginQcTask(
           return
         }
         const result = computeQcRunResult(lsh, current)
+        if (!isManagementTask) {
+          writeDoctorQcResult({
+            lsh,
+            taskId: task.id,
+            recordVersion: task.recordVersion ?? current.submissionVersion ?? 1,
+            score: result.score,
+            highCount: result.high,
+            reviewCount: result.review,
+            latestQcTime: result.latestQcTime,
+            savedAt: formatDateTime(),
+          })
+        }
         writePatientOverride(lsh, {
           qcStatus: 'done',
           score: result.score,
           latestQcTime: result.latestQcTime,
           highCount: result.high,
           reviewCount: result.review,
+          clearQcResult: false,
+          qcResultSource: isManagementTask ? 'management' : 'doctor',
+          qcResultTaskId: task.id,
+          qcResultVersion: task.recordVersion ?? current.submissionVersion ?? 1,
+          qcResultAt: result.latestQcTime,
           archiveSource: 'direct',
           processStatus:
-            current.submitStatus === 'submitted' &&
-            !['已处理待整改', '已整改待复核', '已申诉待复核'].includes(
-              current.processStatus,
-            )
-              ? '待处理'
-              : current.processStatus,
+            current.submitStatus === 'submitted' ? '待处理' : current.processStatus,
         })
         writeTaskOverride(task.id, {
           status: 'done',
@@ -796,11 +986,12 @@ function beginQcTask(
           highCount: result.high,
           issueCount: result.issues.length,
         })
-        appendAudit('完成AI质控', lsh, session.user.name, session.user.roleName)
+        invalidateRecordContext(lsh)
+        appendAudit('完成智能质控', lsh, session.user.name, session.user.roleName)
         notifyQcDataChanged()
         resolve(result)
-      }, 1200)
-    }, 350)
+      }, Math.max(0, scenario.qcRunningMs))
+    }, Math.max(0, scenario.qcQueuedMs))
   })
 
   return { task, completion }
@@ -1030,6 +1221,42 @@ export const dataService = {
     })
   },
 
+  getRecordContext(lsh: string): Promise<RecordContextSnapshot> {
+    const cached = recordContextCache.get(lsh)
+    if (cached && Date.now() - cached.createdAt < RECORD_CONTEXT_TTL_MS) {
+      return cached.value
+    }
+    const value = Promise.all([
+      this.getPatient(lsh),
+      this.getDocuments(lsh),
+      this.getIssues(lsh),
+      this.listPatientRounds(lsh),
+      this.listRules(),
+      this.listMessages(),
+    ]).then(
+      ([patient, documents, issues, rounds, rules, messages]) => ({
+        patient,
+        documents,
+        issues,
+        rounds,
+        rules,
+        messages,
+        prefetchedAt: Date.now(),
+      }),
+    )
+    recordContextCache.set(lsh, { createdAt: Date.now(), value })
+    value.catch(() => recordContextCache.delete(lsh))
+    return value
+  },
+
+  prefetchRecordContext(lsh: string): Promise<RecordContextSnapshot> {
+    return this.getRecordContext(lsh)
+  },
+
+  invalidateRecordContext(lsh: string) {
+    invalidateRecordContext(lsh)
+  },
+
   async getDocuments(lsh: string): Promise<DocumentNode[]> {
     const session = requireSession()
     return simulate(() => {
@@ -1050,10 +1277,10 @@ export const dataService = {
       if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
       const current = applyPatientOverride(patient)
       assertPatientScope(session, current)
+      if (current.qcStatus !== 'done') return []
       const matched = applyIssueOverrides(qcIssues.filter((issue) => issue.lsh === lsh))
       if (
         matched.length > 0 ||
-        current.qcStatus !== 'done' ||
         ((current.highCount ?? 0) === 0 && (current.reviewCount ?? 0) === 0)
       ) {
         return matched
@@ -1145,14 +1372,17 @@ export const dataService = {
           latestQcTime,
           highCount: high,
           reviewCount: review,
+          clearQcResult: false,
+          qcResultSource: 'management',
+          qcResultTaskId: `direct-${lsh}`,
+          qcResultVersion: current.submissionVersion ?? 1,
+          qcResultAt: latestQcTime,
           archiveSource: 'direct',
           processStatus:
-            current.submitStatus === 'submitted' &&
-            !['已处理待整改', '已整改待复核', '已申诉待复核'].includes(current.processStatus)
-              ? '待处理'
-              : current.processStatus,
+            current.submitStatus === 'submitted' ? '待处理' : current.processStatus,
         })
-        appendAudit('完成AI质控', lsh, session.user.name, session.user.roleName)
+        invalidateRecordContext(lsh)
+        appendAudit('完成智能质控', lsh, session.user.name, session.user.roleName)
         return { issues: result.issues, score, latestQcTime }
       },
       { latencyMs: 1200, failMode: 'timeout' },
@@ -1172,6 +1402,7 @@ export const dataService = {
         qcStatus: 'cancelled',
         processStatus: '已提交待质控',
       })
+      invalidateRecordContext(lsh)
       const task = applyTaskOverrides(qcTasks).find(
         (item) =>
           item.lsh === lsh &&
@@ -1185,7 +1416,7 @@ export const dataService = {
           cancelledAt: formatDateTime(),
         })
       }
-      appendAudit('取消AI质控', lsh, session.user.name, session.user.roleName)
+      appendAudit('取消智能质控', lsh, session.user.name, session.user.roleName)
       notifyQcDataChanged()
       return applyPatientOverride(patient)
     })
@@ -1199,6 +1430,8 @@ export const dataService = {
   ): Promise<void> {
     const session = requireSession()
     await simulate(() => {
+      const currentIssue = qcIssues.find((item) => item.id === issueId)
+      if (currentIssue) invalidateRecordContext(currentIssue.lsh)
       const statuses = readIssueStatuses()
       statuses[issueId] = status
       localStorage.setItem(ISSUE_STATUS_KEY, JSON.stringify(statuses))
@@ -1224,6 +1457,7 @@ export const dataService = {
             round ? '整改申诉' : '自主质控',
             session,
             round?.roundNo,
+            round?.roundId,
           )
         }
       }
@@ -1233,6 +1467,8 @@ export const dataService = {
   async reportFalsePositive(issueId: string, reason: string): Promise<void> {
     const session = requireSession()
     await simulate(() => {
+      const currentIssue = qcIssues.find((item) => item.id === issueId)
+      if (currentIssue) invalidateRecordContext(currentIssue.lsh)
       const statuses = readIssueStatuses()
       statuses[issueId] = 'appealed'
       localStorage.setItem(ISSUE_STATUS_KEY, JSON.stringify(statuses))
@@ -1315,6 +1551,7 @@ export const dataService = {
           status: 'queued',
           cancelReason: undefined,
           cancelReasonCode: undefined,
+          failureReasonCode: undefined,
           cancelledAt: undefined,
         }
         writePatientOverride(task.lsh, { qcStatus: 'queued' })
@@ -1437,6 +1674,7 @@ export const dataService = {
       const message = createRound(
         {
           lsh,
+          caseId: `case-${lsh}`,
           patientName: patient.name,
           doctorId: patient.doctorId,
           doctorNo: '',
@@ -1448,7 +1686,7 @@ export const dataService = {
         messages,
       )
       writeMessageOverride(message.id, message)
-      writePatientOverride(lsh, { processStatus: '已处理待整改' })
+      invalidateRecordContext(lsh)
       appendAudit('发起整改', message.roundId, session.user.name, session.user.roleName)
       notifyQcDataChanged()
       return message
@@ -1493,12 +1731,7 @@ export const dataService = {
         ),
       }
       writeMessageOverride(message.id, patch)
-      writePatientOverride(message.lsh, {
-        processStatus:
-          status === '已申诉待复核' || status === '已整改待复核'
-            ? status
-            : '已处理待整改',
-      })
+      invalidateRecordContext(message.lsh)
       issueActions
         .filter((action) => action.action === 'appealed' && action.reason?.trim())
         .forEach((action) => {
@@ -1510,6 +1743,7 @@ export const dataService = {
               '整改申诉',
               session,
               message.roundNo,
+              message.roundId,
             )
           }
         })
@@ -1534,14 +1768,18 @@ export const dataService = {
       if (!['已整改待复核', '已申诉待复核'].includes(message.status)) {
         throw new ApiError('STATE_INVALID', '当前整改轮次不可复核')
       }
+      const reviewedAt = nowText()
       const patch = {
-        status: action === '复核通过' ? ('复核通过' as const) : message.status,
+        status: action === '复核通过' ? ('复核通过' as const) : ('已退回' as const),
         reviewResult: action,
-        reviewTime: nowText(),
+        reviewTime: reviewedAt,
+        reviewerId: session.user.id,
         reviewer: session.user.name,
         reviewNote: note.trim() || (action === '复核通过' ? '复核通过' : '退回整改'),
+        closedAt: reviewedAt,
       }
       writeMessageOverride(message.id, patch)
+      invalidateRecordContext(message.lsh)
       if (action === '退回整改') {
         const messages = applyMessageOverrides(rectificationMessages).map((item) =>
           item.id === message.id ? { ...item, ...patch } : item,
@@ -1549,6 +1787,7 @@ export const dataService = {
         const next = createRound(
           {
             lsh: message.lsh,
+            caseId: message.caseId ?? `case-${message.lsh}`,
             patientName: message.patientName,
             doctorId: message.doctorId,
             doctorNo: message.doctorNo,
@@ -1558,24 +1797,31 @@ export const dataService = {
             issueIds: message.issueIds ?? [],
             markedIssueIds,
             sourceRoundId: message.roundId,
+            feedbackTime: reviewedAt,
           },
           messages,
         )
         writeMessageOverride(next.id, next)
-        writePatientOverride(message.lsh, { processStatus: '已处理待整改' })
       } else {
         writePatientOverride(message.lsh, {
           processStatus: '待处理',
           archiveSource: 'review_passed',
         })
       }
-      if (message.lsh && note.trim()) {
+      if (message.lsh) {
         writeRuleFeedback(
           readRuleFeedback().map((record) =>
-            record.lsh === message.lsh &&
             record.source === '整改申诉' &&
-            record.roundNo === message.roundNo
-              ? { ...record, reviewNote: note.trim() }
+            (record.roundId === message.roundId ||
+              (record.lsh === message.lsh && record.roundNo === message.roundNo))
+              ? {
+                  ...record,
+                  reviewNote: patch.reviewNote,
+                  reviewResult: action,
+                  reviewerId: session.user.id,
+                  reviewer: session.user.name,
+                  reviewedAt,
+                }
               : record,
           ),
         )
@@ -1817,6 +2063,270 @@ export const dataService = {
     return simulate(() => rules.map((rule) => ({ ...rule })))
   },
 
+  async checkCreateRule(input: CreateRuleInput): Promise<RuleMatchResult> {
+    requireSession()
+    return simulate(() => {
+      validateRuleInput(input)
+      return matchRule(
+        {
+          dimension: input.ruleContent,
+          module: input.module,
+          recordType: input.recordType,
+        },
+        readRuleCatalog(),
+      )
+    })
+  },
+
+  async createRule(
+    input: CreateRuleInput,
+    changes: Record<string, RuleMatchChange> = {},
+  ): Promise<QcRule> {
+    const session = requireSession()
+    return simulate(() => {
+      validateRuleInput(input)
+      const ruleContent = input.ruleContent.trim()
+      const baseRules = readRuleCatalog()
+      const changedAt = formatDateTime()
+      const { nextRules: existingRules, deletedRuleCodes } =
+        applyRuleMatchChanges(baseRules, changes, changedAt, session.user.name)
+
+      const ruleCode = nextManualRuleCode(existingRules)
+      const rule: QcRule = {
+        id: `rule-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+        source: '手工创建',
+        sourceCategory: input.sourceCategory.trim() || '手工创建',
+        sourceFile: '手工创建',
+        importedAt: formatDateTime(),
+        ruleCode,
+        dimension: ruleContent,
+        module: input.module,
+        recordType: input.recordType,
+        businessEvent: '',
+        score: formatRuleScore(
+          input.scoreMode,
+          input.scoreValue,
+          input.scoreUnit,
+        ),
+        scoreMode: input.scoreMode,
+        scoreValue: input.scoreValue,
+        scoreUnit: input.scoreUnit,
+        executor: '人工录入',
+        enabled:
+          input.enabled &&
+          (input.scoreMode === 'none' ||
+            ((input.scoreMode === 'fixed' ||
+              input.scoreMode === 'per_unit') &&
+              Boolean(input.scoreValue && input.scoreValue > 0))),
+        version: 1,
+        history: [],
+      }
+      writeRuleCatalog([rule, ...existingRules])
+      appendAudit('新增规则', rule.ruleCode, session.user.name, session.user.roleName)
+      deletedRuleCodes.forEach((ruleCode) => {
+        appendAudit(
+          '删除规则',
+          ruleCode,
+          session.user.name,
+          session.user.roleName,
+        )
+      })
+      return rule
+    })
+  },
+
+  async updateRule(ruleId: string, input: UpdateRuleInput): Promise<QcRule> {
+    const session = requireSession()
+    return simulate(() => {
+      validateRuleInput(input, true)
+      const existingRules = readRuleCatalog()
+      const index = existingRules.findIndex((rule) => rule.id === ruleId)
+      if (index < 0) throw new ApiError('NOT_FOUND', '规则不存在')
+      const match = matchRule(
+        {
+          dimension: input.ruleContent,
+          module: input.module,
+          recordType: input.recordType,
+        },
+        existingRules,
+        ruleId,
+      )
+      if (match.status !== 'new') {
+        throw new ApiError(
+          'RULE_CONFLICT',
+          `修改后的规则与已有规则 ${match.rules
+            .map((rule) => rule.ruleCode)
+            .join('、')} ${match.status === 'duplicate' ? '重复' : '冲突'}，请调整规则内容后再保存`,
+        )
+      }
+      const previous = existingRules[index]
+      const updated: QcRule = {
+        ...previous,
+        dimension: input.ruleContent.trim(),
+        module: input.module,
+        recordType: input.recordType,
+        sourceCategory: input.sourceCategory.trim() || previous.sourceCategory,
+        score: formatRuleScore(
+          input.scoreMode,
+          input.scoreValue,
+          input.scoreUnit,
+        ),
+        scoreMode: input.scoreMode,
+        scoreValue: input.scoreValue,
+        scoreUnit: input.scoreUnit,
+        enabled:
+          input.scoreMode !== 'unset' &&
+          input.enabled &&
+          (input.scoreMode === 'none' ||
+            Boolean(input.scoreValue && input.scoreValue > 0)),
+        version: (previous.version ?? 1) + 1,
+        updatedAt: formatDateTime(),
+        history: [
+          ...(previous.history ?? []),
+          {
+            version: previous.version ?? 1,
+            ruleCode: previous.ruleCode,
+            ruleContent: previous.dimension,
+            sourceCategory: previous.sourceCategory,
+            sourceFile: previous.sourceFile,
+            module: previous.module,
+            recordType: previous.recordType,
+            score: previous.score,
+            importedAt: previous.importedAt,
+            operator: session.user.name,
+          },
+        ],
+      }
+      const nextRules = [...existingRules]
+      nextRules[index] = updated
+      writeRuleCatalog(nextRules)
+      appendAudit(
+        '编辑规则',
+        previous.ruleCode,
+        session.user.name,
+        session.user.roleName,
+      )
+      return updated
+    })
+  },
+
+  async deleteRule(ruleId: string): Promise<QcRule> {
+    const session = requireSession()
+    return simulate(() => {
+      const existingRules = readRuleCatalog()
+      const index = existingRules.findIndex((rule) => rule.id === ruleId)
+      if (index < 0) throw new ApiError('NOT_FOUND', '规则不存在')
+      const deleted: QcRule = {
+        ...existingRules[index],
+        enabled: false,
+        deletedAt: formatDateTime(),
+        deletedBy: session.user.name,
+      }
+      const nextRules = [...existingRules]
+      nextRules[index] = deleted
+      writeRuleCatalog(nextRules)
+      appendAudit(
+        '删除规则',
+        deleted.ruleCode,
+        session.user.name,
+        session.user.roleName,
+      )
+      return deleted
+    })
+  },
+
+  async commitRuleImport(
+    batches: Array<{
+      sourceCategory: string
+      sourceFile: string
+      candidates: QcRule[]
+    }>,
+    changes: Record<string, RuleMatchChange> = {},
+  ): Promise<QcRule[]> {
+    const session = requireSession()
+    return simulate(() => {
+      if (batches.some((batch) => !batch.sourceCategory.trim())) {
+        throw new ApiError('VALIDATION', '请选择或填写来源类型')
+      }
+      const importedAt = formatDateTime()
+      const baseRules = readRuleCatalog()
+      const candidateCount = batches.reduce(
+        (sum, batch) => sum + batch.candidates.length,
+        0,
+      )
+      if (
+        candidateCount === 0 &&
+        !hasEffectiveRuleChanges(baseRules, changes)
+      ) {
+        throw new ApiError('VALIDATION', '没有可保存的规则变更')
+      }
+      const { nextRules, deletedRuleCodes } = applyRuleMatchChanges(
+        baseRules,
+        changes,
+        importedAt,
+        session.user.name,
+      )
+      const imported: QcRule[] = []
+
+      batches.forEach((batch) => {
+        const source = batch.sourceFile.replace(
+          /\.(pdf|docx?|xlsx?|csv)$/i,
+          '',
+        )
+        batch.candidates.forEach((candidate) => {
+          const preferredCode = candidate.ruleCode.trim()
+          const ruleCode =
+            preferredCode &&
+            !nextRules.some((rule) => rule.ruleCode === preferredCode)
+              ? preferredCode
+              : nextManualRuleCode(nextRules)
+          const created: QcRule = {
+            ...candidate,
+            id: `rule-import-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+            ruleCode,
+            dimension: candidate.dimension.trim(),
+            source,
+            sourceCategory:
+              candidate.sourceCategory?.trim() || batch.sourceCategory.trim(),
+            sourceFile: batch.sourceFile,
+            importedAt,
+            updatedAt: undefined,
+            enabled: candidate.enabled && isRuleScoreConfigured(candidate),
+            version: 1,
+            history: [],
+            deletedAt: undefined,
+            deletedBy: undefined,
+          }
+          nextRules.unshift(created)
+          imported.push(created)
+        })
+      })
+
+      writeRuleCatalog(nextRules)
+      if (imported.length > 0) {
+        const fileNames = batches
+          .filter((batch) => batch.candidates.length > 0)
+          .map((batch) => batch.sourceFile)
+          .join('、')
+        appendAudit(
+          '导入规则',
+          `${fileNames}（${imported.length}条）`,
+          session.user.name,
+          session.user.roleName,
+        )
+      }
+      deletedRuleCodes.forEach((ruleCode) => {
+        appendAudit(
+          '删除规则',
+          ruleCode,
+          session.user.name,
+          session.user.roleName,
+        )
+      })
+      return imported
+    })
+  },
+
   async listRuleFeedback(): Promise<RuleFeedbackRecord[]> {
     requireSession()
     return simulate(() =>
@@ -1829,14 +2339,21 @@ export const dataService = {
     roundNo: number,
     reviewNote: string,
   ): Promise<void> {
-    requireSession()
+    const session = requireSession()
     await simulate(() => {
+      const reviewedAt = nowText()
       writeRuleFeedback(
         readRuleFeedback().map((record) =>
           record.lsh === lsh &&
           record.source === '整改申诉' &&
           record.roundNo === roundNo
-            ? { ...record, reviewNote: reviewNote.trim() }
+            ? {
+                ...record,
+                reviewNote: reviewNote.trim(),
+                reviewerId: session.user.id,
+                reviewer: session.user.name,
+                reviewedAt,
+              }
             : record,
         ),
       )
@@ -2039,6 +2556,7 @@ export const dataService = {
         if (current.archiveStatus === 'archived') {
           throw new ApiError('ARCHIVED', '病历已归档，不能保存')
         }
+        invalidateRecordContext(lsh)
         return { savedAt: formatDateTime() }
       },
       { failMode: 'conflict' },
@@ -2065,9 +2583,11 @@ export const dataService = {
         submitTime: nowText(),
         processStatus: '已提交待质控',
         qcStatus: 'not_run',
+        clearQcResult: true,
         archiveSource: undefined,
         submissionVersion: (current.submissionVersion ?? 1) + 1,
       })
+      invalidateRecordContext(lsh)
       appendAudit('电子签名并提交病历', lsh, session.user.name, '医生')
       notifyQcDataChanged()
       return applyPatientOverride(patient)
@@ -2104,20 +2624,52 @@ export const dataService = {
         throw new ApiError('REASON_REQUIRED', '请填写解锁原因')
       }
       cancelOpenTasksForPatient(lsh)
-      writePatientOverride(lsh, {
+      const recordVersion = current.submissionVersion ?? 1
+      const doctorResult =
+        latestDoctorQcResultForVersion(lsh, recordVersion) ??
+        (current.qcResultSource === 'doctor' &&
+        current.qcStatus === 'done' &&
+        current.score != null
+          ? {
+              lsh,
+              taskId: current.qcResultTaskId ?? `doctor-${lsh}`,
+              recordVersion: current.qcResultVersion ?? recordVersion,
+              score: current.score,
+              highCount: current.highCount,
+              reviewCount: current.reviewCount,
+              latestQcTime: current.latestQcTime ?? formatDateTime(),
+              savedAt: formatDateTime(),
+            }
+          : null)
+      const nextPatch: PatientOverride = {
         submitStatus: 'unsubmitted',
         processStatus: '编辑中/未提交',
-        submissionVersion: (current.submissionVersion ?? 1) + 1,
-        qcStatus:
-          current.qcStatus === 'queued' || current.qcStatus === 'running'
-            ? 'cancelled'
-            : current.qcStatus,
+        submissionVersion: recordVersion + 1,
         unlockReason: reason.trim(),
         unlockAt: formatDateTime(),
         unlockBy: session.user.name,
-      })
+      }
+      if (doctorResult) {
+        nextPatch.qcStatus = 'done'
+        nextPatch.clearQcResult = false
+        nextPatch.score = doctorResult.score
+        nextPatch.highCount = doctorResult.highCount
+        nextPatch.reviewCount = doctorResult.reviewCount
+        nextPatch.latestQcTime = doctorResult.latestQcTime
+        nextPatch.qcResultSource = 'doctor'
+        nextPatch.qcResultTaskId = doctorResult.taskId
+        nextPatch.qcResultVersion = doctorResult.recordVersion
+        nextPatch.qcResultAt = doctorResult.latestQcTime
+      } else {
+        nextPatch.qcStatus = 'not_run'
+        nextPatch.clearQcResult = true
+      }
+      writePatientOverride(lsh, nextPatch)
+      invalidateRecordContext(lsh)
       appendAudit(
-        '解锁病历并取消未完成质控任务',
+        doctorResult
+          ? '解锁病历并恢复医生侧质控结果'
+          : '解锁病历并作废管理端质控结果',
         lsh,
         session.user.name,
         session.user.roleName,
@@ -2163,6 +2715,7 @@ export const dataService = {
         archiveTime: nowText(),
         archiveOperator: session.user.name,
       })
+      invalidateRecordContext(lsh)
       appendAudit('电子签名并归档', lsh, session.user.name, session.user.roleName)
       notifyQcDataChanged()
       return applyPatientOverride(patient)

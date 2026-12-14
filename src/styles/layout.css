@@ -140,9 +140,14 @@
 }
 
 .menu-item.active {
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: var(--primary);
+  color: #fff;
   font-weight: 600;
+}
+
+.menu-item.active:hover {
+  background: var(--primary-active);
+  color: #fff;
 }
 
 .menu-badge {

@@ -44,17 +44,23 @@ import {
 } from '../components/ui'
 import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
 import { EvidenceList, FieldEvidenceList } from '../components/EvidenceList'
+import { QcFailureReasonTag } from '../components/QcFailureReason'
 import { QcIssueContent } from '../components/QcIssueContent'
+import { QcScanOverlay } from '../components/QcScanOverlay'
+import { RectificationTimeline } from '../components/RectificationTimeline'
 import { dataService } from '../services/dataService'
 import {
   canRunDoctorQc,
   doctorStatusLabel,
   latestIssueAction,
-  rectificationRoundIntro,
-  rectificationRoundStatusLabel,
   rectificationStatusLabel,
   resolveDoctorMainStatus,
 } from '../services/patientStatus'
+import {
+  canRetryQcTask,
+  qcTaskDisplayLabel,
+} from '../services/qcTaskStatus'
+import { issueFixCheck } from '../services/issueFix'
 import type {
   DocumentCategory,
   DocumentField,
@@ -793,6 +799,7 @@ export function DoctorPatientsPage() {
 
   const openRecord = (lsh: string) => {
     const returnPath = buildReturnPath()
+    void dataService.prefetchRecordContext(lsh)
     sessionStorage.setItem(
       `doctor-patients-scroll:${returnPath}`,
       String(tableWrapRef.current?.scrollTop ?? 0),
@@ -1269,7 +1276,7 @@ export function DoctorPatientsPage() {
                 type="button"
                 title={
                   batchMode === 'qc' && batchTargets.length === 0
-                    ? '再次点击退出批量AI质控'
+                    ? '再次点击退出批量智能质控'
                     : undefined
                 }
                 onClick={() => {
@@ -1286,7 +1293,7 @@ export function DoctorPatientsPage() {
                 }}
               >
                 <Sparkles size={13} />
-                批量AI质控
+                批量智能质控
                 {batchMode === 'qc' && batchQcPatients.length > 0
                   ? `（${batchQcPatients.length}）`
                   : ''}
@@ -1387,7 +1394,7 @@ export function DoctorPatientsPage() {
 
       <ConfirmDialog
         open={batchQcOpen}
-        title="批量AI质控"
+        title="批量智能质控"
         confirmText="开始质控"
         onCancel={() => setBatchQcOpen(false)}
         onConfirm={async () => {
@@ -1575,7 +1582,7 @@ export function DoctorRecordPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [qcRunState, setQcRunState] = useState<
-    'idle' | 'queued' | 'running' | 'done' | 'failed'
+    'idle' | 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   >('idle')
   const [latestQcAt, setLatestQcAt] = useState('')
   const [issueFilter, setIssueFilter] = useState<'all' | 'high' | 'review'>('all')
@@ -1628,13 +1635,9 @@ export function DoctorRecordPage() {
   const load = () => {
     setLoading(true)
     setError('')
-    Promise.all([
-      dataService.getPatient(lsh),
-      dataService.getDocuments(lsh),
-      dataService.getIssues(lsh),
-      dataService.listRules(),
-    ])
-      .then(([nextPatient, nextDocuments, nextIssues, nextRules]) => {
+    dataService
+      .getRecordContext(lsh)
+      .then(({ patient: nextPatient, documents: nextDocuments, issues: nextIssues, rules: nextRules, messages: nextMessages }) => {
         setPatient(nextPatient)
         const saved = readDocumentSnapshot(DOCUMENT_SAVED_STORE)[lsh]
         const draft = readDocumentSnapshot(DOCUMENT_DRAFT_STORE)[lsh]
@@ -1652,6 +1655,7 @@ export function DoctorRecordPage() {
         }
         setIssues(nextIssues)
         setRules(nextRules)
+        setMessages(nextMessages)
         setQcRunState(
           nextPatient.qcStatus === 'done'
             ? 'done'
@@ -1661,6 +1665,8 @@ export function DoctorRecordPage() {
               ? 'running'
               : nextPatient.qcStatus === 'failed'
                 ? 'failed'
+              : nextPatient.qcStatus === 'cancelled'
+                ? 'cancelled'
                 : 'idle',
         )
         setLatestQcAt(clockText(nextPatient.latestQcTime))
@@ -1668,7 +1674,6 @@ export function DoctorRecordPage() {
       })
       .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
       .finally(() => setLoading(false))
-    dataService.listMessages().then(setMessages).catch(() => undefined)
   }
 
   useEffect(load, [lsh])
@@ -1786,6 +1791,7 @@ export function DoctorRecordPage() {
 
   const selectedDoc = documents.find((doc) => doc.id === selectedDocId)
   const isArchived = patient?.archiveStatus === 'archived'
+  const qcBusy = qcRunState === 'queued' || qcRunState === 'running'
   const ruleByCode = useMemo(
     () => new Map(rules.map((rule) => [rule.ruleCode, rule])),
     [rules],
@@ -1820,9 +1826,6 @@ export function DoctorRecordPage() {
   const relatedRound =
     patientRounds.find((message) => message.roundId === requestedRoundId) ??
     (requestedRoundId || taskId ? undefined : patientRounds[0])
-  const relatedRoundIntro = relatedRound
-    ? rectificationRoundIntro(relatedRound, patientRounds)
-    : null
   const rectificationEditable = relatedRound?.status === '待整改' && !isArchived
   const roundIssues = relatedRound
     ? [...issues.filter((issue) =>
@@ -1850,6 +1853,7 @@ export function DoctorRecordPage() {
   const editing = Boolean(
     selectedDoc?.editable &&
       patient?.archiveStatus !== 'archived' &&
+      !qcBusy &&
       (patient?.submitStatus === 'unsubmitted' || rectificationEditable),
   )
   const voiceEditable = editing
@@ -1866,23 +1870,26 @@ export function DoctorRecordPage() {
     relatedRound &&
       ['待整改', '已整改待复核', '已申诉待复核'].includes(relatedRound.status),
   )
-  const assistTabs =
-    hasActiveRound || (rectificationContext && relatedRound)
-    ? [
-        {
-          key: 'rectification' as const,
-          label: hasActiveRound ? '整改消息' : '整改记录',
-        },
-      ]
-    : [
-        { key: 'qc' as const, label: 'AI质控' },
-        ...(patientRounds.length > 0
-          ? [{ key: 'rectification' as const, label: '整改记录' }]
-          : []),
-        ...(voiceSupported && (voiceEditable || voiceRecords.length > 0)
-          ? [{ key: 'voice' as const, label: voiceEditable ? '语音录入' : '语音记录' }]
-          : []),
-      ]
+  const assistTabs = isArchived
+    ? patientRounds.length > 0
+      ? [{ key: 'rectification' as const, label: '整改记录' }]
+      : []
+    : hasActiveRound || (rectificationContext && relatedRound)
+      ? [
+          {
+            key: 'rectification' as const,
+            label: hasActiveRound ? '整改消息' : '整改记录',
+          },
+        ]
+      : [
+          { key: 'qc' as const, label: '智能质控' },
+          ...(patientRounds.length > 0
+            ? [{ key: 'rectification' as const, label: '整改记录' }]
+            : []),
+          ...(voiceSupported && (voiceEditable || voiceRecords.length > 0)
+            ? [{ key: 'voice' as const, label: voiceEditable ? '语音录入' : '语音记录' }]
+            : []),
+        ]
   const assistTabKeys = assistTabs.map((tab) => tab.key).join('|')
   useEffect(() => {
     if (!assistTabs.some((tab) => tab.key === assistTab)) {
@@ -2015,6 +2022,7 @@ export function DoctorRecordPage() {
     )
 
   const runQualityControl = async () => {
+    setQcRunState('queued')
     if (dirty) {
       const saved = await saveDocuments(false)
       if (!saved) {
@@ -2023,7 +2031,7 @@ export function DoctorRecordPage() {
       }
     }
     setQcRunState('running')
-    push('已触发 AI 质控，任务运行情况请在左侧质控任务下查看。')
+    push('已触发智能质控，任务运行情况请在左侧质控任务下查看。')
     try {
       const result = await dataService.runDoctorQc(lsh)
       setIssues(result.issues)
@@ -2146,17 +2154,16 @@ export function DoctorRecordPage() {
   }
 
   const applyIssueFieldFix = (issue: QcIssue) => {
-    if (!issue.targetFieldKey || !issue.proposedValue) return false
-    const targetDoc = documents.find((doc) => doc.id === issue.docId)
-    if (!targetDoc || !targetDoc.editable) {
-      push('当前文书不可编辑，无法写入修改内容')
+    const check = issueFixCheck(issue, documents, issues)
+    if (!check.canApply) {
+      push(check.reason)
       return false
     }
     setSelectedDocId(issue.docId)
     applyFieldValue(
       issue.docId,
-      issue.targetFieldKey,
-      issue.proposedValue,
+      issue.targetFieldKey!,
+      check.value,
       issueSourceLabel(issue),
     )
     setIssues((current) =>
@@ -2164,6 +2171,18 @@ export function DoctorRecordPage() {
     )
     void dataService.updateIssueStatus(issue.id, 'fixed').catch(() => undefined)
     return true
+  }
+
+  const getIssueFixCheck = (issue: QcIssue) =>
+    issueFixCheck(issue, documents, issues)
+  const getIssueFixTitle = (issue: QcIssue) => {
+    const check = getIssueFixCheck(issue)
+    return check.canApply ? undefined : check.reason
+  }
+  const openIssueFix = (issue: QcIssue) => {
+    const check = getIssueFixCheck(issue)
+    if (check.canApply) setOneClickIssue(issue)
+    else push(check.reason)
   }
 
   const openFalsePositive = (issue: QcIssue) => {
@@ -2306,22 +2325,18 @@ export function DoctorRecordPage() {
   if (loading) return <LoadingState label="正在加载病历" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
 
-  const processLabel =
-    isArchived
-      ? '已归档'
-      : rectificationContext && relatedRound
-        ? rectificationRoundStatusLabel(relatedRound)
-        : doctorStatusLabel(patient, relatedRound)
   const hasActiveRectification = ['待整改', '已整改待复核', '已申诉待复核'].includes(
     relatedRound?.status ?? '',
   )
   const submitDisabledReason = isArchived
     ? '病历已归档'
-    : hasActiveRectification
-      ? '请通过整改消息提交'
-      : patient.submitStatus === 'submitted'
-        ? '已提交，解锁后可再次提交'
-        : ''
+    : qcBusy
+      ? '智能质控运行中'
+      : hasActiveRectification
+        ? '请通过整改消息提交'
+        : patient.submitStatus === 'submitted'
+          ? '已提交，解锁后可再次提交'
+          : ''
   const returnLabel = returnTo.startsWith('/doctor/messages')
     ? '返回整改与反馈'
     : returnTo.startsWith('/doctor/tasks')
@@ -2340,7 +2355,9 @@ export function DoctorRecordPage() {
         }
       />
 
-      <div className="record-layout">
+      <div
+        className={`record-layout${assistTabs.length === 0 ? ' record-layout-no-assist' : ''}`}
+      >
         <section className="record-panel">
           <div className="record-context">
             <div className="patient-title">
@@ -2405,9 +2422,9 @@ export function DoctorRecordPage() {
             <div className="record-context-main">
               <div className="patient-title">
                 <h2>{selectedDoc?.name ?? '文书'}</h2>
-                <span className="tag blue">
-                  {selectedDoc?.displayMode === 'readonly' ? '只读' : processLabel}
-                </span>
+                {selectedDoc?.displayMode === 'readonly' ? (
+                  <span className="tag">只读</span>
+                ) : null}
               </div>
               <div className="record-actions">
                 <button className="btn sm" type="button" disabled={!editing || undoStack.length === 0} onClick={undo}>
@@ -2421,7 +2438,7 @@ export function DoctorRecordPage() {
                 {canAiGenerate ? (
                   <button className="btn sm" type="button" onClick={openAiGenerate}>
                     <Sparkles size={13} />
-                    AI生成
+                    智能生成
                   </button>
                 ) : null}
                 <button
@@ -2453,33 +2470,40 @@ export function DoctorRecordPage() {
               </div>
             ) : null}
           </div>
-          <div className="doc-body">
-            <div className="field-group">
-              <h4>文书内容</h4>
-              <div className="field-grid" style={{ gridTemplateColumns: '1fr' }}>
-                {selectedDoc?.fields.map((field) => (
-                  <DocumentFieldRow
-                    key={field.key}
-                    field={field}
-                    editing={editing && Boolean(selectedDoc.editable)}
-                    onChange={(value) => updateField(field.key, value)}
-                    onSourceClick={
-                      field.sources?.length
-                        ? () => openFieldSources(field)
-                        : undefined
-                    }
-                    highlight={
-                      highlight?.docId === selectedDoc?.id && highlight.fieldKey === field.key
-                        ? highlight.severity
-                        : undefined
-                    }
-                  />
-                ))}
+          <div className="record-document-surface">
+            <div className="doc-body">
+              <div className="field-group">
+                <h4>文书内容</h4>
+                <div className="field-grid" style={{ gridTemplateColumns: '1fr' }}>
+                  {selectedDoc?.fields.map((field) => (
+                    <DocumentFieldRow
+                      key={field.key}
+                      field={field}
+                      editing={editing && Boolean(selectedDoc.editable)}
+                      onChange={(value) => updateField(field.key, value)}
+                      onSourceClick={
+                        field.sources?.length
+                          ? () => openFieldSources(field)
+                          : undefined
+                      }
+                      highlight={
+                        highlight?.docId === selectedDoc?.id && highlight.fieldKey === field.key
+                          ? highlight.severity
+                          : undefined
+                      }
+                    />
+                  ))}
+                </div>
               </div>
             </div>
+            <QcScanOverlay
+              active={qcBusy}
+              label={qcRunning ? '正在分析病历' : '正在准备质控'}
+            />
           </div>
         </section>
 
+        {assistTabs.length > 0 ? (
         <aside className="record-panel assist-panel">
           {assistTabs.length > 0 ? (
             <div
@@ -2500,7 +2524,7 @@ export function DoctorRecordPage() {
             </div>
           ) : null}
 
-          {assistTab === 'qc' ? (
+          {assistTab === 'qc' && assistTabs.some((tab) => tab.key === 'qc') ? (
             <div className="assist-body">
               <div className="quality-metrics">
                 <button
@@ -2522,7 +2546,13 @@ export function DoctorRecordPage() {
                   <span>需复核</span>
                 </button>
                 <div className="quality-metric green">
-                  <strong>{qcRunning ? '…' : patient?.score ?? '-'}</strong>
+                  <strong>
+                    {qcRunning
+                      ? '…'
+                      : patient?.qcStatus === 'done'
+                        ? patient.score ?? '未计分'
+                        : '-'}
+                  </strong>
                   <span>质控得分</span>
                 </div>
               </div>
@@ -2530,26 +2560,22 @@ export function DoctorRecordPage() {
                 <button
                   className="btn primary sm"
                   type="button"
-                  disabled={qcRunning || qcRunState === 'queued' || Boolean(qcLockedReason)}
-                  title={
-                    qcLockedReason
-                      ? qcLockedReason
-                      : qcRunState === 'queued'
-                        ? '质控任务排队中'
-                        : undefined
-                  }
+                  disabled={qcBusy || Boolean(qcLockedReason)}
+                  title={qcLockedReason || undefined}
                   onClick={runQualityControl}
                 >
                   <Sparkles size={13} />
                   {qcRunning
                     ? '质控运行中'
                     : qcRunState === 'queued'
-                      ? '排队中'
+                      ? '质控排队中'
                     : qcRunState === 'done'
-                      ? '重新运行AI质控'
+                      ? '重新运行智能质控'
                       : qcRunState === 'failed'
-                        ? '重试AI质控'
-                        : '开始AI质控'}
+                        ? '重试智能质控'
+                        : qcRunState === 'cancelled'
+                          ? '重新运行智能质控'
+                        : '开始智能质控'}
                 </button>
                 <span
                   className={`tag ${
@@ -2559,6 +2585,8 @@ export function DoctorRecordPage() {
                         ? 'green'
                         : qcRunState === 'failed'
                           ? 'red'
+                      : qcRunState === 'cancelled'
+                        ? 'gray'
                           : ''
                   }`}
                 >
@@ -2570,13 +2598,18 @@ export function DoctorRecordPage() {
                       ? `已完成${latestQcAt ? ` · ${latestQcAt}` : ''}`
                       : qcRunState === 'failed'
                         ? '质控失败'
+                      : qcRunState === 'cancelled'
+                        ? '已取消'
                         : '未运行'}
                 </span>
               </div>
               {qcRunning ? (
-                <LoadingState label="正在分析病历，请稍候" />
+                <EmptyState
+                  title="正在分析病历"
+                  description="分析完成后将在这里显示质控问题。"
+                />
               ) : qcRunState === 'queued' ? (
-                <EmptyState title="质控任务排队中" />
+                <EmptyState title="质控排队中" />
               ) : openIssues.length === 0 ? (
                 <EmptyState
                   title={
@@ -2584,13 +2617,17 @@ export function DoctorRecordPage() {
                       ? '本次质控无待处理问题'
                       : qcRunState === 'failed'
                         ? '质控未完成'
-                        : '尚未运行AI质控'
+                        : qcRunState === 'cancelled'
+                          ? '质控已取消'
+                        : '尚未运行智能质控'
                   }
                   description={
                     qcRunState === 'failed'
-                      ? '请重新运行AI质控。'
+                      ? '可重试智能质控。'
+                      : qcRunState === 'cancelled'
+                        ? '可重新运行智能质控。'
                       : qcRunState === 'idle'
-                        ? '点击开始AI质控后查看问题清单。'
+                        ? '点击“开始智能质控”查看结果。'
                         : undefined
                   }
                 />
@@ -2613,17 +2650,13 @@ export function DoctorRecordPage() {
                           <button
                             className="btn sm"
                             type="button"
-                            disabled={isArchived || !issue.modifiable || !issue.targetFieldKey}
+                            disabled={isArchived || !getIssueFixCheck(issue).canApply}
                             title={
                               isArchived
                                 ? '病历已归档'
-                                : !issue.modifiable
-                                  ? '当前问题仅提供建议'
-                                  : !issue.targetFieldKey
-                                    ? '当前问题未开放字段修改'
-                                    : undefined
+                                : getIssueFixTitle(issue)
                             }
-                            onClick={() => setOneClickIssue(issue)}
+                            onClick={() => openIssueFix(issue)}
                           >
                             一键修改
                           </button>
@@ -2670,39 +2703,18 @@ export function DoctorRecordPage() {
                       <span>需复核</span>
                     </div>
                     <div className="quality-metric green">
-                      <strong>{patient.score ?? '-'}</strong>
+                      <strong>
+                        {patient.qcStatus === 'done'
+                          ? patient.score ?? '未计分'
+                          : '-'}
+                      </strong>
                       <span>质控得分</span>
                     </div>
                   </div>
-                  <div className="rectification-history">
-                    <section className="rectification-history-card">
-                      <header>
-                        <strong>第 {relatedRound.roundNo} 轮</strong>
-                        <StatusTag value={rectificationRoundStatusLabel(relatedRound)} />
-                        <time>
-                          {relatedRoundIntro?.time ?? relatedRound.feedbackTime}
-                        </time>
-                      </header>
-                      <div className="rectification-history-row">
-                        <span>{relatedRoundIntro?.label ?? '质控反馈'}</span>
-                        <p>{relatedRoundIntro?.text ?? relatedRound.note}</p>
-                      </div>
-                      {relatedRound.doctorNote ? (
-                        <div className="rectification-history-row">
-                          <span>医生整改说明</span>
-                          <p>{relatedRound.doctorNote}</p>
-                          <time>{relatedRound.doctorSubmitTime ?? '-'}</time>
-                        </div>
-                      ) : null}
-                      {relatedRound.reviewNote ? (
-                        <div className="rectification-history-row">
-                          <span>复核意见</span>
-                          <p>{relatedRound.reviewNote}</p>
-                          <time>{relatedRound.reviewTime ?? '-'}</time>
-                        </div>
-                      ) : null}
-                    </section>
-                  </div>
+                  <RectificationTimeline
+                    rounds={patientRounds}
+                    currentRoundId={relatedRound.roundId}
+                  />
                   {roundIssues.map((issue) => {
                     const marked =
                       issue.marked || Boolean(relatedRound.markedIssueIds?.includes(issue.id))
@@ -2746,15 +2758,9 @@ export function DoctorRecordPage() {
                                   <button
                                     className="btn sm"
                                     type="button"
-                                    disabled={!issue.modifiable || !issue.targetFieldKey}
-                                    title={
-                                      !issue.modifiable
-                                        ? '当前问题仅提供建议'
-                                        : !issue.targetFieldKey
-                                          ? '当前问题未开放字段修改'
-                                          : undefined
-                                    }
-                                    onClick={() => setOneClickIssue(issue)}
+                                    disabled={!getIssueFixCheck(issue).canApply}
+                                    title={getIssueFixTitle(issue)}
+                                    onClick={() => openIssueFix(issue)}
                                   >
                                     <CheckCircle2 size={12} />
                                     一键修改
@@ -2917,7 +2923,7 @@ export function DoctorRecordPage() {
                   {voiceState === 'transcribed' ? (
                     <button className="btn sm primary" type="button" onClick={extractVoiceFields}>
                       <AudioLines size={12} />
-                      AI提取并回填
+                      智能提取并回填
                     </button>
                   ) : null}
                 </div>
@@ -2979,6 +2985,7 @@ export function DoctorRecordPage() {
             </div>
           ) : null}
         </aside>
+        ) : null}
       </div>
 
       <Drawer open={Boolean(evidenceIssue)} title="问题依据" onClose={() => setEvidenceIssue(null)}>
@@ -3050,7 +3057,7 @@ export function DoctorRecordPage() {
               </div>
             </div>
             <div className="notice" style={{ display: 'block' }}>
-              <strong style={{ color: 'var(--text)' }}>AI判断说明</strong>
+              <strong style={{ color: 'var(--text)' }}>判断说明</strong>
               <div style={{ marginTop: 4 }}>{oneClickIssue.aiExplanation}</div>
             </div>
             <div className="notice" style={{ display: 'block' }}>
@@ -3058,7 +3065,13 @@ export function DoctorRecordPage() {
               <div style={{ marginTop: 4 }}>{oneClickIssue.original}</div>
             </div>
             <div className="notice" style={{ display: 'block' }}>
-              <strong style={{ color: 'var(--text)' }}>AI整改建议</strong>
+              <strong style={{ color: 'var(--text)' }}>
+                将替换字段：{oneClickIssue.targetFieldLabel ?? oneClickIssue.targetFieldKey}
+              </strong>
+              <div style={{ marginTop: 4 }}>{oneClickIssue.proposedValue}</div>
+            </div>
+            <div className="notice" style={{ display: 'block' }}>
+              <strong style={{ color: 'var(--text)' }}>整改建议</strong>
               <div style={{ marginTop: 4 }}>{oneClickIssue.suggestion}</div>
             </div>
           </div>
@@ -3098,7 +3111,7 @@ export function DoctorRecordPage() {
               </div>
             </div>
             <div className="notice" style={{ display: 'block' }}>
-              <strong style={{ color: 'var(--text)' }}>AI判断说明</strong>
+              <strong style={{ color: 'var(--text)' }}>判断说明</strong>
               <div style={{ marginTop: 4 }}>{falsePositiveIssue.aiExplanation}</div>
             </div>
             <label className="form-field">
@@ -3138,7 +3151,7 @@ export function DoctorRecordPage() {
             <strong>
               {voiceConfirm === 'discard'
                 ? '本次录音标记为已放弃，可在语音记录中只读查看。'
-                : '保留当前转录文本，结束后再点击“AI提取并回填”。'}
+                : '保留当前转录文本，结束后再点击“智能提取并回填”。'}
             </strong>
           </div>
         </div>
@@ -3306,7 +3319,7 @@ export function DoctorRecordPage() {
               </div>
             </div>
             <div className="notice" style={{ display: 'block' }}>
-              <strong style={{ color: 'var(--text)' }}>AI判断说明</strong>
+              <strong style={{ color: 'var(--text)' }}>判断说明</strong>
               <div style={{ marginTop: 4 }}>{issueAction.issue.aiExplanation}</div>
             </div>
             {issueAction.mode === 'modify' ? (
@@ -3316,7 +3329,7 @@ export function DoctorRecordPage() {
                   <div style={{ marginTop: 4 }}>{issueAction.issue.original}</div>
                 </div>
                 <div className="notice" style={{ display: 'block' }}>
-                  <strong style={{ color: 'var(--text)' }}>AI整改建议</strong>
+                  <strong style={{ color: 'var(--text)' }}>整改建议</strong>
                   <div style={{ marginTop: 4 }}>{issueAction.issue.suggestion}</div>
                 </div>
               </>
@@ -3340,7 +3353,7 @@ export function DoctorRecordPage() {
 
       <Modal
         open={aiOpen}
-        title="AI生成确认"
+        title="智能生成确认"
         onClose={() => setAiOpen(false)}
         footer={
           <>
@@ -3362,7 +3375,7 @@ export function DoctorRecordPage() {
                 )
                 setDirty(true)
                 setAiOpen(false)
-                push('AI生成内容已确认回填')
+                push('智能生成内容已确认回填')
               }}
             >
               确认回填
@@ -3488,7 +3501,7 @@ export function DoctorRecordPage() {
             current.map((message) => (message.id === next.id ? next : message)),
           )
           setPatient((current) =>
-            current ? { ...current, processStatus: nextStatus } : current,
+            current ? { ...current, processStatus: '待处理' } : current,
           )
           setRectificationActions({})
           setRectificationReasons({})
@@ -3587,6 +3600,7 @@ export function DoctorMessagesPage() {
     已申诉待复核: 1,
     已整改待复核: 2,
     复核通过: 3,
+    已退回: 4,
   }
   const sortTime = (message: RectificationMessage) => {
     if (message.status === '待整改') {
@@ -3777,28 +3791,6 @@ export function DoctorTasksPage() {
     return () => window.removeEventListener('qc:tasks-changed', loadTasks)
   }, [])
 
-  const statusLabel: Record<QcTask['status'], string> = {
-    queued: '排队中',
-    running: '运行中',
-    done: '已完成',
-    failed: '失败',
-    cancelled: '已取消',
-  }
-  const displayTaskStatus = (task: QcTask) => {
-    if (task.status !== 'cancelled') return statusLabel[task.status]
-    if (task.cancelReasonCode === 'doctor_unlock' || task.cancelReason?.includes('解锁')) {
-      return '已取消 · 医生解锁'
-    }
-    if (task.cancelReasonCode === 'manual_cancel' || task.cancelReason?.includes('取消')) {
-      return '已取消 · 手动取消'
-    }
-    return '已取消'
-  }
-  const canRetryTask = (task: QcTask) =>
-    task.status === 'failed' ||
-    (task.status === 'cancelled' &&
-      task.cancelReasonCode !== 'doctor_unlock' &&
-      !task.cancelReason?.includes('解锁'))
   const tabs = [
     { key: 'all', label: '全部', count: tasks.length },
     {
@@ -3902,6 +3894,7 @@ export function DoctorTasksPage() {
                   <th>流水号</th>
                   <th>患者</th>
                   <th>状态</th>
+                  <th>失败原因</th>
                   <th>触发时间</th>
                   <th>质控得分</th>
                   <th>高危问题</th>
@@ -3915,7 +3908,10 @@ export function DoctorTasksPage() {
                     <td className="strong">{task.lsh}</td>
                     <td>{task.patientName}</td>
                     <td>
-                      <StatusTag value={displayTaskStatus(task)} />
+                      <StatusTag value={qcTaskDisplayLabel(task)} />
+                    </td>
+                    <td>
+                      <QcFailureReasonTag record={task} />
                     </td>
                     <td>{task.triggerTime}</td>
                     <td>{task.score ?? '-'}</td>
@@ -3952,7 +3948,7 @@ export function DoctorTasksPage() {
                           取消任务
                         </button>
                       ) : null}
-                      {canRetryTask(task) ? (
+                      {canRetryQcTask(task) ? (
                         <button
                           className="btn sm"
                           type="button"

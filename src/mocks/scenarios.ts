@@ -1,12 +1,16 @@
 export interface ScenarioState {
   identityId: string
   latencyMs: number
+  qcQueuedMs: number
+  qcRunningMs: number
   failureMode: 'none' | 'auth' | 'timeout' | 'empty' | 'forbidden' | 'conflict'
 }
 
 export const defaultScenario: ScenarioState = {
   identityId: 'doctor_li',
   latencyMs: 260,
+  qcQueuedMs: 900,
+  qcRunningMs: 2600,
   failureMode: 'none',
 }
 

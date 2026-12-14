@@ -15,6 +15,7 @@ export function TablePagination({
   page,
   pageSize,
   selectedCount,
+  leftContent,
   onPageChange,
   onPageSizeChange,
 }: {
@@ -22,6 +23,7 @@ export function TablePagination({
   page: number
   pageSize: number
   selectedCount?: number
+  leftContent?: ReactNode
   onPageChange: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
 }) {
@@ -44,7 +46,7 @@ export function TablePagination({
 
   return (
     <div className="pagination qc-table-footer">
-      <span>共 {total} 条</span>
+      {leftContent ?? <span>共 {total} 条</span>}
       {selectedCount != null ? <span>已选 {selectedCount} 条</span> : null}
       <span className="right">
         <select
@@ -108,6 +110,8 @@ export function StatusTag({ value }: { value: string }) {
     if (value === '待归档') return 'teal'
     if (value === '已整改待复核') return 'blue'
     if (value === '已申诉待复核') return 'teal'
+    if (value === '已退回') return 'red'
+    if (value.startsWith('已取消')) return 'gray'
     if (value.startsWith('待复核') || value.startsWith('待整改')) return 'orange'
     if (value.startsWith('已归档')) return 'green'
     if (value.startsWith('已提交')) return 'blue'
@@ -115,12 +119,12 @@ export function StatusTag({ value }: { value: string }) {
       return 'green'
     }
     if (
-      ['高危', '失败', '质控失败', '拒绝', '停用', '未映射', '已取消'].includes(value)
+      ['高危', '失败', '质控失败', '拒绝', '停用', '未映射'].includes(value)
     ) {
       return 'red'
     }
     if (
-      ['需复核', '待处理', '已处理待整改', '整改中', '运行中', '排队中', '质控中', '部分失败'].includes(
+      ['需复核', '待处理', '整改中', '运行中', '排队中', '质控中', '部分失败'].includes(
         value,
       )
     ) {

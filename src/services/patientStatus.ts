@@ -6,9 +6,8 @@ export type DoctorMainStatus =
   | '待整改'
   | '待复核'
   | '复核通过'
+  | '已退回'
   | '已归档'
-export type ManagementProcessStatus = '待处理' | '待归档'
-
 export type DoctorStatusLabel =
   | '未提交'
   | '已提交'
@@ -16,6 +15,7 @@ export type DoctorStatusLabel =
   | '已整改待复核'
   | '已申诉待复核'
   | '复核通过'
+  | '已退回'
   | '已归档'
 
 type DoctorStatusPatient = Pick<PatientVisit, 'submitStatus' | 'archiveStatus'>
@@ -37,6 +37,7 @@ export function doctorStatusLabel(
   if (latestRound?.status === '已整改待复核') return '已整改待复核'
   if (latestRound?.status === '已申诉待复核') return '已申诉待复核'
   if (latestRound?.status === '复核通过') return '复核通过'
+  if (latestRound?.status === '已退回') return '已退回'
   if (patient.submitStatus === 'unsubmitted') return '未提交'
   return '已提交'
 }
@@ -54,10 +55,6 @@ export function resolveDoctorMainStatus(
 
 export function rectificationStatusLabel(status: RectificationMessage['status']): string {
   return status
-}
-
-export function managementProcessStatus(patient: PatientVisit): ManagementProcessStatus {
-  return patient.qcStatus === 'done' ? '待归档' : '待处理'
 }
 
 export function canRerunManagementQc(
@@ -151,7 +148,7 @@ export function latestIssueAction(
 }
 
 export function rectificationRoundStatusLabel(
-  message: Pick<RectificationMessage, 'status' | 'reviewResult'>,
+  message: Pick<RectificationMessage, 'status'>,
 ): string {
   return message.status
 }

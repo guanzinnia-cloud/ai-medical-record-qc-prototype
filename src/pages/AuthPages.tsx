@@ -61,7 +61,7 @@ export function LoginPage() {
           <span className="brand-mark" aria-hidden="true">
             <Activity size={18} />
           </span>
-          AI病历质控系统
+          病历智能质控系统
         </div>
         <div className="auth-visual-mark" aria-hidden="true">
           <span />
@@ -365,6 +365,28 @@ export function ScenarioPage() {
               max={5000}
               value={scenario.latencyMs}
               onChange={(event) => update({ latencyMs: Number(event.target.value) })}
+            />
+          </label>
+          <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>
+            质控排队时长（毫秒）
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={10000}
+              value={scenario.qcQueuedMs}
+              onChange={(event) => update({ qcQueuedMs: Number(event.target.value) })}
+            />
+          </label>
+          <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>
+            质控运行时长（毫秒）
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={30000}
+              value={scenario.qcRunningMs}
+              onChange={(event) => update({ qcRunningMs: Number(event.target.value) })}
             />
           </label>
           <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>
