@@ -473,10 +473,12 @@ function ImportMatchBlock({
   return (
     <div className={`rule-conflict ${match.status}`}>
       <div className="rule-conflict-title">
-        <span className={`rule-status-tag ${match.status}`}>
-          {match.status === 'duplicate' ? '重复' : '冲突'}
-        </span>
         <strong>已有规则（{match.rules.length}）</strong>
+        {match.status === 'duplicate' && match.rules.length === 1 ? (
+          <span className="rule-match-dimension">
+            {match.rules[0].dimension}
+          </span>
+        ) : null}
         {match.status === 'duplicate' ? (
           <span className="rule-match-resolution">
             默认合并到 {match.rules[0].ruleCode}，保留 1 条
@@ -507,6 +509,12 @@ function ImportMatchBlock({
       <div className="rule-conflict-list">
         {match.rules.map((rule) => (
           <div className="rule-conflict-existing readonly" key={rule.id}>
+            {match.status === 'conflict' ? (
+              <div className="rule-conflict-existing-head">
+                <strong>{rule.ruleCode}</strong>
+                <span>{rule.dimension}</span>
+              </div>
+            ) : null}
             <div className="rule-conflict-existing-fields">
               <div>
                 <em>规则ID</em>
@@ -529,7 +537,6 @@ function ImportMatchBlock({
                 <span>{rule.sourceCategory?.trim() || '-'}</span>
               </div>
             </div>
-            <p>{rule.dimension}</p>
           </div>
         ))}
       </div>
@@ -1874,8 +1881,6 @@ export function RuleLibraryPage() {
 
   const confirmImport = () => {
     if (importFiles.length === 0) return
-    if (parsedRules.length === 0) return
-    if (parsedRules.some((rule) => !previewRequiredComplete(rule))) return
     const decisions: Record<string, RuleImportDecision> = Object.fromEntries(
       parsedRules.map((rule) => {
         const match = matchRule(rule, activeRules)
@@ -1890,11 +1895,16 @@ export function RuleLibraryPage() {
         ]
       }),
     )
+    const effectiveRules = parsedRules.filter(
+      (rule) => decisions[rule.id].resolution !== 'keep_existing',
+    )
+    if (effectiveRules.length === 0) return
+    if (effectiveRules.some((rule) => !previewRequiredComplete(rule))) return
     const batches = importFiles
       .map((item) => ({
         sourceCategory: item.sourceCategory,
         sourceFile: item.file.name,
-        candidates: parsedRules.filter(
+        candidates: effectiveRules.filter(
           (rule) => rule.sourceFile === item.file.name,
         ),
       }))
@@ -2022,12 +2032,26 @@ export function RuleLibraryPage() {
   const canStartRecognition =
     importFiles.some((item) => item.uploadStatus === 'uploaded') &&
     importPhase === 'uploaded'
-  const importCandidatesComplete = parsedRules.every(previewRequiredComplete)
+  const importCandidatesComplete = parsedRuleRows.every(
+    ({ rule, status }) => {
+      const resolution =
+        importResolutions[rule.id] ?? defaultImportResolution(status)
+      return (
+        (status === 'conflict' && resolution === 'keep_existing') ||
+        previewRequiredComplete(rule)
+      )
+    },
+  )
+  const importCandidateCount = parsedRuleRows.filter(({ rule, status }) => {
+    const resolution =
+      importResolutions[rule.id] ?? defaultImportResolution(status)
+    return !(status === 'conflict' && resolution === 'keep_existing')
+  }).length
   const canCommitImport =
     importPhase === 'preview' &&
     !isImportRecognizing &&
     importFiles.length > 0 &&
-    parsedRules.length > 0 &&
+    importCandidateCount > 0 &&
     importCandidatesComplete
   const filteredEnabledCount = filtered.filter((rule) => rule.enabled).length
   const editingRule = editingRuleId
@@ -3549,7 +3573,7 @@ export function RuleLibraryPage() {
               >
                 {isImportRecognizing
                   ? '识别中'
-                  : `确认导入（${parsedRules.length}）`}
+                  : `确认导入（${importCandidateCount}）`}
               </button>
             ) : (
               <button
@@ -3682,6 +3706,12 @@ export function RuleLibraryPage() {
                     <div className="rule-recognition-file" key={item.id}>
                       <div className="rule-recognition-file-main">
                         <FileText size={16} />
+                        <strong title={item.file.name}>
+                          {formatImportFileName(item.file.name)}
+                        </strong>
+                        <span className="rule-recognition-file-size">
+                          {formatFileSize(item.file.size)}
+                        </span>
                         <span className={`rule-file-status ${status}`}>
                           {isImportRecognizing && status === 'recognizing' ? (
                             <LoaderCircle className="spin-icon" size={12} />
@@ -3689,12 +3719,6 @@ export function RuleLibraryPage() {
                             <CheckCircle2 size={12} />
                           ) : null}
                           {statusLabel}
-                        </span>
-                        <strong title={item.file.name}>
-                          {formatImportFileName(item.file.name)}
-                        </strong>
-                        <span className="rule-recognition-file-size">
-                          {formatFileSize(item.file.size)}
                         </span>
                         {failedUpload || failedRecognition ? (
                           <span className="rule-file-reason">
@@ -3762,9 +3786,11 @@ export function RuleLibraryPage() {
                   const resolution =
                     importResolutions[rule.id] ??
                     defaultImportResolution(status)
+                  const isSkippedByResolution =
+                    status === 'conflict' && resolution === 'keep_existing'
                   return (
                     <div
-                      className={`rule-preview-item ${status}`}
+                      className={`rule-preview-item ${status}${isSkippedByResolution ? ' is-skipped' : ''}`}
                       key={rule.id}
                     >
                       <div className="rule-preview-original">
@@ -3790,11 +3816,14 @@ export function RuleLibraryPage() {
                           <RuleSwitch
                             checked={rule.enabled}
                             disabled={
+                              isSkippedByResolution ||
                               !previewRequiredComplete(rule) ||
                               !isRuleScoreConfigured(rule)
                             }
                             disabledTitle={
-                              !previewRequiredComplete(rule)
+                              isSkippedByResolution
+                                ? '已选择保留已有规则，本条不导入'
+                                : !previewRequiredComplete(rule)
                                 ? '请先补全规则信息'
                                 : '请先设置分值后再启用'
                             }
@@ -3825,19 +3854,22 @@ export function RuleLibraryPage() {
                               <button
                                 className="btn sm"
                                 type="button"
+                                disabled={isSkippedByResolution}
                                 onClick={() => setEditingIndex(index)}
                               >
                                 <Pencil size={12} />
                                 编辑
                               </button>
-                              <button
-                                className="btn sm rule-preview-delete"
-                                type="button"
-                                onClick={() => setDeleteIndex(index)}
-                              >
-                                <Trash2 size={12} />
-                                删除
-                              </button>
+                              {status !== 'conflict' ? (
+                                <button
+                                  className="btn sm rule-preview-delete"
+                                  type="button"
+                                  onClick={() => setDeleteIndex(index)}
+                                >
+                                  <Trash2 size={12} />
+                                  删除
+                                </button>
+                              ) : null}
                             </>
                           )}
                         </div>
@@ -4011,12 +4043,15 @@ export function RuleLibraryPage() {
                           <ImportMatchBlock
                             match={match}
                             resolution={resolution}
-                            onResolutionChange={(nextResolution) =>
+                            onResolutionChange={(nextResolution) => {
+                              if (nextResolution === 'keep_existing') {
+                                setEditingIndex(null)
+                              }
                               setImportResolutions((current) => ({
                                 ...current,
                                 [rule.id]: nextResolution,
                               }))
-                            }
+                            }}
                           />
                         </div>
                       ) : null}
