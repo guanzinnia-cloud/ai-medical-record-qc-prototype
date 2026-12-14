@@ -922,7 +922,11 @@ export function RuleLibraryPage() {
     setCreateMatchResult(null)
     setCreateResolution('create')
     setCreateError('')
-  }, [createForm])
+  }, [
+    createForm.ruleContent,
+    createForm.recordType,
+    createForm.module,
+  ])
 
   useEffect(() => {
     window.addEventListener('qc:rules-changed', load)
@@ -2789,7 +2793,7 @@ export function RuleLibraryPage() {
       <Modal
         open={createOpen}
         title="新增规则"
-        className="rule-import-modal"
+        className="rule-import-modal rule-import-wide"
         onClose={requestCloseCreateRule}
         footer={
           <>
@@ -3042,7 +3046,7 @@ export function RuleLibraryPage() {
       <Modal
         open={Boolean(editingRule)}
         title="编辑规则"
-        className="rule-import-modal"
+        className="rule-import-modal rule-import-wide"
         onClose={cancelEditRule}
         footer={
           <>
