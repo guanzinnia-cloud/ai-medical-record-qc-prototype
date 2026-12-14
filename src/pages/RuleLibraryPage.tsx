@@ -46,7 +46,6 @@ import type {
   RuleSourceCategory,
   RuleScoreMode,
   RuleScoreUnit,
-  RuleVersionSnapshot,
   UpdateRuleInput,
 } from '../types'
 
@@ -278,42 +277,6 @@ function resolveSourceFileName(
   return `${fileName}.pdf`
 }
 
-function mockRuleHistory(rule: QcRule, sourceCategory: string): RuleVersionSnapshot[] {
-  if (rule.history?.length) return rule.history
-  if (
-    rule.ruleCode !== 'XLS-0001' &&
-    rule.ruleCode !== 'NEW-0001' &&
-    rule.ruleCode !== 'RULE-000001'
-  ) {
-    return []
-  }
-  const count = rule.ruleCode === 'RULE-000001' ? 3 : 6
-  return Array.from({ length: count }, (_, index) => {
-    const version = index + 1
-    return {
-      version,
-      ruleCode: rule.ruleCode,
-      ruleContent:
-        index === 0
-          ? rule.dimension
-          : `${rule.dimension}（历史修订 v${version}）`,
-      sourceCategory,
-      sourceFile: resolveSourceFileName(
-        `${rule.sourceFile ?? rule.source}-v${version}`,
-        rule.source,
-        rule.ruleCode,
-      ),
-      module: rule.module,
-      recordType: rule.recordType,
-      score: index % 3 === 0 ? '0.5' : index % 3 === 1 ? '1' : '不计分',
-      importedAt: `2026-${String(10 + (index % 2)).padStart(2, '0')}-${String(
-        8 + index,
-      ).padStart(2, '0')} 09:30:00`,
-      operator: '王敏',
-    }
-  })
-}
-
 function normalizeRule(rule: QcRule): QcRule {
   const sourceCategory = normalizeSourceCategory(rule.sourceCategory)
   const sourceFile = resolveSourceFileName(
@@ -321,8 +284,6 @@ function normalizeRule(rule: QcRule): QcRule {
     rule.source,
     rule.ruleCode,
   )
-  const history = mockRuleHistory(rule, sourceCategory)
-  const isMockHistory = !rule.history?.length && history.length > 0
   return {
     ...rule,
     dimension: rule.dimension.replace(/（新增）$/g, ''),
@@ -330,8 +291,6 @@ function normalizeRule(rule: QcRule): QcRule {
     sourceFile,
     score: formatRuleScore(rule),
     enabled: isRuleScoreConfigured(rule) ? rule.enabled : false,
-    version: isMockHistory ? history.length + 1 : rule.version,
-    history,
     importedAt:
       rule.importedAt ??
       RULE_SOURCE_IMPORT_TIME[rule.source] ??
@@ -727,8 +686,6 @@ function buildPreviewRules(fileName: string, sourceRules: QcRule[]): QcRule[] {
       sourceFile: fileName,
       importedAt: undefined,
       updatedAt: undefined,
-      version: 1,
-      history: [],
       enabled: true,
       ...patch,
     }
@@ -1066,7 +1023,6 @@ export function RuleLibraryPage() {
     emptyCreateRuleForm,
   )
   const [editRuleError, setEditRuleError] = useState('')
-  const [editHistoryPage, setEditHistoryPage] = useState(1)
   const [deletingRule, setDeletingRule] = useState<QcRule | null>(null)
   const uploadTimer = useRef<number | null>(null)
   const recognizeTimers = useRef<number[]>([])
@@ -1212,7 +1168,6 @@ export function RuleLibraryPage() {
     setEditingRuleId(rule.id)
     setEditRuleForm(ruleToEditForm(rule))
     setEditRuleError('')
-    setEditHistoryPage(1)
   }
 
   const cancelEditRule = () => {
@@ -1985,7 +1940,7 @@ export function RuleLibraryPage() {
       '规则内容',
       '等级',
       '申诉说明',
-      '关联规则',
+      '规则ID',
       '复核意见',
       '复核人',
       '复核时间',
@@ -2078,22 +2033,6 @@ export function RuleLibraryPage() {
   const editingRule = editingRuleId
     ? activeRules.find((rule) => rule.id === editingRuleId)
     : undefined
-  const editHistory = editingRule?.history
-    ? [...editingRule.history].reverse()
-    : []
-  const editHistoryPageSize = 5
-  const editHistoryPageCount = Math.max(
-    1,
-    Math.ceil(editHistory.length / editHistoryPageSize),
-  )
-  const safeEditHistoryPage = Math.min(
-    editHistoryPage,
-    editHistoryPageCount,
-  )
-  const pagedEditHistory = editHistory.slice(
-    (safeEditHistoryPage - 1) * editHistoryPageSize,
-    safeEditHistoryPage * editHistoryPageSize,
-  )
 
   if (activeTab === 'feedback') {
     return (
@@ -2121,7 +2060,7 @@ export function RuleLibraryPage() {
               <Search size={15} />
               <input
                 className="input"
-                placeholder="流水号 / 医生 / 规则内容 / 规则编号"
+                placeholder="流水号 / 医生 / 规则内容 / 规则ID"
                 value={feedbackSearch}
                 onChange={(event) => {
                   setFeedbackSearch(event.target.value)
@@ -2282,7 +2221,7 @@ export function RuleLibraryPage() {
                     <th>规则内容</th>
                     <th>等级</th>
                     <th>申诉说明</th>
-                    <th>关联规则</th>
+                    <th>规则ID</th>
                     <th>复核意见</th>
                     <th>复核人</th>
                     <th>复核时间</th>
@@ -2694,7 +2633,7 @@ export function RuleLibraryPage() {
             <Search size={15} />
             <input
               className="input"
-              placeholder="规则编号 / 规则内容 / 来源名称"
+              placeholder="规则ID / 规则内容 / 来源名称"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value)
@@ -2805,6 +2744,14 @@ export function RuleLibraryPage() {
                 <span>
                   {ruleListPendingScoreRules.length} 条规则待设置分值
                 </span>
+                <span
+                  className="rule-help"
+                  tabIndex={0}
+                  title="统一设置规则库中所有待设置分值的规则"
+                  aria-label="统一设置规则库中所有待设置分值的规则"
+                >
+                  <CircleHelp size={14} />
+                </span>
                 <button
                   className="btn sm"
                   type="button"
@@ -2833,7 +2780,7 @@ export function RuleLibraryPage() {
                   <th>所属模块</th>
                   <th>适用病历类型</th>
                   <th>分值/扣分</th>
-                  <th>更新时间/版本</th>
+                  <th>更新时间</th>
                   <th>启用</th>
                   <th>操作</th>
                 </tr>
@@ -2867,10 +2814,7 @@ export function RuleLibraryPage() {
                       <td>{rule.module}</td>
                       <td>{rule.recordType}</td>
                       <td>{formatRuleScore(rule)}</td>
-                      <td>
-                        <span>{rule.updatedAt ?? rule.importedAt ?? '—'}</span>
-                        <em className="rule-version">v{rule.version ?? 1}</em>
-                      </td>
+                      <td>{rule.updatedAt ?? rule.importedAt ?? '—'}</td>
                       <td>
                         <div className="rule-switch-cell">
                           <RuleSwitch
@@ -3409,108 +3353,6 @@ export function RuleLibraryPage() {
               </label>
             ) : null}
           </div>
-          {editingRule?.history?.length ? (
-            <div className="rule-version-history">
-              <div className="rule-version-heading">
-                <strong>历史版本</strong>
-                <span>{editHistory.length} 条</span>
-              </div>
-              <div className="rule-version-list">
-                {pagedEditHistory.map((version) => (
-                  <div
-                    className="rule-version-item"
-                    key={`${version.version}-${version.importedAt ?? ''}`}
-                  >
-                    <div className="rule-version-item-head">
-                      <strong>v{version.version}</strong>
-                      <span>{version.operator ?? '—'}</span>
-                      <span>{version.importedAt ?? '—'}</span>
-                    </div>
-                    <div className="rule-version-grid">
-                      <div>
-                        <em>规则ID</em>
-                        <span>{version.ruleCode ?? editingRule.ruleCode}</span>
-                      </div>
-                      <div className="full">
-                        <em>规则内容</em>
-                        <span>{version.ruleContent}</span>
-                      </div>
-                      <div>
-                        <em>来源类型</em>
-                        <span>
-                          {version.sourceCategory?.trim() ||
-                            editingRule.sourceCategory?.trim() ||
-                            '-'}
-                        </span>
-                      </div>
-                      <div>
-                        <em>来源名称</em>
-                        <span>
-                          {version.sourceFile
-                            ? formatRuleSourceName(
-                                version.sourceFile,
-                                editingRule.source,
-                                editingRule.ruleCode,
-                              )
-                            : '—'}
-                        </span>
-                      </div>
-                      <div>
-                        <em>所属模块</em>
-                        <span>{version.module ?? editingRule.module}</span>
-                      </div>
-                      <div>
-                        <em>适用病历类型</em>
-                        <span>
-                          {version.recordType ?? editingRule.recordType}
-                        </span>
-                      </div>
-                      <div>
-                        <em>分值/扣分</em>
-                        <span>{version.score ?? editingRule.score}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {editHistoryPageCount > 1 ? (
-                <div className="rule-version-pagination">
-                  <span>
-                    第 {safeEditHistoryPage} / {editHistoryPageCount} 页
-                  </span>
-                  <button
-                    className="icon-btn"
-                    type="button"
-                    title="上一页"
-                    aria-label="历史版本上一页"
-                    disabled={safeEditHistoryPage <= 1}
-                    onClick={() =>
-                      setEditHistoryPage(Math.max(1, safeEditHistoryPage - 1))
-                    }
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <button
-                    className="icon-btn"
-                    type="button"
-                    title="下一页"
-                    aria-label="历史版本下一页"
-                    disabled={safeEditHistoryPage >= editHistoryPageCount}
-                    onClick={() =>
-                      setEditHistoryPage(
-                        Math.min(
-                          editHistoryPageCount,
-                          safeEditHistoryPage + 1,
-                        ),
-                      )
-                    }
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
           {editRuleError ? (
             <div className="form-error">{editRuleError}</div>
           ) : null}

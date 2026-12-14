@@ -266,7 +266,6 @@ export interface QcIssue {
   modifiable: boolean
   marked?: boolean
   ruleCode: string
-  ruleVersion?: number
   scoreMode?: RuleScoreMode
   scoreValue?: number
   scoreUnit?: RuleScoreUnit
@@ -429,23 +428,8 @@ export interface QcRule {
   scoreUnit?: RuleScoreUnit
   executor: string
   enabled: boolean
-  version?: number
-  history?: RuleVersionSnapshot[]
   deletedAt?: string
   deletedBy?: string
-}
-
-export interface RuleVersionSnapshot {
-  version: number
-  ruleCode?: string
-  ruleContent: string
-  sourceCategory?: RuleSourceCategory
-  sourceFile?: string
-  module?: string
-  recordType?: string
-  score?: string
-  importedAt?: string
-  operator?: string
 }
 
 export type RuleMatchStatus = 'duplicate' | 'conflict' | 'new'

@@ -59,7 +59,6 @@ export function decorateIssueDeductions(
             scoreUnit: undefined,
             scoreQuantity: undefined,
             deduction: undefined,
-            ruleVersion: undefined,
           }
         : issue
     }
@@ -73,7 +72,6 @@ export function decorateIssueDeductions(
         : undefined
     return {
       ...issue,
-      ruleVersion: rule.version ?? 1,
       scoreMode: resolved.mode,
       scoreValue: resolved.value,
       scoreUnit: resolved.unit,

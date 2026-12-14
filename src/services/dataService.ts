@@ -2117,8 +2117,6 @@ export const dataService = {
             ((input.scoreMode === 'fixed' ||
               input.scoreMode === 'per_unit') &&
               Boolean(input.scoreValue && input.scoreValue > 0))),
-        version: 1,
-        history: [],
       }
       writeRuleCatalog([rule, ...existingRules])
       appendAudit('新增规则', rule.ruleCode, session.user.name, session.user.roleName)
@@ -2178,23 +2176,7 @@ export const dataService = {
           input.enabled &&
           (input.scoreMode === 'none' ||
             Boolean(input.scoreValue && input.scoreValue > 0)),
-        version: (previous.version ?? 1) + 1,
         updatedAt: formatDateTime(),
-        history: [
-          ...(previous.history ?? []),
-          {
-            version: previous.version ?? 1,
-            ruleCode: previous.ruleCode,
-            ruleContent: previous.dimension,
-            sourceCategory: previous.sourceCategory,
-            sourceFile: previous.sourceFile,
-            module: previous.module,
-            recordType: previous.recordType,
-            score: previous.score,
-            importedAt: previous.importedAt,
-            operator: session.user.name,
-          },
-        ],
       }
       const nextRules = [...existingRules]
       nextRules[index] = updated
@@ -2302,22 +2284,6 @@ export const dataService = {
               enabled:
                 candidate.enabled && isRuleScoreConfigured(candidate),
               updatedAt: importedAt,
-              version: (previous.version ?? 1) + 1,
-              history: [
-                ...(previous.history ?? []),
-                {
-                  version: previous.version ?? 1,
-                  ruleCode: previous.ruleCode,
-                  ruleContent: previous.dimension,
-                  sourceCategory: previous.sourceCategory,
-                  sourceFile: previous.sourceFile,
-                  module: previous.module,
-                  recordType: previous.recordType,
-                  score: previous.score,
-                  importedAt: previous.importedAt,
-                  operator: session.user.name,
-                },
-              ],
             }
             nextRules[targetIndex] = updated
             merged.push(updated)
@@ -2359,8 +2325,6 @@ export const dataService = {
             importedAt,
             updatedAt: undefined,
             enabled: candidate.enabled && isRuleScoreConfigured(candidate),
-            version: 1,
-            history: [],
             deletedAt: undefined,
             deletedBy: undefined,
           }
