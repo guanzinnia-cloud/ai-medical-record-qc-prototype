@@ -104,7 +104,7 @@ const SCHEDULED_RUN_CREATED_KEY = 'qc_mock_scheduled_runs_created_v1'
 const SCHEDULED_RUN_OVERRIDE_KEY = 'qc_mock_scheduled_run_overrides_v1'
 const SCHEDULED_RUN_RECORD_OVERRIDE_KEY = 'qc_mock_scheduled_run_record_overrides_v1'
 const DOCTOR_QC_RESULT_KEY = 'qc_mock_doctor_qc_results_v1'
-export const RULE_CATALOG_STORAGE_KEY = 'qc_rule_catalog_v2'
+export const RULE_CATALOG_STORAGE_KEY = 'qc_rule_catalog_v3'
 
 function readRuleCatalog(): QcRule[] {
   try {
