@@ -39,6 +39,8 @@ import type {
   CreateRuleInput,
   QcRule,
   RuleFeedbackRecord,
+  RuleImportDecision,
+  RuleImportResolution,
   RuleMatchChange,
   RuleMatchResult,
   RuleSourceCategory,
@@ -96,6 +98,7 @@ interface RuleScoreDraft {
 const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024
 const MAX_PDF_WORD_PAGES = 200
 const MAX_EXCEL_ROWS = 5000
+const MAX_DISPLAY_FILE_NAME_CHARS = 30
 const RECOGNITION_FIRST_FILE_DELAY_MS = 4500
 const RECOGNITION_FILE_STAGGER_MS = 700
 
@@ -402,12 +405,6 @@ function RuleMatchBlock({
           {match.status === 'duplicate' ? '重复' : '冲突'}
         </span>
         <strong>已有规则（{match.rules.length}）</strong>
-        {match.reason ? (
-          <span className="rule-match-reason">
-            {match.status === 'conflict' ? '冲突原因' : '判定依据'}：
-            {match.reason}
-          </span>
-        ) : null}
       </div>
       <div className="rule-conflict-list">
         {match.rules.map((rule) => {
@@ -499,6 +496,84 @@ function RuleMatchBlock({
       >
         确认删除“{pendingDelete?.ruleCode ?? ''}”吗？本次保存后，该规则将从规则库中删除，历史质控记录保留；取消不产生变更。
       </ConfirmDialog>
+    </div>
+  )
+}
+
+function ImportMatchBlock({
+  match,
+  resolution,
+  onResolutionChange,
+}: {
+  match: RuleMatchResult
+  resolution: RuleImportResolution
+  onResolutionChange: (resolution: RuleImportResolution) => void
+}) {
+  if (match.status === 'new') return null
+  if (match.rules.length === 0) return null
+  return (
+    <div className={`rule-conflict ${match.status}`}>
+      <div className="rule-conflict-title">
+        <span className={`rule-status-tag ${match.status}`}>
+          {match.status === 'duplicate' ? '重复' : '冲突'}
+        </span>
+        <strong>已有规则（{match.rules.length}）</strong>
+        {match.status === 'duplicate' ? (
+          <span className="rule-match-resolution">
+            默认合并到 {match.rules[0].ruleCode}，保留 1 条
+          </span>
+        ) : null}
+      </div>
+      {match.status === 'conflict' ? (
+        <div className="rule-resolution-row">
+          <span>处理方式</span>
+          <div className="segmented rule-resolution-segmented">
+            <button
+              className={resolution === 'replace' ? 'active' : ''}
+              type="button"
+              onClick={() => onResolutionChange('replace')}
+            >
+              保留新规则
+            </button>
+            <button
+              className={resolution === 'keep_existing' ? 'active' : ''}
+              type="button"
+              onClick={() => onResolutionChange('keep_existing')}
+            >
+              保留已有规则
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <div className="rule-conflict-list">
+        {match.rules.map((rule) => (
+          <div className="rule-conflict-existing readonly" key={rule.id}>
+            <div className="rule-conflict-existing-fields">
+              <div>
+                <em>规则ID</em>
+                <span>{rule.ruleCode}</span>
+              </div>
+              <div>
+                <em>所属模块</em>
+                <span>{rule.module}</span>
+              </div>
+              <div>
+                <em>适用病历类型</em>
+                <span>{rule.recordType}</span>
+              </div>
+              <div>
+                <em>分值/扣分</em>
+                <span>{formatRuleScore(rule)}</span>
+              </div>
+              <div>
+                <em>来源类型</em>
+                <span>{rule.sourceCategory?.trim() || '-'}</span>
+              </div>
+            </div>
+            <p>{rule.dimension}</p>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -765,6 +840,24 @@ function previewRequiredComplete(rule: QcRule) {
   )
 }
 
+function formatImportFileName(fileName: string) {
+  if (fileName.length <= MAX_DISPLAY_FILE_NAME_CHARS) return fileName
+  const extension = fileName.match(/(\.[^.]+)$/)?.[1] ?? ''
+  const base = extension
+    ? fileName.slice(0, -extension.length)
+    : fileName
+  const available = MAX_DISPLAY_FILE_NAME_CHARS - extension.length - 3
+  return `${base.slice(0, Math.max(8, available))}...${extension}`
+}
+
+function defaultImportResolution(
+  status: RuleMatchResult['status'],
+): RuleImportResolution {
+  if (status === 'duplicate') return 'merge'
+  if (status === 'conflict') return 'replace'
+  return 'create'
+}
+
 function countChangedRules(
   rules: QcRule[],
   changes: Record<string, RuleMatchChange>,
@@ -948,8 +1041,8 @@ export function RuleLibraryPage() {
   const [importPhase, setImportPhase] = useState<ImportPhase>('select')
   const [parseError, setParseError] = useState('')
   const [parsedRules, setParsedRules] = useState<QcRule[]>([])
-  const [importMatchChanges, setImportMatchChanges] = useState<
-    Record<string, RuleMatchChange>
+  const [importResolutions, setImportResolutions] = useState<
+    Record<string, RuleImportResolution>
   >({})
   const [batchScoreOpen, setBatchScoreOpen] = useState(false)
   const [batchScoreDrafts, setBatchScoreDrafts] = useState<RuleScoreDraft[]>([])
@@ -1361,7 +1454,7 @@ export function RuleLibraryPage() {
     setImportPhase('select')
     setParseError('')
     setParsedRules([])
-    setImportMatchChanges({})
+    setImportResolutions({})
     setEditingIndex(null)
     setDeleteIndex(null)
     setImportCancelConfirmOpen(false)
@@ -1373,13 +1466,7 @@ export function RuleLibraryPage() {
   }
 
   const requestCloseImport = () => {
-    const hasExistingRuleChanges =
-      countChangedRules(activeRules, importMatchChanges) > 0
-    if (
-      importFiles.length > 0 ||
-      parsedRules.length > 0 ||
-      hasExistingRuleChanges
-    ) {
+    if (importFiles.length > 0 || parsedRules.length > 0) {
       setImportCancelConfirmOpen(true)
       return
     }
@@ -1392,9 +1479,6 @@ export function RuleLibraryPage() {
     }
     if (importPhase === 'uploading') {
       return '确认取消本次导入？正在进行的上传将中止，已上传文件不会保存。'
-    }
-    if (countChangedRules(activeRules, importMatchChanges) > 0) {
-      return '确认取消本次导入？已有规则的启用、停用或删除调整不会保存。'
     }
     return '确认取消本次导入？已上传文件和识别结果不会保存。'
   }
@@ -1427,7 +1511,7 @@ export function RuleLibraryPage() {
     setImportFiles([nextItem])
     setImportPhase('uploading')
     setParsedRules([])
-    setImportMatchChanges({})
+    setImportResolutions({})
     setEditingIndex(null)
     setDeleteIndex(null)
   }
@@ -1618,7 +1702,7 @@ export function RuleLibraryPage() {
     if (targets.length === 0) return
     setParseError('')
     setParsedRules([])
-    setImportMatchChanges({})
+    setImportResolutions({})
     setEditingIndex(null)
     setDeleteIndex(null)
     setImportFiles((current) =>
@@ -1690,6 +1774,14 @@ export function RuleLibraryPage() {
     >,
     value: string,
   ) => {
+    const targetRule = parsedRules[index]
+    if (targetRule) {
+      setImportResolutions((current) => {
+        const next = { ...current }
+        delete next[targetRule.id]
+        return next
+      })
+    }
     setParsedRules((current) =>
       current.map((rule, ruleIndex) =>
         ruleIndex === index ? { ...rule, [key]: value } : rule,
@@ -1703,6 +1795,14 @@ export function RuleLibraryPage() {
     value?: number,
     unit?: RuleScoreUnit,
   ) => {
+    const targetRule = parsedRules[index]
+    if (targetRule) {
+      setImportResolutions((current) => {
+        const next = { ...current }
+        delete next[targetRule.id]
+        return next
+      })
+    }
     setParsedRules((current) =>
       current.map((rule, ruleIndex) =>
         ruleIndex === index ? applyRuleScore(rule, mode, value, unit) : rule,
@@ -1722,20 +1822,10 @@ export function RuleLibraryPage() {
     const removed = parsedRules[index]
     if (!removed) return
     const remaining = parsedRules.filter((_, ruleIndex) => ruleIndex !== index)
-    const remainingMatchedIds = new Set(
-      remaining.flatMap((rule) =>
-        matchRule(rule, activeRules).rules.map((matched) => matched.id),
-      ),
-    )
-    const removedMatchedIds = matchRule(removed, activeRules).rules.map(
-      (matched) => matched.id,
-    )
     setParsedRules(remaining)
-    setImportMatchChanges((current) => {
+    setImportResolutions((current) => {
       const next = { ...current }
-      removedMatchedIds.forEach((ruleId) => {
-        if (!remainingMatchedIds.has(ruleId)) delete next[ruleId]
-      })
+      delete next[removed.id]
       return next
     })
   }
@@ -1829,13 +1919,22 @@ export function RuleLibraryPage() {
 
   const confirmImport = () => {
     if (importFiles.length === 0) return
-    if (
-      parsedRules.length === 0 &&
-      countChangedRules(activeRules, importMatchChanges) === 0
-    ) {
-      return
-    }
+    if (parsedRules.length === 0) return
     if (parsedRules.some((rule) => !previewRequiredComplete(rule))) return
+    const decisions: Record<string, RuleImportDecision> = Object.fromEntries(
+      parsedRules.map((rule) => {
+        const match = matchRule(rule, activeRules)
+        const resolution =
+          importResolutions[rule.id] ?? defaultImportResolution(match.status)
+        return [
+          rule.id,
+          {
+            resolution,
+            targetRuleIds: match.rules.map((matched) => matched.id),
+          },
+        ]
+      }),
+    )
     const batches = importFiles
       .map((item) => ({
         sourceCategory: item.sourceCategory,
@@ -1846,13 +1945,15 @@ export function RuleLibraryPage() {
       }))
       .filter((batch) => batch.candidates.length > 0)
     void dataService
-      .commitRuleImport(batches, importMatchChanges)
-      .then((imported) => {
+      .commitRuleImport(batches, decisions)
+      .then((result) => {
         load()
+        const handled =
+          result.created.length + result.merged.length + result.replaced.length
         push(
-          imported.length > 0
-            ? `已导入 ${imported.length} 条规则`
-            : '已保存已有规则变更',
+          handled > 0
+            ? `已处理 ${handled} 条规则`
+            : '本次未写入规则',
         )
         closeImport()
       })
@@ -1966,18 +2067,13 @@ export function RuleLibraryPage() {
   const canStartRecognition =
     importFiles.some((item) => item.uploadStatus === 'uploaded') &&
     importPhase === 'uploaded'
-  const importChangedRuleCount = countChangedRules(
-    activeRules,
-    importMatchChanges,
-  )
   const importCandidatesComplete = parsedRules.every(previewRequiredComplete)
   const canCommitImport =
     importPhase === 'preview' &&
     !isImportRecognizing &&
     importFiles.length > 0 &&
-    (parsedRules.length > 0
-      ? importCandidatesComplete
-      : importChangedRuleCount > 0)
+    parsedRules.length > 0 &&
+    importCandidatesComplete
   const filteredEnabledCount = filtered.filter((rule) => rule.enabled).length
   const editingRule = editingRuleId
     ? activeRules.find((rule) => rule.id === editingRuleId)
@@ -3611,9 +3707,7 @@ export function RuleLibraryPage() {
               >
                 {isImportRecognizing
                   ? '识别中'
-                  : parsedRules.length > 0
-                    ? `确认导入（${parsedRules.length}）`
-                    : `保存变更（${importChangedRuleCount}）`}
+                  : `确认导入（${parsedRules.length}）`}
               </button>
             ) : (
               <button
@@ -3746,9 +3840,6 @@ export function RuleLibraryPage() {
                     <div className="rule-recognition-file" key={item.id}>
                       <div className="rule-recognition-file-main">
                         <FileText size={16} />
-                        <strong title={item.file.name}>
-                          {item.file.name}
-                        </strong>
                         <span className={`rule-file-status ${status}`}>
                           {isImportRecognizing && status === 'recognizing' ? (
                             <LoaderCircle className="spin-icon" size={12} />
@@ -3756,6 +3847,12 @@ export function RuleLibraryPage() {
                             <CheckCircle2 size={12} />
                           ) : null}
                           {statusLabel}
+                        </span>
+                        <strong title={item.file.name}>
+                          {formatImportFileName(item.file.name)}
+                        </strong>
+                        <span className="rule-recognition-file-size">
+                          {formatFileSize(item.file.size)}
                         </span>
                         {failedUpload || failedRecognition ? (
                           <span className="rule-file-reason">
@@ -3774,7 +3871,6 @@ export function RuleLibraryPage() {
                         ) : null}
                       </div>
                       <div className="rule-recognition-file-meta">
-                        <span>{formatFileSize(item.file.size)}</span>
                         <div className="rule-recognition-file-source">
                           <span>来源类型</span>
                           <SourceCategoryField
@@ -3794,9 +3890,6 @@ export function RuleLibraryPage() {
                             }
                           />
                         </div>
-                        <span className="rule-recognition-file-count">
-                          {parsedRules.length} 条规则
-                        </span>
                       </div>
                     </div>
                   )
@@ -3807,17 +3900,13 @@ export function RuleLibraryPage() {
                 <em>
                   {isImportRecognizing
                     ? '识别中'
-                    : parsedRules.length > 0
-                    ? '核对并修正识别结果后确认导入'
-                    : '本次不新增识别规则'}
+                    : `${parsedRules.length} 条规则`}
                 </em>
               </div>
               {parsedRules.length === 0 ? (
                 <div className="notice">
                   {isImportRecognizing
                     ? '正在识别，识别成功的规则会显示在这里。'
-                    : importChangedRuleCount > 0
-                    ? '已移除全部识别结果，本次将仅保存对已有规则的变更。'
                     : '没有可导入的识别结果；可重新识别失败文件或直接取消。'}
                 </div>
               ) : null}
@@ -3828,6 +3917,9 @@ export function RuleLibraryPage() {
                     scoreResolution.mode === 'unset'
                       ? 'fixed'
                       : scoreResolution.mode
+                  const resolution =
+                    importResolutions[rule.id] ??
+                    defaultImportResolution(status)
                   return (
                     <div
                       className={`rule-preview-item ${status}`}
@@ -4074,13 +4166,13 @@ export function RuleLibraryPage() {
                       )}
                       {match.status !== 'new' && match.rules.length > 0 ? (
                         <div className="rule-related-existing">
-                          <RuleMatchBlock
+                          <ImportMatchBlock
                             match={match}
-                            changes={importMatchChanges}
-                            onChange={(ruleId, change) =>
-                              setImportMatchChanges((current) => ({
+                            resolution={resolution}
+                            onResolutionChange={(nextResolution) =>
+                              setImportResolutions((current) => ({
                                 ...current,
-                                [ruleId]: change,
+                                [rule.id]: nextResolution,
                               }))
                             }
                           />

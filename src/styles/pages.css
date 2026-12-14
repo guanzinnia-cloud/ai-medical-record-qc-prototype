@@ -506,7 +506,7 @@
 
 .rule-recognition-file-main strong {
   min-width: 0;
-  max-width: 45%;
+  max-width: 360px;
   overflow: hidden;
   color: var(--text);
   font-size: 12px;
@@ -517,6 +517,13 @@
 
 .rule-recognition-file-main .rule-file-status {
   flex: 0 0 auto;
+}
+
+.rule-recognition-file-size {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .rule-recognition-file-meta {
@@ -935,6 +942,28 @@
 .rule-match-reason {
   color: var(--text-muted);
   font-size: 11px;
+}
+
+.rule-match-resolution {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.rule-resolution-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.rule-resolution-segmented {
+  margin-left: auto;
+}
+
+.rule-resolution-segmented button {
+  min-height: 26px;
 }
 
 .rule-conflict-existing {
@@ -1868,6 +1897,12 @@
   padding: 3px 8px 3px 14px;
   color: var(--text-weak);
   font-size: 10px;
+}
+
+.rule-conflict-existing.readonly {
+  grid-template-columns:
+    minmax(90px, 0.7fr) minmax(110px, 0.9fr) minmax(100px, 0.8fr)
+    minmax(90px, 0.7fr) minmax(90px, 0.7fr);
 }
 
 .tree-visit {

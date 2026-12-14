@@ -461,6 +461,24 @@ export interface RuleMatchChange {
   deleted?: boolean
 }
 
+export type RuleImportResolution =
+  | 'create'
+  | 'merge'
+  | 'replace'
+  | 'keep_existing'
+
+export interface RuleImportDecision {
+  resolution: RuleImportResolution
+  targetRuleIds: string[]
+}
+
+export interface RuleImportCommitResult {
+  created: QcRule[]
+  merged: QcRule[]
+  replaced: QcRule[]
+  skipped: number
+}
+
 export type RuleScoreMode = 'fixed' | 'per_unit' | 'none' | 'unset'
 export type RuleScoreUnit = '次' | '项' | '页' | '处' | '份'
 export type RuleSourceCategory = string

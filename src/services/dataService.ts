@@ -45,6 +45,8 @@ import type {
   RoleRow,
   RoleScope,
   RuleFeedbackRecord,
+  RuleImportCommitResult,
+  RuleImportDecision,
   RuleMatchChange,
   RuleMatchResult,
   RuleScoreMode,
@@ -2238,29 +2240,23 @@ export const dataService = {
       sourceFile: string
       candidates: QcRule[]
     }>,
-    changes: Record<string, RuleMatchChange> = {},
-  ): Promise<QcRule[]> {
+    decisions: Record<string, RuleImportDecision> = {},
+  ): Promise<RuleImportCommitResult> {
     const session = requireSession()
     return simulate(() => {
       const importedAt = formatDateTime()
-      const baseRules = readRuleCatalog()
+      const nextRules = readRuleCatalog().map((rule) => ({ ...rule }))
       const candidateCount = batches.reduce(
         (sum, batch) => sum + batch.candidates.length,
         0,
       )
-      if (
-        candidateCount === 0 &&
-        !hasEffectiveRuleChanges(baseRules, changes)
-      ) {
+      if (candidateCount === 0) {
         throw new ApiError('VALIDATION', '没有可保存的规则变更')
       }
-      const { nextRules, deletedRuleCodes } = applyRuleMatchChanges(
-        baseRules,
-        changes,
-        importedAt,
-        session.user.name,
-      )
-      const imported: QcRule[] = []
+      const created: QcRule[] = []
+      const merged: QcRule[] = []
+      const replaced: QcRule[] = []
+      let skipped = 0
 
       batches.forEach((batch) => {
         const source = batch.sourceFile.replace(
@@ -2268,13 +2264,90 @@ export const dataService = {
           '',
         )
         batch.candidates.forEach((candidate) => {
+          const decision = decisions[candidate.id] ?? {
+            resolution: 'create',
+            targetRuleIds: [],
+          }
+          if (decision.resolution === 'keep_existing') {
+            skipped += 1
+            return
+          }
+
+          if (decision.resolution === 'merge') {
+            const targetId = decision.targetRuleIds[0]
+            const targetIndex = nextRules.findIndex(
+              (rule) => rule.id === targetId && !rule.deletedAt,
+            )
+            if (targetIndex < 0) {
+              skipped += 1
+              return
+            }
+            const previous = nextRules[targetIndex]
+            const updated: QcRule = {
+              ...previous,
+              dimension: candidate.dimension.trim(),
+              module: candidate.module,
+              recordType: candidate.recordType,
+              businessEvent:
+                candidate.businessEvent ?? previous.businessEvent,
+              score: candidate.score,
+              scoreMode: candidate.scoreMode,
+              scoreValue: candidate.scoreValue,
+              scoreUnit: candidate.scoreUnit,
+              executor: candidate.executor,
+              sourceCategory:
+                candidate.sourceCategory?.trim() ||
+                batch.sourceCategory.trim(),
+              sourceFile: batch.sourceFile,
+              enabled:
+                candidate.enabled && isRuleScoreConfigured(candidate),
+              updatedAt: importedAt,
+              version: (previous.version ?? 1) + 1,
+              history: [
+                ...(previous.history ?? []),
+                {
+                  version: previous.version ?? 1,
+                  ruleCode: previous.ruleCode,
+                  ruleContent: previous.dimension,
+                  sourceCategory: previous.sourceCategory,
+                  sourceFile: previous.sourceFile,
+                  module: previous.module,
+                  recordType: previous.recordType,
+                  score: previous.score,
+                  importedAt: previous.importedAt,
+                  operator: session.user.name,
+                },
+              ],
+            }
+            nextRules[targetIndex] = updated
+            merged.push(updated)
+            return
+          }
+
+          if (decision.resolution === 'replace') {
+            decision.targetRuleIds.forEach((targetRuleId) => {
+              const targetIndex = nextRules.findIndex(
+                (rule) => rule.id === targetRuleId && !rule.deletedAt,
+              )
+              if (targetIndex < 0) return
+              const target = nextRules[targetIndex]
+              nextRules[targetIndex] = {
+                ...target,
+                enabled: false,
+                deletedAt: importedAt,
+                deletedBy: session.user.name,
+              }
+              replaced.push(nextRules[targetIndex])
+            })
+          }
+
           const preferredCode = candidate.ruleCode.trim()
           const ruleCode =
             preferredCode &&
             !nextRules.some((rule) => rule.ruleCode === preferredCode)
               ? preferredCode
               : nextManualRuleCode(nextRules)
-          const created: QcRule = {
+          const nextRule: QcRule = {
             ...candidate,
             id: `rule-import-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
             ruleCode,
@@ -2291,33 +2364,25 @@ export const dataService = {
             deletedAt: undefined,
             deletedBy: undefined,
           }
-          nextRules.unshift(created)
-          imported.push(created)
+          nextRules.unshift(nextRule)
+          created.push(nextRule)
         })
       })
 
       writeRuleCatalog(nextRules)
-      if (imported.length > 0) {
+      if (created.length > 0 || merged.length > 0 || replaced.length > 0) {
         const fileNames = batches
           .filter((batch) => batch.candidates.length > 0)
           .map((batch) => batch.sourceFile)
           .join('、')
         appendAudit(
           '导入规则',
-          `${fileNames}（${imported.length}条）`,
+          `${fileNames}（新增${created.length}条、合并${merged.length}条、替换${replaced.length}条）`,
           session.user.name,
           session.user.roleName,
         )
       }
-      deletedRuleCodes.forEach((ruleCode) => {
-        appendAudit(
-          '删除规则',
-          ruleCode,
-          session.user.name,
-          session.user.roleName,
-        )
-      })
-      return imported
+      return { created, merged, replaced, skipped }
     })
   },
 
