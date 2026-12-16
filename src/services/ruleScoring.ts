@@ -11,10 +11,13 @@ export function resolveRuleScore(rule: QcRule): RuleScoreResolution {
     return { mode: rule.scoreMode }
   }
   if (rule.scoreMode === 'fixed' || rule.scoreMode === 'per_unit') {
+    const fallbackValue = Number.parseFloat(rule.score)
     return {
       mode: rule.scoreMode,
-      value: rule.scoreValue,
-      unit: rule.scoreUnit,
+      value:
+        rule.scoreValue ??
+        (Number.isFinite(fallbackValue) ? fallbackValue : undefined),
+      unit: rule.scoreMode === 'per_unit' ? '次' : undefined,
     }
   }
 
@@ -22,10 +25,10 @@ export function resolveRuleScore(rule: QcRule): RuleScoreResolution {
   if (/待设置/.test(rule.score)) return { mode: 'unset' }
   const value = Number.parseFloat(rule.score)
   if (!Number.isFinite(value) || value <= 0) return { mode: 'unset' }
-  const unit = rule.score.match(/\/(次|项|页|处|份)/)?.[1] as
-    | RuleScoreUnit
-    | undefined
-  return { mode: unit ? 'per_unit' : 'fixed', value, unit }
+  const perUnit = /\/(?:次|项|页|处|份)/.test(rule.score)
+  return perUnit
+    ? { mode: 'per_unit', value, unit: '次' }
+    : { mode: 'fixed', value }
 }
 
 export function isRuleScoreConfigured(rule: QcRule) {
@@ -63,7 +66,10 @@ export function decorateIssueDeductions(
         : issue
     }
     const resolved = resolveRuleScore(rule)
-    const quantity = resolved.mode === 'per_unit' ? 1 : undefined
+    const quantity =
+      resolved.mode === 'per_unit'
+        ? Math.max(1, issue.scoreQuantity ?? 1)
+        : undefined
     const deduction =
       (resolved.mode === 'fixed' || resolved.mode === 'per_unit') &&
       resolved.value &&

@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth, useToast } from '../app/AppProviders'
 import {
-  EmptyState,
   ErrorState,
   LoadingState,
   Modal,
@@ -26,16 +25,6 @@ const sections = [
 ] as const
 
 type SectionKey = (typeof sections)[number]['key']
-
-function PageHeading() {
-  return (
-    <div className="page-heading">
-      <div>
-        <h1>系统管理</h1>
-      </div>
-    </div>
-  )
-}
 
 function Switch({
   checked,
@@ -226,14 +215,6 @@ export function SystemPage() {
     [roles],
   )
 
-  const selectedMenuCount = visibleMenus.filter((menu) =>
-    rolePermissionKeys.has(menu.viewKey),
-  ).length
-  const selectedOperateCount = visibleMenus.filter((menu) => {
-    const keys = menuOperateKeys(menu)
-    return keys.length > 0 && keys.every((key) => rolePermissionKeys.has(key))
-  }).length
-
   const rolePermissionDirty = useMemo(() => {
     if (rolePermissionKeys.size !== savedRolePermissionKeys.size) return true
     return Array.from(rolePermissionKeys).some(
@@ -351,10 +332,8 @@ export function SystemPage() {
 
   return (
     <div className="page-stack system-page">
-      <PageHeading />
-
       <section className="panel system-shell">
-        <div className="sub-tabs system-tabs">
+        <div className="sub-tabs system-tabs" data-ann="system-tabs">
           {sections.map((item) => {
             const Icon = item.icon
             return (
@@ -380,11 +359,12 @@ export function SystemPage() {
             {section === 'users' ? (
               <div className="system-user-layout system-user-layout-single">
                 <div className="system-user-main">
-                  <div className="system-user-toolbar">
+                  <div className="system-user-toolbar" data-ann="system-user-filters">
                     <div className="search-field">
                       <Search size={15} />
                       <input
                         className="input"
+                        data-ann="system-user-search"
                         placeholder="姓名 / 用户编号 / 科室 / 角色"
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
@@ -429,11 +409,8 @@ export function SystemPage() {
                     </span>
                   </div>
 
-                  {filteredUsers.length === 0 ? (
-                    <EmptyState title="暂无用户" />
-                  ) : (
-                    <div className="data-table-wrap system-user-table-wrap">
-                      <table className="data-table system-user-table">
+                  <div className="data-table-wrap system-user-table-wrap">
+                      <table className="data-table system-user-table" data-ann="system-user-table">
                         <thead>
                           <tr>
                             <th>用户编号</th>
@@ -458,15 +435,26 @@ export function SystemPage() {
                               <td>
                                 <StatusTag value={user.status} />
                               </td>
-                              <td className="actions">
+                              <td className="actions" data-ann="system-user-row-actions">
                                 <button
                                   className="btn sm"
+                                  data-ann="system-user-assign-role"
                                   type="button"
                                   disabled={!canEdit}
                                   title={!canEdit ? '当前角色仅可查看' : undefined}
                                   onClick={() => {
                                     setBindTarget(user)
-                                    setBindRole(user.roles)
+                                    const currentRole = roles.find(
+                                      (role) =>
+                                        role.name === user.roles &&
+                                        role.status === '启用',
+                                    )
+                                    setBindRole(
+                                      currentRole?.name ??
+                                        roles.find((role) => role.status === '启用')
+                                          ?.name ??
+                                        '',
+                                    )
                                   }}
                                 >
                                   分配角色
@@ -482,8 +470,7 @@ export function SystemPage() {
                           ))}
                         </tbody>
                       </table>
-                    </div>
-                  )}
+                  </div>
 
                   <TablePagination
                     total={filteredUsers.length}
@@ -501,13 +488,14 @@ export function SystemPage() {
 
             {section === 'roles' ? (
               <div className="system-role-layout">
-                <aside className="system-role-list">
+                <aside className="system-role-list" data-ann="system-role-list">
                   {roleGroups.map((group) => (
                     <div className="system-role-group" key={group.label}>
                       <div className="system-role-group-head">
                         <span>{group.label}</span>
                         <button
                           className="icon-btn system-role-group-add"
+                          data-ann="system-role-add"
                           type="button"
                           title={`新增${group.label}角色`}
                           disabled={!canEdit}
@@ -546,7 +534,7 @@ export function SystemPage() {
                   ))}
                 </aside>
 
-                <div className="system-role-main">
+                <div className="system-role-main" data-ann="system-role-permission-panel">
                   <div className="system-role-head">
                     <div>
                       <div className="system-role-title">
@@ -565,27 +553,25 @@ export function SystemPage() {
                               onChange={() => setRoleStatus(selectedRole)}
                             />
                             <span>{selectedRole.status}</span>
-                          </span>
-                        ) : null}
-                        {selectedRole?.description ? (
-                          <span
-                            className="system-role-description"
-                            title={selectedRole.description}
-                          >
-                            {selectedRole.description}
+                            <span className="system-role-head-count">
+                              {
+                                users.filter(
+                                  (user) => user.roles === selectedRole.name,
+                                ).length
+                              }{' '}
+                              人
+                            </span>
                           </span>
                         ) : null}
                       </div>
-                      <div className="system-role-meta">
-                        <span>{selectedRole?.scope}</span>
-                        <span>
-                          {users.filter((user) => user.roles === selectedRole?.name).length}{' '}
-                          人
-                        </span>
-                        <span>
-                          已选 {selectedMenuCount} 个菜单 · {selectedOperateCount} 项操作
-                        </span>
-                      </div>
+                      {selectedRole?.description ? (
+                        <div
+                          className="system-role-description"
+                          title={selectedRole.description}
+                        >
+                          {selectedRole.description}
+                        </div>
+                      ) : null}
                     </div>
                     <div className="system-role-actions">
                       {roleEditing ? (

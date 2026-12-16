@@ -1,4 +1,5 @@
-import type { DocumentNode, QcIssue } from '../types'
+import type { DocumentNode, QcIssue, QcRule } from '../types'
+import { ensureIssueTargetMetadata } from './issueTargets'
 
 export type IssueFixCheck =
   | { canApply: true; value: string }
@@ -8,54 +9,77 @@ function normalizeText(value: string) {
   return value.replace(/[\s，。；;、,.!?！？：:]/g, '').trim()
 }
 
+function normalizeFieldValue(value: string) {
+  return value.replace(/\r\n/g, '\n').trim()
+}
+
 function resolveFixMode(issue: QcIssue): QcIssue['fixMode'] {
   if (issue.fixMode) return issue.fixMode
-  return issue.modifiable && issue.targetFieldKey && issue.proposedValue
+  return issue.modifiable && primaryIssueTarget(issue).fieldKey && issue.proposedValue
     ? 'replace_field'
     : 'none'
+}
+
+function primaryIssueTarget(issue: QcIssue) {
+  const target = ensureIssueTargetMetadata(issue).targets?.find((item) => item.docId)
+  return {
+    docId: target?.docId ?? issue.docId,
+    fieldKey: target?.fieldKey ?? issue.targetFieldKey,
+  }
+}
+
+export function issueSourceFieldChanged(
+  issue: QcIssue,
+  documents: DocumentNode[],
+): boolean {
+  const target = primaryIssueTarget(issue)
+  const document = documents.find((item) => item.id === target.docId)
+  if (!document || !target.fieldKey) return false
+  const field = document.fields.find((item) => item.key === target.fieldKey)
+  if (!field) return false
+  if (issue.sourceFieldValue !== undefined) {
+    return normalizeFieldValue(field.value) !== normalizeFieldValue(issue.sourceFieldValue)
+  }
+  const original = normalizeText(issue.original)
+  return Boolean(original) && !normalizeText(field.value).includes(original)
 }
 
 export function issueFixCheck(
   issue: QcIssue,
   documents: DocumentNode[],
-  issues: QcIssue[],
+  _issues: QcIssue[],
+  rule?: QcRule,
 ): IssueFixCheck {
-  if (issue.status !== 'open') return { canApply: false, reason: '当前问题已处理' }
+  if (issue.status === 'fixed') {
+    return { canApply: false, reason: '当前问题已一键修改' }
+  }
   if (!issue.modifiable) return { canApply: false, reason: '当前问题仅提供整改建议' }
   if (resolveFixMode(issue) !== 'replace_field') {
     return { canApply: false, reason: '当前问题不支持自动写入' }
   }
+  if (!rule) {
+    return { canApply: false, reason: '未找到规则配置，不能自动写入' }
+  }
+  if (rule.modifyMode !== 'one_click') {
+    return { canApply: false, reason: '当前规则仅支持整改建议' }
+  }
   if (issue.evidenceStatus !== 'available') {
     return { canApply: false, reason: '证据不足，不能自动写入' }
   }
-  if (!issue.targetFieldKey) {
+  const target = primaryIssueTarget(issue)
+  if (!target.fieldKey) {
     return { canApply: false, reason: '当前问题未绑定可修改字段' }
   }
-  const document = documents.find((item) => item.id === issue.docId)
+  const document = documents.find((item) => item.id === target.docId)
   if (!document) return { canApply: false, reason: '目标文书不存在' }
   if (!document.editable) return { canApply: false, reason: '目标文书不可编辑' }
-  const field = document.fields.find((item) => item.key === issue.targetFieldKey)
+  const field = document.fields.find((item) => item.key === target.fieldKey)
   if (!field) return { canApply: false, reason: '目标字段不存在' }
   const value = issue.proposedValue?.trim() ?? ''
   if (!value) return { canApply: false, reason: '整改建议未给出可写入内容' }
   if (value.length > 5000) return { canApply: false, reason: '建议内容超出单字段长度限制' }
   if (normalizeText(value) === normalizeText(field.value)) {
     return { canApply: false, reason: '字段内容已与建议一致' }
-  }
-  const original = normalizeText(issue.original)
-  if (original && !normalizeText(field.value).includes(original)) {
-    return { canApply: false, reason: '字段原文已变化，请重新质控' }
-  }
-  const hasConflict = issues.some(
-    (other) =>
-      other.id !== issue.id &&
-      other.status === 'open' &&
-      other.docId === issue.docId &&
-      other.targetFieldKey === issue.targetFieldKey &&
-      resolveFixMode(other) === 'replace_field',
-  )
-  if (hasConflict) {
-    return { canApply: false, reason: '同一字段存在多个修改建议，请逐条确认' }
   }
   return { canApply: true, value }
 }

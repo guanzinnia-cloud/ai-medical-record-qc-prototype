@@ -163,34 +163,14 @@ export function useAuth() {
   return context
 }
 
-interface ToastItem {
-  id: number
-  message: string
-}
-
 const ToastContext = createContext<{ push: (message: string) => void } | null>(null)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<ToastItem[]>([])
-
-  const push = useCallback((message: string) => {
-    const id = Date.now() + Math.random()
-    setItems((current) => [...current, { id, message }])
-    window.setTimeout(() => {
-      setItems((current) => current.filter((item) => item.id !== id))
-    }, 2600)
-  }, [])
+  const push = useCallback((_message: string) => undefined, [])
 
   return (
     <ToastContext.Provider value={{ push }}>
       {children}
-      <div className="toast-stack" aria-live="polite">
-        {items.map((item) => (
-          <div className="toast" key={item.id}>
-            {item.message}
-          </div>
-        ))}
-      </div>
     </ToastContext.Provider>
   )
 }

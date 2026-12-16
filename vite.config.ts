@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import prototypeAnnotatorWritePlugin from './src/prototype-annotator/prototypeAnnotatorVitePlugin.js'
 
 export default defineConfig(({ mode }) => {
   const standalone = mode === 'standalone'
   return {
     base: standalone ? './' : '/',
-    plugins: [react()],
+    plugins: [react(), prototypeAnnotatorWritePlugin()],
     build: {
       outDir: standalone ? 'dist-standalone' : 'dist',
       emptyOutDir: true,

@@ -9,13 +9,9 @@ const statusLabels: Record<QcTask['status'], string> = {
 }
 
 export function qcTaskDisplayLabel(
-  task: Pick<QcTask, 'status' | 'cancelReasonCode'>,
+  task: Pick<QcTask, 'status'>,
 ) {
-  if (task.status !== 'cancelled') return statusLabels[task.status]
-  if (task.cancelReasonCode === 'manual_cancel') return '已取消 · 手动取消'
-  if (task.cancelReasonCode === 'doctor_unlock') return '已取消 · 医生解锁'
-  if (task.cancelReasonCode === 'service_timeout') return '已取消 · 自动取消'
-  return '已取消 · 其他原因'
+  return statusLabels[task.status]
 }
 
 export function canRetryQcTask(

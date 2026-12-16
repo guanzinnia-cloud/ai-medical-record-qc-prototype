@@ -111,6 +111,12 @@ export interface PatientVisit {
   sex: '男' | '女'
   age: number
   idCard: string
+  birthPlace?: string
+  occupation?: string
+  marital?: string
+  ethnicity?: string
+  bloodType?: string
+  drugAllergy?: string
   visitType: VisitType
   visitTime: string
   admissionNo?: string
@@ -163,12 +169,35 @@ export interface DocumentField {
     | '病理'
     | '医嘱'
     | '病案首页'
-  sources?: FieldSourceReference[]
 }
 
 export type DocumentTreeGroup = '本次记录' | '历史资料'
 export type DocumentCategory = '病案首页' | '病历文书' | '检验' | '检查' | '病理'
 export type DocumentContextKind = 'current' | 'history'
+export type StandardDocumentTypeCode =
+  | 'outpatient-emergency-record'
+  | 'outpatient-first-record'
+  | 'outpatient-followup-record'
+  | 'outpatient-surgery-record'
+  | 'outpatient-anesthesia-record'
+  | 'outpatient-lab-report'
+  | 'outpatient-exam-report'
+  | 'outpatient-pathology-report'
+  | 'inpatient-medical-record-home'
+  | 'inpatient-admission-record'
+  | 'inpatient-first-course'
+  | 'inpatient-daily-course'
+  | 'inpatient-senior-round'
+  | 'inpatient-consultation'
+  | 'inpatient-preop-discussion'
+  | 'inpatient-preop-summary'
+  | 'inpatient-surgery-record'
+  | 'inpatient-transfer-out'
+  | 'inpatient-transfer-in'
+  | 'inpatient-discharge-record'
+  | 'inpatient-lab-report'
+  | 'inpatient-exam-report'
+  | 'inpatient-pathology-report'
 
 export interface DocumentNode {
   id: string
@@ -180,6 +209,9 @@ export interface DocumentNode {
   visitTime?: string
   dept?: string
   module: string
+  docTypeCode?: StandardDocumentTypeCode
+  recordTime?: string
+  instanceLabel?: string
   name: string
   nodeType: 'clinical_document' | 'report' | 'history_document' | 'medical_record_home'
   editable: boolean
@@ -209,21 +241,6 @@ export type EvidenceRelation =
   | '病案首页'
   | '规则'
 
-export interface FieldSourceReference {
-  id: string
-  directory: EvidenceDirectory
-  category?: EvidenceCategory
-  relation: EvidenceRelation
-  sourceId?: string
-  contextKind?: 'current' | 'history'
-  visitTime?: string
-  visitKey?: string
-  sourceName: string
-  sourcePath: string
-  quoteText: string
-  status: EvidenceStatus
-}
-
 export interface QcEvidence {
   id: string
   directory: EvidenceDirectory
@@ -232,8 +249,28 @@ export interface QcEvidence {
   type: string
   sourceName: string
   sourcePath?: string
+  sourceDocumentId?: string
+  sourceDocumentName?: string
+  sourceFieldKey?: string
+  sourceFieldLabel?: string
+  readonly?: boolean
   text: string
   status: EvidenceStatus
+}
+
+export type IssueTargetScope =
+  | 'field'
+  | 'document'
+  | 'cross_document'
+  | 'visit'
+
+export interface QcIssueTarget {
+  docId?: string
+  docName?: string
+  fieldKey?: string
+  fieldLabel?: string
+  sectionName?: string
+  editable?: boolean
 }
 
 export interface QcIssue {
@@ -259,8 +296,12 @@ export interface QcIssue {
   ruleBasis: string
   targetFieldKey?: string
   targetFieldLabel?: string
+  targetScope?: IssueTargetScope
+  targets?: QcIssueTarget[]
   fixMode?: 'none' | 'replace_field'
   proposedValue?: string
+  sourceFieldValue?: string
+  sourceFieldVersion?: string
   evidenceStatus: EvidenceStatus
   evidence: QcEvidence[]
   modifiable: boolean
@@ -271,8 +312,9 @@ export interface QcIssue {
   scoreUnit?: RuleScoreUnit
   scoreQuantity?: number
   deduction?: number
-  status: 'open' | 'fixed' | 'appealed' | 'false_positive'
+  status: 'open' | 'fixed' | 'false_positive'
   falsePositiveReason?: string
+  ruleFeedbackSubmitted?: boolean
 }
 
 export interface QcTask {
@@ -291,47 +333,10 @@ export interface QcTask {
   roundId?: string
   recordVersion?: number
   cancelReason?: string
-  // status=cancelled 时必须写入取消来源，页面据此展示两个取消子状态。
-  cancelReasonCode?: 'doctor_unlock' | 'manual_cancel' | 'service_timeout'
+  // status=cancelled 时保留取消来源，仅用于重试判定与审计，不作为主状态展示。
+  cancelReasonCode?: 'manual_cancel' | 'service_timeout'
   failureReasonCode?: QcFailureReasonCode
   cancelledAt?: string
-}
-
-export type AiGenerationStatus =
-  | 'queued'
-  | 'running'
-  | 'done'
-  | 'failed'
-  | 'cancelled'
-  | 'applied'
-  | 'expired'
-
-export interface AiGenerationTask {
-  id: string
-  lsh: string
-  docId: string
-  docCode: string
-  trigger: 'discharge_summary' | 'new_document' | 'chief_complaint'
-  status: AiGenerationStatus
-  queuedAt: string
-  startedAt?: string
-  finishedAt?: string
-  elapsedMs?: number
-  errorMessage?: string
-  resultVersion: string
-  fields: Array<{
-    fieldPath: string
-    value: string
-    sources: FieldSourceReference[]
-    missingReason?: string
-  }>
-  contextScope: {
-    currentVisit: boolean
-    historyVisits: boolean
-    historyWarning?: string
-  }
-  constraintRuleIds: string[]
-  rulePackageVersion: string
 }
 
 export interface RectificationMessage {
@@ -348,7 +353,6 @@ export interface RectificationMessage {
   doctorName: string
   status:
     | '待整改'
-    | '已申诉待复核'
     | '已整改待复核'
     | '复核通过'
     | '已退回'
@@ -367,8 +371,7 @@ export interface RectificationMessage {
   issueStates?: Record<
     string,
     {
-      status: 'fixed' | 'appealed'
-      reason?: string
+      status: 'fixed'
       at: string
     }
   >
@@ -378,7 +381,7 @@ export interface RuleFeedbackRecord {
   id: string
   appealId: string
   time: string
-  source: '自主质控' | '整改申诉'
+  source: '自主质控'
   doctorId: string
   doctorName: string
   dept: string
@@ -422,6 +425,7 @@ export interface QcRule {
   module: string
   recordType: string
   businessEvent?: string
+  modifyMode?: RuleModifyMode
   score: string
   scoreMode?: RuleScoreMode
   scoreValue?: number
@@ -464,8 +468,9 @@ export interface RuleImportCommitResult {
 }
 
 export type RuleScoreMode = 'fixed' | 'per_unit' | 'none' | 'unset'
-export type RuleScoreUnit = '次' | '项' | '页' | '处' | '份'
+export type RuleScoreUnit = '次'
 export type RuleSourceCategory = string
+export type RuleModifyMode = 'one_click' | 'suggest'
 
 export interface CreateRuleInput {
   ruleContent: string
@@ -514,9 +519,25 @@ export interface ScheduledRunRecord {
   issueCount: number
   recordVersion?: number
   cancelReason?: string
-  cancelReasonCode?: 'doctor_unlock' | 'manual_cancel' | 'service_timeout'
+  cancelReasonCode?: 'manual_cancel' | 'service_timeout'
   failureReasonCode?: QcFailureReasonCode
   cancelledAt?: string
+}
+
+export interface ScheduledRunAttempt {
+  id: string
+  recordId: string
+  attemptNo: number
+  scope: 'single' | 'failed_batch'
+  submittedAt: string
+  startedAt?: string
+  finishedAt?: string
+  status: QcTask['status']
+  score?: number
+  highCount?: number
+  issueCount?: number
+  failureReason?: string
+  failureReasonCode?: QcFailureReasonCode
 }
 
 export interface ScheduledRun {
@@ -532,7 +553,6 @@ export interface ScheduledRun {
     | 'queued'
     | 'running'
     | 'success'
-    | 'partial_cancelled'
     | 'partial_failed'
     | 'failed'
     | 'cancelled'
@@ -540,9 +560,8 @@ export interface ScheduledRun {
   successCount: number
   failedCount: number
   scopeSummary: string
-  retryOfRunId?: string
-  retryIndex?: number
   records: ScheduledRunRecord[]
+  attempts?: ScheduledRunAttempt[]
 }
 
 export type OverviewGranularity = 'day' | 'week' | 'month'

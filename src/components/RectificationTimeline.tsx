@@ -1,7 +1,10 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { RectificationMessage } from '../types'
-import { rectificationRoundStatusLabel } from '../services/patientStatus'
+import {
+  rectificationRoundIntro,
+  rectificationRoundStatusLabel,
+} from '../services/patientStatus'
 import { StatusTag } from './ui'
 
 export function RectificationTimeline({
@@ -31,10 +34,13 @@ export function RectificationTimeline({
       {ordered.map((round) => {
         const isCurrent = round.roundId === currentId
         const isFirst = round.roundNo === 1 || !round.sourceRoundId
+        const intro = rectificationRoundIntro(round, ordered)
+        const hasNextRound = ordered.some(
+          (item) => item.sourceRoundId === round.roundId,
+        )
         const initiatedAt = isFirst
           ? round.feedbackTime
-          : rounds.find((item) => item.roundId === round.sourceRoundId)?.reviewTime ??
-            round.feedbackTime
+          : intro.time
         const isExpanded = expanded.has(round.roundId)
         const toggle = () =>
           setExpanded((current) => {
@@ -69,10 +75,10 @@ export function RectificationTimeline({
             </header>
             {isExpanded ? (
               <>
-                {isFirst ? (
+                {intro.text ? (
                   <div className="rectification-history-row">
-                    <span>质控反馈</span>
-                    <p>{round.note}</p>
+                    <span>{isFirst ? '质控反馈' : '复核意见'}</span>
+                    <p>{intro.text}</p>
                   </div>
                 ) : null}
                 {round.doctorNote ? (
@@ -82,7 +88,7 @@ export function RectificationTimeline({
                     <time>{round.doctorSubmitTime ?? '-'}</time>
                   </div>
                 ) : null}
-                {round.reviewNote ? (
+                {round.reviewNote && !hasNextRound ? (
                   <div className="rectification-history-row">
                     <span>复核意见</span>
                     <p>{round.reviewNote}</p>

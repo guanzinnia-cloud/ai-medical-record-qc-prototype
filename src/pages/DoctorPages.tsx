@@ -1,6 +1,5 @@
 import {
   AlertCircle,
-  ArrowLeft,
   AudioLines,
   CheckCircle2,
   ChevronDown,
@@ -8,7 +7,6 @@ import {
   ClipboardCheck,
   FileText,
   FileSignature,
-  LockOpen,
   LocateFixed,
   Mic,
   Pause,
@@ -29,7 +27,8 @@ import {
   getPaginationRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth, useToast } from '../app/AppProviders'
 import {
@@ -43,14 +42,16 @@ import {
   TablePagination,
 } from '../components/ui'
 import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
-import { EvidenceList, FieldEvidenceList } from '../components/EvidenceList'
+import { EvidenceList } from '../components/EvidenceList'
 import { QcFailureReasonTag } from '../components/QcFailureReason'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { QcScanOverlay } from '../components/QcScanOverlay'
 import { RectificationTimeline } from '../components/RectificationTimeline'
-import { dataService } from '../services/dataService'
+import { ApiError } from '../services/apiClient'
+import { dataService, type ManagementQcSummary } from '../services/dataService'
 import {
   canRunDoctorQc,
+  countMarkedIssues,
   doctorStatusLabel,
   latestIssueAction,
   rectificationStatusLabel,
@@ -60,13 +61,40 @@ import {
   canRetryQcTask,
   qcTaskDisplayLabel,
 } from '../services/qcTaskStatus'
-import { issueFixCheck } from '../services/issueFix'
+import { issueFixCheck, issueSourceFieldChanged } from '../services/issueFix'
+import {
+  DOCUMENT_CATEGORY_ORDER,
+  DOCUMENT_MODULE_ORDER,
+  compareDocumentNodes,
+  groupHistoryDocumentVisits,
+} from '../services/documentCatalog'
+import {
+  getIssueNavigationTarget,
+  getIssueTargetDocumentIds,
+  getIssueTargetText,
+} from '../services/issueTargets'
+import {
+  ensurePrototypeFieldHistory,
+  ensureRoundFieldBaselines,
+  FIELD_HISTORY_CHANGED_EVENT,
+  getFieldModificationHistory,
+  recordRoundFieldChanges,
+  type FieldModificationHistory,
+} from '../services/fieldModificationHistory'
+import { registerLeaveGuard } from '../services/leaveGuard'
+import {
+  closeWorkspaceDetail,
+  doctorQueuePath,
+  readQueueState,
+  queueStateKey,
+  writeQueueScroll,
+  writeQueueState,
+} from '../services/workspaceState'
 import type {
   DocumentCategory,
   DocumentField,
   DocumentNode,
   DocumentTreeGroup,
-  FieldSourceReference,
   PatientVisit,
   QcEvidence,
   QcIssue,
@@ -75,38 +103,6 @@ import type {
   RectificationMessage,
   TemplateItem,
 } from '../types'
-
-const documentModuleOrder = [
-  '入院文书',
-  '病程记录',
-  '出院文书',
-  '门诊文书',
-  '门诊手术',
-  '门诊麻醉',
-]
-const documentNameOrder = [
-  '入院病历（大病历）',
-  '入院记录',
-  '首次病程记录',
-  '日常病程记录',
-  '上级医师查房记录',
-  '会诊记录',
-  '术前讨论/术前小结',
-  '手术记录',
-  '阶段小结',
-  '出院记录',
-  '转科记录',
-  '门急诊记录',
-  '门诊初诊记录',
-  '门诊复诊记录',
-  '门诊手术记录',
-  '门诊麻醉记录',
-]
-
-function documentOrderIndex(order: string[], value: string) {
-  const index = order.indexOf(value)
-  return index === -1 ? 99 : index
-}
 
 function PageHeading({
   title,
@@ -177,192 +173,6 @@ function voiceRecordTime(value = new Date()) {
   return `${parts[0]}-${parts[1]}-${parts[2]} ${parts[3]}:${parts[4]}`
 }
 
-type GeneratedSourceSpec = {
-  docName: string
-  fieldKey: string
-  contextKind?: 'current' | 'history'
-}
-
-const generatedSourceSpecs: Record<string, GeneratedSourceSpec[]> = {
-  chief_complaint: [
-    { docName: '入院记录', fieldKey: 'chief_complaint' },
-    { docName: '入院记录', fieldKey: 'history_chief', contextKind: 'history' },
-  ],
-  present_illness: [
-    { docName: '入院记录', fieldKey: 'present_illness' },
-    {
-      docName: '入院病历（大病历）',
-      fieldKey: 'history_present',
-      contextKind: 'history',
-    },
-  ],
-  past_history: [{ docName: '入院记录', fieldKey: 'past_history' }],
-  allergy_history: [{ docName: '入院记录', fieldKey: 'allergy_history' }],
-  tcm_four_diagnosis: [{ docName: '入院记录', fieldKey: 'tcm_four_diagnosis' }],
-  tcm_diagnosis: [{ docName: '入院记录', fieldKey: 'tcm_diagnosis' }],
-  tcm_syndrome: [{ docName: '入院记录', fieldKey: 'tcm_syndrome' }],
-  treatment_principle: [{ docName: '入院记录', fieldKey: 'treatment_principle' }],
-  prescription: [{ docName: '入院记录', fieldKey: 'prescription' }],
-  condition_change: [{ docName: '日常病程记录', fieldKey: 'condition_change' }],
-  lab_review: [
-    { docName: '日常病程记录', fieldKey: 'lab_review' },
-    { docName: '血常规报告', fieldKey: 'result' },
-    { docName: '胸部 CT 报告', fieldKey: 'conclusion' },
-  ],
-  plan: [{ docName: '日常病程记录', fieldKey: 'plan' }],
-  case_summary: [{ docName: '首次病程记录', fieldKey: 'case_summary' }],
-  initial_diagnosis: [{ docName: '首次病程记录', fieldKey: 'initial_diagnosis' }],
-  treatment_plan: [{ docName: '首次病程记录', fieldKey: 'treatment_plan' }],
-  admission_diagnosis: [
-    { docName: '首次病程记录', fieldKey: 'initial_diagnosis' },
-    { docName: '入院记录', fieldKey: 'tcm_diagnosis' },
-  ],
-  course_summary: [
-    { docName: '入院记录', fieldKey: 'present_illness' },
-    { docName: '首次病程记录', fieldKey: 'treatment_plan' },
-    { docName: '日常病程记录', fieldKey: 'condition_change' },
-    { docName: '日常病程记录', fieldKey: 'lab_review' },
-    { docName: '胸部 CT 报告', fieldKey: 'conclusion' },
-    {
-      docName: '入院病历（大病历）',
-      fieldKey: 'history_present',
-      contextKind: 'history',
-    },
-  ],
-  discharge_advice: [
-    { docName: '日常病程记录', fieldKey: 'plan' },
-    { docName: '阶段小结', fieldKey: 'next_plan' },
-    { docName: '上级医师查房记录', fieldKey: 'round_plan' },
-  ],
-  followup_plan: [
-    { docName: '日常病程记录', fieldKey: 'plan' },
-    { docName: '阶段小结', fieldKey: 'next_plan' },
-  ],
-}
-
-function buildGeneratedSources(
-  targetDoc: DocumentNode,
-  fieldKey: string,
-  documents: DocumentNode[],
-): FieldSourceReference[] {
-  const seen = new Set<string>()
-  return (generatedSourceSpecs[fieldKey] ?? []).flatMap((spec, index) => {
-    const sourceDoc =
-      documents.find(
-        (doc) =>
-          doc.name === spec.docName &&
-          doc.contextKind === (spec.contextKind ?? 'current'),
-      ) ?? documents.find((doc) => doc.name === spec.docName)
-    const sourceField = sourceDoc?.fields.find((field) => field.key === spec.fieldKey)
-    if (!sourceDoc || !sourceField?.value.trim()) return []
-    const uniqueKey = `${sourceDoc.id}|${sourceField.key}|${sourceField.value}`
-    if (seen.has(uniqueKey)) return []
-    seen.add(uniqueKey)
-    const relation: FieldSourceReference['relation'] =
-      sourceDoc.id === targetDoc.id
-        ? '当前文书'
-        : sourceDoc.contextKind === 'history'
-          ? '历史文书'
-          : sourceDoc.category === '检验'
-            ? '检验报告'
-            : sourceDoc.category === '检查'
-              ? '检查报告'
-              : sourceDoc.category === '病理'
-                ? '病理报告'
-                : '同次其他文书'
-    return [
-      {
-        id: `ai-source-${targetDoc.id}-${fieldKey}-${index + 1}`,
-        directory: sourceDoc.contextKind === 'history' ? '历史资料' : '本次记录',
-        category: sourceDoc.category,
-        relation,
-        sourceId: sourceDoc.id,
-        contextKind: sourceDoc.contextKind,
-        visitTime: sourceDoc.visitTime,
-        visitKey: sourceDoc.visitKey,
-        sourceName: sourceDoc.name,
-        sourcePath: `${sourceDoc.name} / ${sourceField.label}`,
-        quoteText: sourceField.value,
-        status: 'available' as const,
-      },
-    ]
-  })
-}
-
-function buildGeneratedDraft(
-  doc: DocumentNode,
-  patient: PatientVisit | null,
-  documents: DocumentNode[],
-): DocumentField[] {
-  const generatedValues: Record<string, string> = {
-    chief_complaint:
-      patient?.lsh === 'MZ20261206002'
-        ? '胃脘胀满反复 1 月，加重 3 天。'
-        : '胸闷心悸反复 2 年，加重 1 周。',
-    present_illness:
-      patient?.lsh === 'MZ20261206002'
-        ? '患者 1 月前无明显诱因出现胃脘胀满，进食后加重，伴嗳气、反酸，近 3 天症状加重。'
-        : '患者 2 年前无明显诱因出现胸闷、心悸，活动后明显，近 1 周加重并伴乏力。',
-    past_history:
-      patient?.lsh === 'MZ20261206002'
-        ? '慢性胃炎病史 3 年，间断服药；否认高血压、糖尿病病史。'
-        : '高血压病史 8 年，规律服用氨氯地平；否认糖尿病、脑卒中病史。',
-    allergy_history: '否认药物及食物过敏史。',
-    tcm_four_diagnosis:
-      patient?.lsh === 'MZ20261206002'
-        ? '面色少华，舌淡红、苔薄白，脉弦细。'
-        : '面色少华，舌淡暗、苔薄白，脉沉细。',
-    tcm_diagnosis: patient?.lsh === 'MZ20261206002' ? '胃痞（脾胃虚弱证）' : '心悸（气阴两虚证）',
-    tcm_syndrome: patient?.lsh === 'MZ20261206002' ? '脾胃虚弱证' : '气阴两虚证',
-    treatment_principle: patient?.lsh === 'MZ20261206002' ? '健脾和胃，理气消痞。' : '益气养阴，宁心安神。',
-    prescription:
-      patient?.lsh === 'MZ20261206002'
-        ? '香砂六君子汤加减：党参 12g，白术 10g，茯苓 12g，陈皮 6g，木香 6g，砂仁 3g。'
-        : '炙甘草汤加减：炙甘草 10g，党参 12g，生地黄 15g，麦冬 12g，桂枝 6g，阿胶 6g。',
-    condition_change:
-      '患者今日诉胸闷较前缓解，活动后仍有轻度气短，夜间可平卧。查体：血压 138/82 mmHg，心率 76 次/分。',
-    lab_review:
-      '血常规未见明显异常；胸部 CT 提示双肺纹理增粗，心影稍大，建议结合临床。',
-    plan: '继续当前治疗，监测血压及心率变化，根据复查结果调整用药。',
-    case_summary: '患者老年男性，慢性病程急性加重，以胸闷心悸为主要表现，结合舌脉考虑气阴两虚。',
-    initial_diagnosis: '中医：心悸（气阴两虚证）；西医：冠状动脉粥样硬化性心脏病。',
-    treatment_plan:
-      patient?.visitType === 'outpatient'
-        ? patient.lsh === 'MZ20261206002'
-          ? '健脾和胃、理气消痞；结合幽门螺杆菌阳性结果转消化专科评估，1 周后复诊。'
-          : '益气养阴、宁心安神；完善心电图检查，1 周后复诊。'
-        : '完善心电图、心脏超声及心肌损伤标志物检查；予益气养阴中药及规范西药治疗。',
-    admission_diagnosis: '心悸（气阴两虚证）；冠状动脉粥样硬化性心脏病。',
-    course_summary: '入院后完善相关检查，予益气养阴、宁心安神中药及冠心病二级预防治疗，症状较前改善。',
-    discharge_advice: '规律服药，低盐低脂饮食，1 周后门诊复诊。',
-    followup_plan: '继续健脾和胃中药治疗；结合幽门螺杆菌阳性结果转消化专科评估，2 周后复诊。',
-  }
-  return doc.fields.map((field) => {
-    const value =
-      generatedValues[field.key] ||
-      field.value ||
-      `${field.label}：根据当前患者本次就诊资料整理，待医生核对。`
-    const sources = buildGeneratedSources(doc, field.key, documents)
-    const source: DocumentField['source'] = sources.some(
-      (item) => item.directory === '历史资料',
-    )
-      ? '历史资料'
-      : sources.some((item) => item.category === '检验')
-        ? '检验'
-        : sources.some((item) => item.category === '检查')
-          ? '检查'
-          : sources.some((item) => item.category === '病理')
-            ? '病理'
-            : '本次记录'
-    return {
-      ...field,
-      value,
-      source,
-      sources,
-    }
-  })
-}
-
 function issueSourceLabel(issue: QcIssue): DocumentField['source'] {
   if (issue.evidence.some((item) => item.category === '检验')) return '检验'
   if (issue.evidence.some((item) => item.category === '检查')) return '检查'
@@ -386,6 +196,7 @@ interface VoiceField {
   key: string
   label: string
   value: string
+  quote?: string
   selected: boolean
 }
 
@@ -400,10 +211,46 @@ interface VoiceRecord {
 }
 
 const DOCUMENT_SAVED_STORE = 'qc_mock_document_saved_v1'
-const DOCUMENT_DRAFT_STORE = 'qc_mock_document_draft_v1'
+const SERVER_DOCUMENT_DRAFT_STORE = 'qc_mock_server_document_draft_v1'
+const DOCUMENT_LOCAL_BACKUP_STORE = 'qc_mock_document_local_backup_v1'
+const DOCUMENT_SAVE_META_STORE = 'qc_mock_document_save_meta_v1'
+const AUTO_SAVE_IDLE_MS = 8000
+const AUTO_SAVE_MAX_MS = 60000
 
 type DocumentValues = Record<string, Record<string, string>>
 type VisitDocumentSnapshot = Record<string, DocumentValues>
+
+interface DocumentSaveMeta {
+  mode: 'draft' | 'saved'
+  savedAt: string
+  hisSyncedAt?: string
+  hisSyncFailed?: boolean
+  hisVersion?: number
+}
+
+type DocumentSaveMetaMap = Record<string, DocumentSaveMeta>
+
+interface SaveResult {
+  saved: boolean
+  hisSynced: boolean
+  conflict?: boolean
+}
+
+type SaveUiStatus =
+  | 'saved'
+  | 'unsaved'
+  | 'saving_draft'
+  | 'draft_saved'
+  | 'saving'
+  | 'his_sync_failed'
+  | 'error'
+
+interface SaveUiState {
+  status: SaveUiStatus
+  savedAt?: string
+  hisSyncedAt?: string
+  message?: string
+}
 
 function readDocumentSnapshot(key: string): VisitDocumentSnapshot {
   try {
@@ -428,6 +275,40 @@ function clearDocumentSnapshot(key: string, lsh: string) {
   const all = readDocumentSnapshot(key)
   delete all[lsh]
   localStorage.setItem(key, JSON.stringify(all))
+}
+
+function readDocumentSaveMetas(): DocumentSaveMetaMap {
+  try {
+    return JSON.parse(
+      localStorage.getItem(DOCUMENT_SAVE_META_STORE) ?? '{}',
+    ) as DocumentSaveMetaMap
+  } catch {
+    return {}
+  }
+}
+
+function readDocumentSaveMeta(lsh: string): DocumentSaveMeta | undefined {
+  return readDocumentSaveMetas()[lsh]
+}
+
+function writeDocumentSaveMeta(lsh: string, meta: DocumentSaveMeta) {
+  const all = readDocumentSaveMetas()
+  localStorage.setItem(DOCUMENT_SAVE_META_STORE, JSON.stringify({ ...all, [lsh]: meta }))
+}
+
+function currentClockText() {
+  return new Date().toLocaleTimeString('zh-CN', {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function isHisVersionConflict(reason: unknown) {
+  return (
+    (reason instanceof ApiError && reason.code === 'HIS_VERSION_CONFLICT') ||
+    (reason instanceof Error && reason.message.includes('HIS 文书版本'))
+  )
 }
 
 function applyDocumentSnapshot(
@@ -492,8 +373,66 @@ type DoctorPatientSort =
   | 'latestQc'
   | 'scoreAsc'
   | 'highDesc'
-type DoctorListTab = 'pendingSubmit' | 'submitted' | 'archived'
+type DoctorListTab = 'pendingSubmit' | 'rectification' | 'archiveReady' | 'archived'
 type DoctorArchiveSort = 'archiveTime' | 'scoreAsc' | 'highDesc'
+
+function normalizeDoctorListTab(value: string | null): DoctorListTab {
+  if (
+    value === 'pendingSubmit' ||
+    value === 'rectification' ||
+    value === 'archiveReady' ||
+    value === 'archived'
+  ) {
+    return value
+  }
+  if (value === 'submitted') return 'archiveReady'
+  return 'pendingSubmit'
+}
+
+function groupRectificationMessages(messages: RectificationMessage[]) {
+  const roundsByLsh = new Map<string, RectificationMessage[]>()
+  messages.forEach((message) => {
+    const rounds = roundsByLsh.get(message.lsh) ?? []
+    rounds.push(message)
+    roundsByLsh.set(message.lsh, rounds)
+  })
+  const latestByLsh = new Map<string, RectificationMessage>()
+  roundsByLsh.forEach((rounds, lsh) => {
+    const orderedRounds = rounds
+      .slice()
+      .sort(
+        (a, b) =>
+          a.roundNo - b.roundNo || a.feedbackTime.localeCompare(b.feedbackTime),
+      )
+    const latest = orderedRounds[orderedRounds.length - 1]
+    const first = orderedRounds[0]
+    const latestReview = orderedRounds
+      .filter((round) => Boolean(round.reviewTime))
+      .sort((a, b) => (b.reviewTime ?? '').localeCompare(a.reviewTime ?? ''))[0]
+    const latestSubmission = orderedRounds
+      .filter((round) => Boolean(round.doctorSubmitTime))
+      .sort((a, b) =>
+        (b.doctorSubmitTime ?? '').localeCompare(a.doctorSubmitTime ?? ''),
+      )[0]
+    latestByLsh.set(lsh, {
+      ...latest,
+      note: first.note,
+      feedbackTime: first.feedbackTime,
+      doctorSubmitTime: latestSubmission?.doctorSubmitTime,
+      reviewTime: latestReview?.reviewTime,
+      reviewer: latestReview?.reviewer,
+      reviewNote: latestReview?.reviewNote,
+    })
+  })
+  return latestByLsh
+}
+
+const rectificationStatusPriority: Record<RectificationMessage['status'], number> = {
+  待整改: 0,
+  已整改待复核: 1,
+  复核通过: 2,
+  已退回: 3,
+}
 
 const doctorQcStatusFilters: Array<'all' | PatientVisit['qcStatus']> = [
   'all',
@@ -506,31 +445,56 @@ const doctorQcStatusFilters: Array<'all' | PatientVisit['qcStatus']> = [
 ]
 
 export function DoctorPatientsPage() {
+  const [searchParams] = useSearchParams()
+  const listTab = normalizeDoctorListTab(searchParams.get('tab'))
+  return <DoctorPatientQueuePage key={listTab} listTab={listTab} />
+}
+
+function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
   const { session } = useAuth()
   const { push } = useToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const queueKey = session
+    ? queueStateKey(session.user.id, 'doctor', listTab)
+    : ''
+  const savedQueue = queueKey ? readQueueState(queueKey) : undefined
+  const savedParams = savedQueue?.params ?? {}
+  const initialParam = (name: string, fallback = '') =>
+    savedParams[name] ?? searchParams.get(name) ?? fallback
   const [patients, setPatients] = useState<PatientVisit[]>([])
   const [messages, setMessages] = useState<RectificationMessage[]>([])
+  const [tasks, setTasks] = useState<QcTask[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState(searchParams.get('q') ?? '')
-  const [listTab, setListTab] = useState<DoctorListTab>(() => {
-    const initial = searchParams.get('tab')
-    return initial === 'archived' || initial === 'submitted'
+  const [search, setSearch] = useState(initialParam('q'))
+  const [rectificationStatus, setRectificationStatus] = useState<
+    'all' | RectificationMessage['status']
+  >(() => {
+    const initial = initialParam('rectificationStatus', 'all')
+    return initial === '待整改' ||
+      initial === '已整改待复核' ||
+      initial === '复核通过' ||
+      initial === '已退回'
       ? initial
-      : 'pendingSubmit'
+      : 'all'
   })
+  const [rectificationPage, setRectificationPage] = useState(
+    Math.max(1, Number(initialParam('rectificationPage', '1')) || 1),
+  )
+  const [rectificationPageSize, setRectificationPageSize] = useState(
+    Number(initialParam('rectificationPageSize')) || defaultPatientPageSize(),
+  )
   const [qcStatus, setQcStatus] = useState<'all' | PatientVisit['qcStatus']>(() => {
-    const initial = searchParams.get('qc')
+    const initial = initialParam('qc', 'all')
     return doctorQcStatusFilters.includes(initial as 'all' | PatientVisit['qcStatus'])
       ? (initial as 'all' | PatientVisit['qcStatus'])
       : 'all'
   })
-  const [visitDateFrom, setVisitDateFrom] = useState(searchParams.get('from') ?? '')
-  const [visitDateTo, setVisitDateTo] = useState(searchParams.get('to') ?? '')
+  const [visitDateFrom, setVisitDateFrom] = useState(initialParam('from'))
+  const [visitDateTo, setVisitDateTo] = useState(initialParam('to'))
   const [sort, setSort] = useState<DoctorPatientSort>(() => {
-    const initial = searchParams.get('sort')
+    const initial = initialParam('sort', 'visitTime')
     return initial === 'submitTime' ||
       initial === 'latestQc' ||
       initial === 'scoreAsc' ||
@@ -539,29 +503,39 @@ export function DoctorPatientsPage() {
       : 'visitTime'
   })
   const [submitDateFrom, setSubmitDateFrom] = useState(
-    searchParams.get('submitFrom') ?? '',
+    initialParam('submitFrom'),
   )
   const [submitDateTo, setSubmitDateTo] = useState(
-    searchParams.get('submitTo') ?? '',
+    initialParam('submitTo'),
   )
   const [archiveDateFrom, setArchiveDateFrom] = useState(
-    searchParams.get('archiveFrom') ?? '',
+    initialParam('archiveFrom'),
   )
   const [archiveDateTo, setArchiveDateTo] = useState(
-    searchParams.get('archiveTo') ?? '',
+    initialParam('archiveTo'),
   )
   const [archiveSort, setArchiveSort] = useState<DoctorArchiveSort>(() => {
-    const initial = searchParams.get('archiveSort')
+    const initial = initialParam('archiveSort', 'archiveTime')
     return initial === 'scoreAsc' || initial === 'highDesc'
       ? initial
       : 'archiveTime'
   })
   const [rowSelectionByTab, setRowSelectionByTab] = useState<
     Record<DoctorListTab, Record<string, boolean>>
-  >({ pendingSubmit: {}, submitted: {}, archived: {} })
+  >({
+    pendingSubmit: {},
+    rectification: {},
+    archiveReady: {},
+    archived: {},
+  })
   const [batchModeByTab, setBatchModeByTab] = useState<
     Record<DoctorListTab, 'submit' | 'qc' | null>
-  >({ pendingSubmit: null, submitted: null, archived: null })
+  >({
+    pendingSubmit: null,
+    rectification: null,
+    archiveReady: null,
+    archived: null,
+  })
   const rowSelection = rowSelectionByTab[listTab]
   const batchMode = batchModeByTab[listTab]
   const setRowSelection = (
@@ -579,14 +553,12 @@ export function DoctorPatientsPage() {
     setBatchModeByTab((current) => ({ ...current, [listTab]: value }))
   }
   const [pagination, setPagination] = useState(() => ({
-    pageIndex: Math.max(0, (Number(searchParams.get('page')) || 1) - 1),
-    pageSize: Number(searchParams.get('pageSize')) || defaultPatientPageSize(),
+    pageIndex: Math.max(0, (Number(initialParam('page', '1')) || 1) - 1),
+    pageSize: Number(initialParam('pageSize')) || defaultPatientPageSize(),
   }))
   const [batchSubmitOpen, setBatchSubmitOpen] = useState(false)
   const [batchQcOpen, setBatchQcOpen] = useState(false)
-  const [unlockTarget, setUnlockTarget] = useState<PatientVisit | null>(null)
-  const [unlockReason, setUnlockReason] = useState('')
-  const [unlockConfirm, setUnlockConfirm] = useState<PatientVisit | null>(null)
+  const [cancelTaskTarget, setCancelTaskTarget] = useState<QcTask | null>(null)
   const tableWrapRef = useRef<HTMLDivElement>(null)
   const filterSignature = [
     search,
@@ -604,22 +576,38 @@ export function DoctorPatientsPage() {
   const doctorColumnLabel = session?.user.visitScope === 'outpatient' ? '接诊医师' : '经治医师'
   const visitTimeLabel = session?.user.visitScope === 'outpatient' ? '就诊时间' : '入院时间'
 
-  const load = () => {
-    setLoading(true)
-    setError('')
-    Promise.all([dataService.listPatients(), dataService.listMessages()])
-      .then(([nextPatients, nextMessages]) => {
+  const load = (silent = false) => {
+    if (!silent) {
+      setLoading(true)
+      setError('')
+    }
+    Promise.all([
+      dataService.listPatients(),
+      dataService.listMessages(),
+      dataService.listTasks(),
+    ])
+      .then(([nextPatients, nextMessages, nextTasks]) => {
         setPatients(nextPatients)
         setMessages(nextMessages)
+        setTasks(nextTasks)
       })
-      .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
-      .finally(() => setLoading(false))
+      .catch((reason) => {
+        if (!silent) {
+          setError(reason instanceof Error ? reason.message : '加载失败')
+        }
+      })
+      .finally(() => {
+        if (!silent) setLoading(false)
+      })
   }
 
-  useEffect(load, [])
   useEffect(() => {
-    window.addEventListener('qc:patients-changed', load)
-    return () => window.removeEventListener('qc:patients-changed', load)
+    load()
+  }, [])
+  useEffect(() => {
+    const refresh = () => load(true)
+    window.addEventListener('qc:patients-changed', refresh)
+    return () => window.removeEventListener('qc:patients-changed', refresh)
   }, [])
   useEffect(() => {
     if (previousFilterSignatureRef.current === filterSignature) return
@@ -636,30 +624,45 @@ export function DoctorPatientsPage() {
     )
   }, [pageResetSignature])
 
-  const latestRoundByLsh = useMemo(() => {
-    const byLsh = new Map<string, RectificationMessage>()
-    messages
+  const latestRoundByLsh = useMemo(
+    () => groupRectificationMessages(messages),
+    [messages],
+  )
+  const patientByLsh = useMemo(
+    () => new Map(patients.map((patient) => [patient.lsh, patient])),
+    [patients],
+  )
+  const latestTaskByLsh = useMemo(() => {
+    const byLsh = new Map<string, QcTask>()
+    tasks
       .slice()
-      .sort((a, b) => b.roundNo - a.roundNo || b.feedbackTime.localeCompare(a.feedbackTime))
-      .forEach((message) => {
-        if (!byLsh.has(message.lsh)) byLsh.set(message.lsh, message)
+      .sort((a, b) => b.triggerTime.localeCompare(a.triggerTime))
+      .forEach((task) => {
+        if (!byLsh.has(task.lsh)) byLsh.set(task.lsh, task)
       })
     return byLsh
-  }, [messages])
+  }, [tasks])
 
   const isEligibleForBatch = (
     patient: PatientVisit,
     tab: DoctorListTab = listTab,
     mode: 'submit' | 'qc' | null = batchMode,
   ) => {
-    if (patient.archiveStatus === 'archived' || mode === null) return false
+    if (
+      tab !== 'pendingSubmit' ||
+      patient.archiveStatus === 'archived' ||
+      patient.qcStatus === 'queued' ||
+      patient.qcStatus === 'running' ||
+      mode === null
+    ) {
+      return false
+    }
     const status = resolveDoctorMainStatus(patient, latestRoundByLsh.get(patient.lsh))
     if (mode === 'submit') {
-      return tab === 'pendingSubmit' && status === '未提交'
+      return status === '未提交'
     }
     return (
-      ((tab === 'pendingSubmit' && status === '未提交') ||
-        (tab === 'submitted' && status === '已提交')) &&
+      status === '未提交' &&
       canRunDoctorQc(patient, latestRoundByLsh.get(patient.lsh))
     )
   }
@@ -668,7 +671,12 @@ export function DoctorPatientsPage() {
     setRowSelectionByTab((current) => {
       const next = { ...current }
       let changed = false
-      for (const tab of ['pendingSubmit', 'submitted', 'archived'] as DoctorListTab[]) {
+      for (const tab of [
+        'pendingSubmit',
+        'rectification',
+        'archiveReady',
+        'archived',
+      ] as DoctorListTab[]) {
         const mode = batchModeByTab[tab]
         const selection = current[tab]
         const allowed = Object.keys(selection).filter((lsh) => {
@@ -717,17 +725,21 @@ export function DoctorPatientsPage() {
         const matchesListTab =
           listTab === 'archived'
             ? patient.archiveStatus === 'archived'
-            : patient.archiveStatus !== 'archived' &&
-              (listTab === 'pendingSubmit'
-                ? doctorStatusLabel(patient, latestRound) === '未提交'
-                : doctorStatusLabel(patient, latestRound) === '已提交')
+            : listTab === 'pendingSubmit'
+              ? patient.archiveStatus !== 'archived' &&
+                doctorStatusLabel(patient, latestRound) === '未提交'
+              : listTab === 'archiveReady'
+                ? patient.archiveStatus !== 'archived' &&
+                  patient.submitStatus === 'submitted' &&
+                  !latestRound
+                : false
         return (
           matchesKeyword &&
           matchesListTab &&
           (listTab === 'archived'
             ? matchesArchiveDate(patient)
             : (qcStatus === 'all' || patient.qcStatus === qcStatus) &&
-              (listTab === 'submitted'
+              (listTab === 'archiveReady'
                 ? matchesSubmitDate(patient)
                 : matchesVisitDate(patient)))
         )
@@ -778,6 +790,102 @@ export function DoctorPatientsPage() {
     archiveSort,
   ])
 
+  const scopedRectificationRows = useMemo(
+    () =>
+      Array.from(latestRoundByLsh.values()).filter((message) => {
+        const patient = patientByLsh.get(message.lsh)
+        return Boolean(patient && patient.archiveStatus !== 'archived')
+      }),
+    [latestRoundByLsh, patientByLsh],
+  )
+  const filteredRectificationRows = useMemo(() => {
+    const keyword = search.trim().toLowerCase()
+    const sortTime = (message: RectificationMessage) => {
+      if (message.status === '待整改') {
+        return message.reviewTime ?? message.feedbackTime
+      }
+      if (message.status === '复核通过') {
+        return (
+          message.reviewTime ??
+          message.doctorSubmitTime ??
+          message.feedbackTime
+        )
+      }
+      return message.doctorSubmitTime ?? message.feedbackTime
+    }
+    return scopedRectificationRows
+      .filter(
+        (message) =>
+          (!keyword ||
+            message.patientName.toLowerCase().includes(keyword) ||
+            message.lsh.toLowerCase().includes(keyword)) &&
+          (rectificationStatus === 'all' ||
+            message.status === rectificationStatus),
+      )
+      .sort(
+        (a, b) =>
+          rectificationStatusPriority[a.status] -
+            rectificationStatusPriority[b.status] ||
+          sortTime(b).localeCompare(sortTime(a)),
+      )
+  }, [scopedRectificationRows, search, rectificationStatus])
+  const rectificationPageCount = Math.max(
+    1,
+    Math.ceil(filteredRectificationRows.length / rectificationPageSize),
+  )
+  const pagedRectificationRows = filteredRectificationRows.slice(
+    (rectificationPage - 1) * rectificationPageSize,
+    rectificationPage * rectificationPageSize,
+  )
+  useEffect(() => {
+    setRectificationPage(1)
+  }, [search, rectificationStatus])
+  useEffect(() => {
+    setRectificationPage((current) =>
+      Math.min(current, rectificationPageCount),
+    )
+  }, [rectificationPageCount])
+
+  useEffect(() => {
+    if (!queueKey) return
+    writeQueueState(queueKey, {
+      params: {
+        q: search,
+        qc: qcStatus,
+        from: visitDateFrom,
+        to: visitDateTo,
+        submitFrom: submitDateFrom,
+        submitTo: submitDateTo,
+        sort,
+        archiveFrom: archiveDateFrom,
+        archiveTo: archiveDateTo,
+        archiveSort,
+        rectificationStatus,
+        rectificationPage: String(rectificationPage),
+        rectificationPageSize: String(rectificationPageSize),
+        page: String(pagination.pageIndex + 1),
+        pageSize: String(pagination.pageSize),
+      },
+    })
+  }, [
+    queueKey,
+    search,
+    qcStatus,
+    visitDateFrom,
+    visitDateTo,
+    submitDateFrom,
+    submitDateTo,
+    sort,
+    archiveDateFrom,
+    archiveDateTo,
+    archiveSort,
+    rectificationStatus,
+    rectificationPage,
+    rectificationPageSize,
+    pagination.pageIndex,
+    pagination.pageSize,
+  ])
+
   const buildReturnPath = () => {
     const params = new URLSearchParams({
       q: search,
@@ -791,38 +899,138 @@ export function DoctorPatientsPage() {
       archiveFrom: archiveDateFrom,
       archiveTo: archiveDateTo,
       archiveSort,
+      rectificationStatus,
+      rectificationPage: String(rectificationPage),
+      rectificationPageSize: String(rectificationPageSize),
       page: String(pagination.pageIndex + 1),
       pageSize: String(pagination.pageSize),
     })
     return `/doctor/patients?${params.toString()}`
   }
 
-  const openRecord = (lsh: string) => {
+  const openRecord = (
+    lsh: string,
+    options?: { panel?: 'rectification'; roundId?: string },
+  ) => {
     const returnPath = buildReturnPath()
     void dataService.prefetchRecordContext(lsh)
-    sessionStorage.setItem(
-      `doctor-patients-scroll:${returnPath}`,
-      String(tableWrapRef.current?.scrollTop ?? 0),
-    )
-    navigate(`/doctor/records/${lsh}?returnTo=${encodeURIComponent(returnPath)}`)
+    if (queueKey) {
+      writeQueueScroll(queueKey, tableWrapRef.current?.scrollTop ?? 0)
+    }
+    const params = new URLSearchParams({ returnTo: returnPath })
+    if (options?.panel) params.set('panel', options.panel)
+    if (options?.roundId) params.set('round', options.roundId)
+    navigate(`/doctor/records/${lsh}?${params.toString()}`)
   }
 
-  const scrollKey = `doctor-patients-scroll:${buildReturnPath()}`
   useEffect(() => {
     if (loading) return
-    const saved = sessionStorage.getItem(scrollKey)
-    if (!saved) return
-    const top = Number(saved)
-    if (!Number.isFinite(top)) return
+    const top = savedQueue?.scrollTop ?? 0
+    if (!top) return
     requestAnimationFrame(() => {
       tableWrapRef.current?.scrollTo({ top, behavior: 'auto' })
     })
-  }, [loading, scrollKey])
+  }, [loading, savedQueue?.scrollTop])
+
+  useEffect(() => {
+    if (!queueKey) return
+    return () => {
+      writeQueueScroll(queueKey, tableWrapRef.current?.scrollTop ?? 0)
+    }
+  }, [queueKey])
+
+  const focusLsh = searchParams.get('focusLsh') ?? ''
+  const focusHandledRef = useRef('')
+  const focusResetRef = useRef('')
+  useEffect(() => {
+    if (!focusLsh || loading) return
+    const targetIndex =
+      listTab === 'rectification'
+        ? filteredRectificationRows.findIndex((message) => message.lsh === focusLsh)
+        : filtered.findIndex((patient) => patient.lsh === focusLsh)
+    if (targetIndex < 0) {
+      const targetInQueue =
+        listTab === 'rectification'
+          ? scopedRectificationRows.some((message) => message.lsh === focusLsh)
+          : patients.some((patient) => {
+              if (patient.lsh !== focusLsh) return false
+              const latestRound = latestRoundByLsh.get(patient.lsh)
+              if (listTab === 'archived') {
+                return patient.archiveStatus === 'archived'
+              }
+              if (listTab === 'pendingSubmit') {
+                return (
+                  patient.archiveStatus !== 'archived' &&
+                  doctorStatusLabel(patient, latestRound) === '未提交'
+                )
+              }
+              return (
+                patient.archiveStatus !== 'archived' &&
+                patient.submitStatus === 'submitted' &&
+                !latestRound
+              )
+            })
+      const resetKey = `${listTab}:${focusLsh}`
+      if (!targetInQueue || focusResetRef.current === resetKey) return
+      focusResetRef.current = resetKey
+      setSearch('')
+      if (listTab === 'rectification') {
+        setRectificationStatus('all')
+      } else if (listTab === 'archived') {
+        setArchiveDateFrom('')
+        setArchiveDateTo('')
+        setArchiveSort('archiveTime')
+      } else {
+        setQcStatus('all')
+        setVisitDateFrom('')
+        setVisitDateTo('')
+        setSubmitDateFrom('')
+        setSubmitDateTo('')
+      }
+      return
+    }
+    if (listTab === 'rectification') {
+      const targetPage = Math.floor(targetIndex / rectificationPageSize) + 1
+      if (rectificationPage !== targetPage) {
+        setRectificationPage(targetPage)
+        return
+      }
+    } else {
+      const targetPage = Math.floor(targetIndex / pagination.pageSize) + 1
+      if (pagination.pageIndex + 1 !== targetPage) {
+        setPagination((current) => ({
+          ...current,
+          pageIndex: targetPage - 1,
+        }))
+        return
+      }
+    }
+    if (focusHandledRef.current === focusLsh) return
+    const timer = window.setTimeout(() => {
+      const row = document.querySelector(`[data-row-lsh="${focusLsh}"]`)
+      row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      focusHandledRef.current = focusLsh
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [
+    focusLsh,
+    loading,
+    listTab,
+    filtered,
+    filteredRectificationRows,
+    pagination.pageIndex,
+    pagination.pageSize,
+    rectificationPage,
+    rectificationPageSize,
+    patients,
+    latestRoundByLsh,
+    scopedRectificationRows,
+  ])
 
   const columnHelper = createColumnHelper<PatientVisit>()
   const columns = useMemo(
     () => [
-      ...(listTab !== 'archived'
+      ...(listTab === 'pendingSubmit'
         ? [
             columnHelper.display({
               id: 'select',
@@ -893,7 +1101,21 @@ export function DoctorPatientsPage() {
             failed: '质控失败',
             cancelled: '已取消',
           }
-          return <StatusTag value={labels[info.getValue()]} />
+          return (
+            <StatusTag value={labels[info.getValue()]} />
+          )
+        },
+      }),
+      columnHelper.display({
+        id: 'failureReason',
+        header: '失败原因',
+        cell: ({ row }) => {
+          const task = latestTaskByLsh.get(row.original.lsh)
+          return row.original.qcStatus === 'failed' && task ? (
+            <QcFailureReasonTag record={task} />
+          ) : (
+            '-'
+          )
         },
       }),
       columnHelper.accessor('latestQcTime', {
@@ -925,33 +1147,54 @@ export function DoctorPatientsPage() {
         id: 'actions',
         header: '操作',
         cell: ({ row }) => {
-          const unlockable =
-            listTab === 'submitted' &&
-            row.original.archiveStatus !== 'archived' &&
-            resolveDoctorMainStatus(
-              row.original,
-              latestRoundByLsh.get(row.original.lsh),
-            ) === '已提交'
+          const task = latestTaskByLsh.get(row.original.lsh)
           return (
-            <div className="row-actions">
+            <div className="row-actions" data-ann="doctor-patient-row-actions">
               <button
                 className="btn sm"
+                data-ann="doctor-patient-view-record"
                 type="button"
                 onClick={() => openRecord(row.original.lsh)}
               >
-                查看质控详情
+                查看
               </button>
-              {unlockable ? (
+              {listTab === 'pendingSubmit' &&
+              row.original.qcStatus === 'failed' &&
+              task &&
+              canRetryQcTask(task) ? (
                 <button
-                  className="btn sm"
+                  className="btn sm warning"
                   type="button"
                   onClick={() => {
-                    setUnlockReason('')
-                    setUnlockTarget(row.original)
+                    void dataService
+                      .updateQcTaskStatus(task.id, 'queued')
+                      .then(() => {
+                        load(true)
+                      })
+                      .catch((reason) =>
+                        push(
+                          reason instanceof Error
+                            ? reason.message
+                            : '重试失败',
+                        ),
+                      )
                   }}
                 >
-                  <LockOpen size={12} />
-                  解锁
+                  <RotateCcw size={12} />
+                  重试
+                </button>
+              ) : null}
+              {listTab === 'pendingSubmit' &&
+              (row.original.qcStatus === 'queued' ||
+                row.original.qcStatus === 'running') &&
+              task ? (
+                <button
+                  className="btn sm action-cancel-btn"
+                  type="button"
+                  onClick={() => setCancelTaskTarget(task)}
+                >
+                  <XCircle size={12} />
+                  取消质控
                 </button>
               ) : null}
             </div>
@@ -964,6 +1207,7 @@ export function DoctorPatientsPage() {
       listTab,
       doctorColumnLabel,
       latestRoundByLsh,
+      latestTaskByLsh,
       batchMode,
       openRecord,
       visitTimeLabel,
@@ -975,7 +1219,7 @@ export function DoctorPatientsPage() {
     columns,
     state: { rowSelection, pagination },
     enableRowSelection: (row) => {
-      if (listTab === 'archived') return false
+      if (listTab !== 'pendingSubmit') return false
       return isEligibleForBatch(row.original)
     },
     onRowSelectionChange: setRowSelection,
@@ -1003,8 +1247,8 @@ export function DoctorPatientsPage() {
       latestRoundByLsh.get(patient.lsh),
     )
     return (
-      ((listTab === 'pendingSubmit' && status === '未提交') ||
-        (listTab === 'submitted' && status === '已提交')) &&
+      listTab === 'pendingSubmit' &&
+      status === '未提交' &&
       canRunDoctorQc(patient, latestRoundByLsh.get(patient.lsh))
     )
   })
@@ -1014,89 +1258,49 @@ export function DoctorPatientsPage() {
       : batchMode === 'qc'
         ? batchQcPatients
         : []
-  const pendingSubmitCount = patients.filter(
-    (patient) =>
-      patient.archiveStatus !== 'archived' &&
-      doctorStatusLabel(patient, latestRoundByLsh.get(patient.lsh)) === '未提交',
-  ).length
-  const submittedCount = patients.filter(
-    (patient) =>
-      patient.archiveStatus !== 'archived' &&
-      doctorStatusLabel(patient, latestRoundByLsh.get(patient.lsh)) === '已提交',
-  ).length
-  const archivedPatientCount = patients.filter(
-    (patient) => patient.archiveStatus === 'archived',
-  ).length
   const batchHint =
     batchMode === null
       ? '请选择批量操作后，再勾选符合条件的病历。'
-      : batchTargets.length === 0
-        ? batchMode === 'submit'
-          ? '请勾选未提交病历。'
-          : '请勾选未归档且未在排队或质控中的病历。'
-        : `已选 ${batchTargets.length} 份符合条件的病历。`
+      : '排队中和质控中不可选'
 
   return (
     <div className="page-stack patient-list-page">
-      <PageHeading title="患者列表" />
-
       <section className="panel patient-list-panel">
-        <div className="sub-tabs">
-          <button
-            className={`sub-tab ${listTab === 'pendingSubmit' ? 'active' : ''}`}
-            type="button"
-            onClick={() => {
-              setListTab('pendingSubmit')
-              if (sort === 'submitTime') setSort('visitTime')
-              setUnlockTarget(null)
-              setPagination((current) =>
-                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
-              )
-            }}
-          >
-            待提交
-            <em className="tab-count">{pendingSubmitCount}</em>
-          </button>
-          <button
-            className={`sub-tab ${listTab === 'submitted' ? 'active' : ''}`}
-            type="button"
-            onClick={() => {
-              setListTab('submitted')
-              setUnlockTarget(null)
-              setPagination((current) =>
-                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
-              )
-            }}
-          >
-            已提交
-            <em className="tab-count">{submittedCount}</em>
-          </button>
-          <button
-            className={`sub-tab ${listTab === 'archived' ? 'active' : ''}`}
-            type="button"
-            onClick={() => {
-              setListTab('archived')
-              setUnlockTarget(null)
-              setPagination((current) =>
-                current.pageIndex === 0 ? current : { ...current, pageIndex: 0 },
-              )
-            }}
-          >
-            已归档
-            <em className="tab-count">{archivedPatientCount}</em>
-          </button>
-        </div>
-        <div className="filter-row">
+        <div className="filter-row" data-ann="doctor-patient-filters">
           <div className="search-field">
             <Search size={15} />
             <input
               className="input"
+              data-ann="doctor-patient-search"
               placeholder="患者姓名 / 流水号"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          {listTab === 'archived' ? (
+          {listTab === 'rectification' ? (
+            <select
+              className="select"
+              data-ann="doctor-rectification-status-filter"
+              value={rectificationStatus}
+              onChange={(event) =>
+                setRectificationStatus(
+                  event.target.value as
+                    | 'all'
+                    | RectificationMessage['status'],
+                )
+              }
+              aria-label="整改状态"
+            >
+              <option value="all">全部整改状态</option>
+              <option value="待整改">待整改</option>
+              <option value="已整改待复核">
+                {rectificationStatusLabel('已整改待复核')}
+              </option>
+              <option value="复核通过">
+                {rectificationStatusLabel('复核通过')}
+              </option>
+            </select>
+          ) : listTab === 'archived' ? (
             <>
               <div className="filter-date-range">
                 <span>归档时间</span>
@@ -1135,6 +1339,7 @@ export function DoctorPatientsPage() {
             <>
               <select
                 className="select"
+                data-ann="doctor-patient-qc-filter"
                 value={qcStatus}
                 onChange={(event) =>
                   setQcStatus(event.target.value as 'all' | PatientVisit['qcStatus'])
@@ -1148,7 +1353,7 @@ export function DoctorPatientsPage() {
                 <option value="cancelled">已取消</option>
                 <option value="failed">质控失败</option>
               </select>
-              {listTab === 'submitted' ? (
+              {listTab === 'archiveReady' ? (
                 <div className="filter-date-range">
                   <span>提交时间</span>
                   <input
@@ -1198,7 +1403,7 @@ export function DoctorPatientsPage() {
                 aria-label="排序方式"
               >
                 <option value="visitTime">按{visitTimeLabel}（最新在前）</option>
-                {listTab === 'submitted' ? (
+                {listTab === 'archiveReady' ? (
                   <option value="submitTime">按提交时间（最新在前）</option>
                 ) : null}
                 <option value="latestQc">按最新质控时间</option>
@@ -1209,10 +1414,14 @@ export function DoctorPatientsPage() {
           )}
           <button
             className="btn"
+            data-ann="doctor-patient-reset-filter"
             type="button"
             onClick={() => {
               setSearch('')
-              if (listTab === 'archived') {
+              if (listTab === 'rectification') {
+                setRectificationStatus('all')
+                setRectificationPage(1)
+              } else if (listTab === 'archived') {
                 setArchiveDateFrom('')
                 setArchiveDateTo('')
                 setArchiveSort('archiveTime')
@@ -1230,7 +1439,7 @@ export function DoctorPatientsPage() {
           </button>
         </div>
 
-        {listTab !== 'archived' ? (
+        {listTab === 'pendingSubmit' ? (
           <div
             className={`patient-selection-bar ${
               selectedPatients.length > 0 ? 'is-active' : 'is-idle'
@@ -1245,6 +1454,7 @@ export function DoctorPatientsPage() {
               {listTab === 'pendingSubmit' ? (
                 <button
                   className={`btn sm batch-submit-btn ${batchMode === 'submit' ? 'is-active' : ''}`}
+                  data-ann="doctor-patient-batch-submit"
                   type="button"
                   title={
                     batchMode === 'submit' && batchTargets.length === 0
@@ -1273,6 +1483,7 @@ export function DoctorPatientsPage() {
               ) : null}
               <button
                 className={`btn sm batch-qc-btn ${batchMode === 'qc' ? 'is-active' : ''}`}
+                data-ann="doctor-patient-batch-qc"
                 type="button"
                 title={
                   batchMode === 'qc' && batchTargets.length === 0
@@ -1304,24 +1515,122 @@ export function DoctorPatientsPage() {
         ) : null}
 
         {loading ? (
-          <LoadingState label="正在加载患者列表" />
+          <LoadingState label="正在加载环节质控" />
         ) : error ? (
           <ErrorState description={error} onRetry={load} />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            title={
-              listTab === 'archived'
-                ? '暂无已归档病历'
-                : listTab === 'pendingSubmit'
-                  ? '暂无待提交病历'
-                  : '暂无已提交病历'
-            }
-            description="调整筛选条件后重试。"
-          />
+        ) : listTab === 'rectification' ? (
+          <>
+              <div
+                className="data-table-wrap"
+                ref={tableWrapRef}
+                onScroll={(event) => {
+                  if (queueKey) {
+                    writeQueueScroll(queueKey, event.currentTarget.scrollTop)
+                  }
+                }}
+              >
+                <table
+                  className="data-table"
+                  data-ann="doctor-rectification-table"
+                >
+                  <thead>
+                    <tr>
+                      <th>流水号</th>
+                      <th>患者姓名</th>
+                      <th>科室</th>
+                      <th>{doctorColumnLabel}</th>
+                      <th>整改轮次</th>
+                      <th>标注问题数</th>
+                      <th>整改状态</th>
+                      <th>质控反馈时间</th>
+                      <th>质控反馈说明</th>
+                      <th>最新提交时间</th>
+                      <th>最新复核时间</th>
+                      <th>最新复核意见</th>
+                      <th>审核人</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedRectificationRows.map((message) => (
+                      <tr key={message.id} data-row-lsh={message.lsh}>
+                        <td>
+                          <button
+                            className="record-link"
+                            type="button"
+                            onClick={() =>
+                              openRecord(message.lsh, {
+                                panel: 'rectification',
+                                roundId: message.roundId,
+                              })
+                            }
+                          >
+                            {message.lsh}
+                          </button>
+                        </td>
+                        <td>{message.patientName}</td>
+                        <td>{patientByLsh.get(message.lsh)?.dept ?? '-'}</td>
+                        <td>{message.doctorName}</td>
+                        <td>第 {message.roundNo} 轮</td>
+                        <td>{countMarkedIssues(message)}</td>
+                        <td>
+                          <StatusTag
+                            value={rectificationStatusLabel(message.status)}
+                          />
+                        </td>
+                        <td>{message.feedbackTime}</td>
+                        <td>{message.note}</td>
+                        <td>{message.doctorSubmitTime ?? '-'}</td>
+                        <td>{message.reviewTime ?? '-'}</td>
+                        <td>{message.reviewNote ?? '-'}</td>
+                        <td>{message.reviewer ?? '-'}</td>
+                        <td
+                          className="actions"
+                          data-ann="doctor-rectification-row-actions"
+                        >
+                          <button
+                            className={`btn sm ${
+                              message.status === '待整改' ? 'primary' : ''
+                            }`}
+                            type="button"
+                            onClick={() =>
+                              openRecord(message.lsh, {
+                                panel: 'rectification',
+                                roundId: message.roundId,
+                              })
+                            }
+                          >
+                            {message.status === '待整改' ? '去整改' : '查看'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <DoctorTablePagination
+                total={filteredRectificationRows.length}
+                page={rectificationPage}
+                pageSize={rectificationPageSize}
+                onPageChange={setRectificationPage}
+                onPageSizeChange={(nextPageSize) => {
+                  setRectificationPageSize(nextPageSize)
+                  setRectificationPage(1)
+                }}
+              />
+          </>
         ) : (
           <>
-            <div className="data-table-wrap" ref={tableWrapRef}>
-              <table className="data-table">
+            <div
+              className="data-table-wrap"
+              ref={tableWrapRef}
+              onScroll={(event) => {
+                if (queueKey) {
+                  writeQueueScroll(queueKey, event.currentTarget.scrollTop)
+                }
+              }}
+            >
+              <table className="data-table" data-ann="doctor-patient-table">
                 <thead>
                   {table.getHeaderGroups().map((group) => (
                     <tr key={group.id}>
@@ -1335,7 +1644,7 @@ export function DoctorPatientsPage() {
                 </thead>
                 <tbody>
                   {table.getRowModel().rows.map((row) => (
-                    <tr key={row.id}>
+                    <tr key={row.id} data-row-lsh={row.original.lsh}>
                       {row.getVisibleCells().map((cell) => (
                         <td
                           key={cell.id}
@@ -1388,7 +1697,7 @@ export function DoctorPatientsPage() {
           setBatchSubmitOpen(false)
           setRowSelection({})
           setBatchMode(null)
-          load()
+          load(true)
         }}
       />
 
@@ -1403,110 +1712,51 @@ export function DoctorPatientsPage() {
               batchQcPatients.map((patient) => patient.lsh),
             )
             push(
-              `已触发 ${batchQcPatients.length} 份质控，任务运行情况请在左侧质控任务下查看。`,
+              `已发起 ${batchQcPatients.length} 份智能质控`,
             )
             setBatchQcOpen(false)
             setRowSelection({})
             setBatchMode(null)
-            load()
+            load(true)
           } catch (reason) {
             push(reason instanceof Error ? reason.message : '批量质控失败')
           }
         }}
       >
-        已选择 {batchQcPatients.length} 份符合条件病历，将为每份病历创建质控任务，运行情况可在左侧质控任务查看。
+        已选择 {batchQcPatients.length} 份符合条件的病历，将发起智能质控。
       </ConfirmDialog>
 
-      <Modal
-        open={Boolean(unlockTarget)}
-        title="解锁病历"
-        onClose={() => setUnlockTarget(null)}
-        footer={
-          <>
-            <button className="btn" type="button" onClick={() => setUnlockTarget(null)}>
-              取消
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={unlockReason.trim().length < 4}
-              onClick={() => {
-                if (!unlockTarget) return
-                setUnlockConfirm(unlockTarget)
-                setUnlockTarget(null)
-              }}
-            >
-              下一步
-            </button>
-          </>
-        }
-      >
-        {unlockTarget ? (
-          <div className="detail-stack">
-            <div className="confirm-summary">
-              <div>
-                <span>解锁对象</span>
-                <strong>
-                  {unlockTarget.name} · {unlockTarget.lsh}
-                </strong>
-              </div>
-              <div>
-                <span>当前状态</span>
-                <StatusTag
-                  value={doctorStatusLabel(
-                    unlockTarget,
-                    latestRoundByLsh.get(unlockTarget.lsh),
-                  )}
-                />
-              </div>
-            </div>
-            <label className="form-field">
-              <span>
-                解锁原因 <span style={{ color: 'var(--danger)' }}>*</span>
-              </span>
-              <textarea
-                className="input"
-                style={{ minHeight: 88, padding: 9 }}
-                value={unlockReason}
-                placeholder="请填写需要继续修改的内容"
-                onChange={(event) => setUnlockReason(event.target.value)}
-              />
-            </label>
-          </div>
-        ) : null}
-      </Modal>
-
       <ConfirmDialog
-        open={Boolean(unlockConfirm)}
-        title="确认解锁"
-        confirmText="确认解锁"
-        onCancel={() => setUnlockConfirm(null)}
-        onConfirm={async () => {
-          if (!unlockConfirm) return
-          try {
-            await dataService.unlockPatient(unlockConfirm.lsh, unlockReason)
-            push('病历已解锁，质控端已收到通知')
-            setUnlockConfirm(null)
-            load()
-          } catch (reason) {
-            push(reason instanceof Error ? reason.message : '解锁失败')
-          }
+        open={Boolean(cancelTaskTarget)}
+        title="取消质控"
+        confirmText="确认取消"
+        danger
+        onCancel={() => setCancelTaskTarget(null)}
+        onConfirm={() => {
+          if (!cancelTaskTarget) return
+          void dataService
+            .updateQcTaskStatus(
+              cancelTaskTarget.id,
+              'cancelled',
+              '医生手动取消',
+            )
+            .then((next) => {
+              setTasks((current) =>
+                current.map((item) =>
+                  item.id === next.id ? next : item,
+                ),
+              )
+              setCancelTaskTarget(null)
+              load(true)
+            })
+            .catch((reason) =>
+              push(
+                reason instanceof Error ? reason.message : '取消失败',
+              ),
+            )
         }}
       >
-        {unlockConfirm ? (
-          <div className="confirm-summary">
-            <div>
-              <span>对象</span>
-              <strong>
-                {unlockConfirm.name} · {unlockConfirm.lsh}
-              </strong>
-            </div>
-            <div>
-              <span>处理结果</span>
-              <strong>退回未提交</strong>
-            </div>
-          </div>
-        ) : null}
+        <p className="confirm-message">确认取消该病历的质控任务？</p>
       </ConfirmDialog>
     </div>
   )
@@ -1517,43 +1767,283 @@ function DocumentFieldRow({
   editing,
   onChange,
   highlight,
-  onSourceClick,
+  fieldHistory,
+  onFieldBlur,
 }: {
   field: DocumentField
   editing: boolean
   onChange: (value: string) => void
   highlight?: 'high' | 'review'
-  onSourceClick?: () => void
+  fieldHistory?: FieldModificationHistory
+  onFieldBlur?: () => void
 }) {
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyPinned, setHistoryPinned] = useState(false)
+  const [expandedRound, setExpandedRound] = useState<string | null>(null)
+  const [popoverPosition, setPopoverPosition] = useState({
+    left: 12,
+    top: 12,
+    width: 360,
+    maxHeight: 360,
+  })
+  const fieldRowRef = useRef<HTMLDivElement>(null)
+  const historyTriggerRef = useRef<HTMLButtonElement>(null)
+  const historyPopoverRef = useRef<HTMLDivElement>(null)
+  const closeTimerRef = useRef<number | null>(null)
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
+
+  const positionHistoryPopover = (measuredHeight?: number) => {
+    const rowRect = fieldRowRef.current?.getBoundingClientRect()
+    if (!rowRect) return
+    const viewportPadding = 12
+    const gap = 8
+    const width = Math.min(400, window.innerWidth - viewportPadding * 2)
+    const left = Math.max(
+      viewportPadding,
+      Math.min(rowRect.left, window.innerWidth - width - viewportPadding),
+    )
+    const naturalHeight =
+      measuredHeight ?? Math.min(360, window.innerHeight - viewportPadding * 2)
+    const spaceBelow = window.innerHeight - rowRect.bottom - gap - viewportPadding
+    const spaceAbove = rowRect.top - gap - viewportPadding
+    const placeBelow = spaceBelow >= naturalHeight || spaceBelow >= spaceAbove
+    const availableHeight = Math.max(160, placeBelow ? spaceBelow : spaceAbove)
+    const maxHeight = Math.min(420, availableHeight)
+    const top = placeBelow
+      ? rowRect.bottom + gap
+      : Math.max(
+          viewportPadding,
+          rowRect.top - gap - Math.min(naturalHeight, maxHeight),
+        )
+    setPopoverPosition({ left, top, width, maxHeight })
+  }
+
+  const openHistory = () => {
+    clearCloseTimer()
+    positionHistoryPopover()
+    setHistoryOpen(true)
+  }
+
+  const scheduleHistoryClose = () => {
+    if (historyPinned) return
+    clearCloseTimer()
+    closeTimerRef.current = window.setTimeout(() => setHistoryOpen(false), 120)
+  }
+
+  useEffect(() => {
+    if (!historyOpen || !historyPinned) return
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (
+        !historyTriggerRef.current?.contains(target) &&
+        !historyPopoverRef.current?.contains(target)
+      ) {
+        setHistoryPinned(false)
+        setHistoryOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [historyOpen, historyPinned])
+
+  useEffect(() => {
+    if (!historyOpen) return
+    const closeOnViewportChange = (event: Event) => {
+      if (
+        event.type === 'scroll' &&
+        event.target instanceof Node &&
+        historyPopoverRef.current?.contains(event.target)
+      ) {
+        return
+      }
+      setHistoryPinned(false)
+      setHistoryOpen(false)
+    }
+    window.addEventListener('resize', closeOnViewportChange)
+    window.addEventListener('scroll', closeOnViewportChange, true)
+    return () => {
+      window.removeEventListener('resize', closeOnViewportChange)
+      window.removeEventListener('scroll', closeOnViewportChange, true)
+    }
+  }, [historyOpen])
+
+  useLayoutEffect(() => {
+    if (!historyOpen) return
+    const measuredHeight = historyPopoverRef.current?.getBoundingClientRect().height
+    if (measuredHeight) positionHistoryPopover(measuredHeight)
+  }, [historyOpen])
+
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current)
+    },
+    [],
+  )
+
   return (
     <div
+      ref={fieldRowRef}
       className={`field-row ${highlight ? `field-highlight ${highlight}` : ''}`}
       data-field-key={field.key}
     >
-      <label>
-        {field.label}
-        {field.sources?.length && onSourceClick ? (
-          <span className="ai-draft-sources">
-            <button
-              type="button"
-              className="tag blue field-source-tag"
-              title={`查看字段来源（${field.sources.length} 条）`}
-              onClick={onSourceClick}
-            >
-              来源
-            </button>
-          </span>
+      <label className="field-label">
+        {fieldHistory ? (
+          <button
+            ref={historyTriggerRef}
+            type="button"
+            className="field-history-trigger"
+            aria-label={`查看${field.label}字段修改记录`}
+            aria-expanded={historyOpen}
+            aria-haspopup="dialog"
+            title="查看字段修改记录"
+            onMouseEnter={openHistory}
+            onMouseLeave={scheduleHistoryClose}
+            onFocus={openHistory}
+            onBlur={(event) => {
+              if (!historyPopoverRef.current?.contains(event.relatedTarget as Node)) {
+                scheduleHistoryClose()
+              }
+            }}
+            onClick={() => {
+              if (historyPinned) {
+                setHistoryPinned(false)
+                setHistoryOpen(false)
+              } else {
+                setHistoryPinned(true)
+                openHistory()
+              }
+            }}
+          >
+            <span className="field-history-dot" />
+          </button>
         ) : null}
+        <span className="field-label-text">{field.label}</span>
       </label>
       {editing ? (
         field.multiline ? (
-          <textarea value={field.value} onChange={(event) => onChange(event.target.value)} />
+          <textarea
+            value={field.value}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onFieldBlur}
+          />
         ) : (
-          <input value={field.value} onChange={(event) => onChange(event.target.value)} />
+          <input
+            value={field.value}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onFieldBlur}
+          />
         )
       ) : (
         <div className="field-value">{field.value}</div>
       )}
+      {fieldHistory && historyOpen
+        ? createPortal(
+            <div
+              ref={historyPopoverRef}
+              className="field-history-popover"
+              style={{
+                left: popoverPosition.left,
+                top: popoverPosition.top,
+                width: popoverPosition.width,
+                maxHeight: popoverPosition.maxHeight,
+              }}
+              role="dialog"
+              aria-label={`${field.label}字段修改记录`}
+              onMouseEnter={clearCloseTimer}
+              onMouseLeave={scheduleHistoryClose}
+              onFocusCapture={clearCloseTimer}
+              onBlurCapture={(event) => {
+                const target = event.relatedTarget as Node | null
+                if (
+                  !historyTriggerRef.current?.contains(target) &&
+                  !historyPopoverRef.current?.contains(target)
+                ) {
+                  scheduleHistoryClose()
+                }
+              }}
+            >
+              <div className="field-history-head">
+                <div>
+                  <strong>字段修改记录</strong>
+                  <span>{field.label}</span>
+                </div>
+                <button
+                  type="button"
+                  className="field-history-close"
+                  aria-label="关闭字段修改记录"
+                  onClick={() => {
+                    setHistoryPinned(false)
+                    setHistoryOpen(false)
+                  }}
+                >
+                  <XCircle size={14} />
+                </button>
+              </div>
+              <ol className="field-history-list">
+                {fieldHistory.snapshots.map((snapshot) => {
+                  const expanded = expandedRound === snapshot.roundId
+                  const isLong =
+                    snapshot.before.length > 72 ||
+                    snapshot.after.length > 72 ||
+                    snapshot.before.includes('\n') ||
+                    snapshot.after.includes('\n')
+                  return (
+                    <li key={snapshot.roundId} className="field-history-item">
+                      <div className="field-history-meta">
+                        <span className="field-history-version">
+                          第 {snapshot.roundNo} 轮
+                        </span>
+                        {snapshot.time ? <time>{snapshot.time}</time> : null}
+                      </div>
+                      <div className="field-history-diff">
+                        <div className="field-history-diff-row">
+                        <span className="field-history-diff-label">本轮修改前</span>
+                          <p
+                            className={`field-history-value ${
+                              isLong && !expanded ? 'is-collapsed' : ''
+                            }`}
+                          >
+                            {snapshot.before || '（空）'}
+                          </p>
+                        </div>
+                        <div className="field-history-diff-row">
+                          <span className="field-history-diff-label">本轮提交后</span>
+                          <p
+                            className={`field-history-value ${
+                              isLong && !expanded ? 'is-collapsed' : ''
+                            }`}
+                          >
+                            {snapshot.after || '（空）'}
+                          </p>
+                        </div>
+                      </div>
+                      {isLong ? (
+                        <button
+                          type="button"
+                          className="field-history-expand"
+                          onClick={() =>
+                            setExpandedRound(
+                              expanded ? null : snapshot.roundId,
+                            )
+                          }
+                        >
+                          {expanded ? '收起' : '展开全文'}
+                        </button>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ol>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   )
 }
@@ -1567,15 +2057,20 @@ export function DoctorRecordPage() {
   const returnTo = searchParams.get('returnTo') ?? '/doctor/patients'
   const rectificationContext =
     searchParams.get('panel') === 'rectification' ||
-    returnTo.includes('/doctor/messages')
+    returnTo.includes('/doctor/messages') ||
+    returnTo.includes('tab=rectification')
   const [patient, setPatient] = useState<PatientVisit | null>(null)
   const [documents, setDocuments] = useState<DocumentNode[]>([])
   const [issues, setIssues] = useState<QcIssue[]>([])
+  const [managementIssues, setManagementIssues] = useState<QcIssue[]>([])
+  const [managementResult, setManagementResult] =
+    useState<ManagementQcSummary | null>(null)
   const [rules, setRules] = useState<QcRule[]>([])
   const [selectedDocId, setSelectedDocId] = useState('')
   const [assistTab, setAssistTab] = useState<'qc' | 'rectification' | 'voice'>(
     searchParams.get('panel') === 'rectification' ||
-      (searchParams.get('returnTo') ?? '').includes('/doctor/messages')
+      (searchParams.get('returnTo') ?? '').includes('/doctor/messages') ||
+      (searchParams.get('returnTo') ?? '').includes('tab=rectification')
       ? 'rectification'
       : 'qc',
   )
@@ -1587,8 +2082,8 @@ export function DoctorRecordPage() {
   const [latestQcAt, setLatestQcAt] = useState('')
   const [issueFilter, setIssueFilter] = useState<'all' | 'high' | 'review'>('all')
   const [evidenceIssue, setEvidenceIssue] = useState<QcIssue | null>(null)
-  const [fieldEvidence, setFieldEvidence] = useState<DocumentField | null>(null)
   const [oneClickIssue, setOneClickIssue] = useState<QcIssue | null>(null)
+  const [fieldHistoryTick, setFieldHistoryTick] = useState(0)
   const [falsePositiveIssue, setFalsePositiveIssue] = useState<QcIssue | null>(null)
   const [falsePositiveReason, setFalsePositiveReason] = useState('')
   const [highlight, setHighlight] = useState<{
@@ -1608,52 +2103,139 @@ export function DoctorRecordPage() {
   const [messages, setMessages] = useState<RectificationMessage[]>([])
   const [undoStack, setUndoStack] = useState<DocumentNode[][]>([])
   const [redoStack, setRedoStack] = useState<DocumentNode[][]>([])
-  const [lastSaved, setLastSaved] = useState('10:26')
+  const [saveState, setSaveState] = useState<SaveUiState>({
+    status: 'saved',
+    savedAt: '10:26',
+  })
   const [dirty, setDirty] = useState(false)
   const documentsRef = useRef<DocumentNode[]>([])
   const dirtyRef = useRef(false)
+  const selectedDocIdRef = useRef('')
+  const editRevisionRef = useRef(0)
+  const dirtySinceRef = useRef<number | null>(null)
+  const saveInFlightRef = useRef<Promise<unknown> | null>(null)
+  const hisBaseVersionsRef = useRef<Record<string, number>>({})
+  const refreshHisBaselineRef = useRef(false)
+  const autoSaveDraftRef = useRef<() => Promise<boolean>>(async () => false)
   const restoredDraftRef = useRef(false)
-  const [aiOpen, setAiOpen] = useState(false)
-  const [aiDraft, setAiDraft] = useState<DocumentField[]>([])
-  const [aiRunning, setAiRunning] = useState(false)
-  const [aiElapsed, setAiElapsed] = useState(0)
   const [signOpen, setSignOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [conflictOpen, setConflictOpen] = useState(false)
-  const [issueAction, setIssueAction] = useState<{
-    issue: QcIssue
-    mode: 'modify' | 'appeal'
-  } | null>(null)
-  const [issueActionNote, setIssueActionNote] = useState('')
+  const [leaveDialog, setLeaveDialog] = useState<
+    'his' | 'save_failed' | 'conflict' | null
+  >(null)
+  const leaveResolverRef = useRef<((proceed: boolean) => void) | null>(null)
+  const saveStateRef = useRef(saveState)
   const [rectificationActions, setRectificationActions] = useState<
-    Record<string, 'fixed' | 'appealed'>
+    Record<string, 'fixed'>
   >({})
-  const [rectificationReasons, setRectificationReasons] = useState<Record<string, string>>({})
   const [rectificationNote, setRectificationNote] = useState('')
   const [rectificationSignOpen, setRectificationSignOpen] = useState(false)
 
-  const load = () => {
-    setLoading(true)
-    setError('')
+  const load = (silent = false) => {
+    if (!silent) {
+      setLoading(true)
+      setError('')
+    }
     dataService
       .getRecordContext(lsh)
-      .then(({ patient: nextPatient, documents: nextDocuments, issues: nextIssues, rules: nextRules, messages: nextMessages }) => {
+      .then(({
+        patient: nextPatient,
+        documents: nextDocuments,
+        hisVersions: nextHisVersions,
+        issues: nextIssues,
+        managementIssues: nextManagementIssues,
+        managementResult: nextManagementResult,
+        rules: nextRules,
+        messages: nextMessages,
+      }) => {
         setPatient(nextPatient)
-        const saved = readDocumentSnapshot(DOCUMENT_SAVED_STORE)[lsh]
-        const draft = readDocumentSnapshot(DOCUMENT_DRAFT_STORE)[lsh]
-        const restored = applyDocumentSnapshot(
-          applyDocumentSnapshot(nextDocuments, saved),
-          draft,
-        )
-        setDocuments(restored)
-        if (draft) {
-          setDirty(true)
-          if (!restoredDraftRef.current) {
-            restoredDraftRef.current = true
-            push('已恢复上次未保存的草稿')
+        setManagementResult(nextManagementResult)
+        if (
+          refreshHisBaselineRef.current ||
+          Object.keys(hisBaseVersionsRef.current).length === 0
+        ) {
+          hisBaseVersionsRef.current = { ...nextHisVersions }
+        } else {
+          nextDocuments.forEach((document) => {
+            if (hisBaseVersionsRef.current[document.id] == null) {
+              hisBaseVersionsRef.current[document.id] =
+                nextHisVersions[document.id] ?? 1
+            }
+          })
+        }
+        refreshHisBaselineRef.current = false
+        if (!silent) {
+          const saved = readDocumentSnapshot(DOCUMENT_SAVED_STORE)[lsh]
+          const serverDraft = readDocumentSnapshot(SERVER_DOCUMENT_DRAFT_STORE)[lsh]
+          const localBackup = readDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE)[lsh]
+          const saveMeta = readDocumentSaveMeta(lsh)
+          const currentDocId =
+            selectedDocIdRef.current || nextDocuments[0]?.id || ''
+          const hasLocalState = Boolean(saved || serverDraft || localBackup)
+          const baselineVersion =
+            hisBaseVersionsRef.current[currentDocId] ??
+            nextHisVersions[currentDocId] ??
+            1
+          const hisVersionChanged = Boolean(
+            hasLocalState &&
+              saveMeta?.hisVersion != null &&
+              baselineVersion > saveMeta.hisVersion,
+          )
+          if (hisVersionChanged) {
+            setDocuments(nextDocuments)
+            editRevisionRef.current = 0
+            dirtyRef.current = false
+            setDirty(false)
+            dirtySinceRef.current = null
+            setSaveState({
+              status: 'saved',
+              savedAt: saveMeta?.savedAt ?? '10:26',
+              hisSyncedAt: saveMeta?.hisSyncedAt,
+            })
+            setConflictOpen(true)
+            push('HIS 文书版本已更新，请重新加载最新内容')
+          } else {
+            let restored = applyDocumentSnapshot(nextDocuments, saved)
+            restored = applyDocumentSnapshot(restored, serverDraft)
+            restored = applyDocumentSnapshot(restored, localBackup)
+            setDocuments(restored)
+            editRevisionRef.current = 0
+            if (localBackup) {
+              dirtyRef.current = true
+              setDirty(true)
+              dirtySinceRef.current = Date.now()
+              setSaveState({ status: 'unsaved' })
+              if (!restoredDraftRef.current) {
+                restoredDraftRef.current = true
+                push('已恢复本地临时备份，尚未保存到本系统')
+              }
+            } else if (serverDraft) {
+              dirtyRef.current = false
+              setDirty(false)
+              dirtySinceRef.current = null
+              setSaveState({
+                status: 'draft_saved',
+                savedAt: saveMeta?.mode === 'draft' ? saveMeta.savedAt : undefined,
+              })
+              if (!restoredDraftRef.current) {
+                restoredDraftRef.current = true
+                push('已恢复本系统草稿')
+              }
+            } else {
+              dirtyRef.current = false
+              setDirty(false)
+              dirtySinceRef.current = null
+              setSaveState({
+                status: 'saved',
+                savedAt: saveMeta?.savedAt ?? '10:26',
+                hisSyncedAt: saveMeta?.hisSyncedAt,
+              })
+            }
           }
         }
         setIssues(nextIssues)
+        setManagementIssues(nextManagementIssues)
         setRules(nextRules)
         setMessages(nextMessages)
         setQcRunState(
@@ -1670,49 +2252,123 @@ export function DoctorRecordPage() {
                 : 'idle',
         )
         setLatestQcAt(clockText(nextPatient.latestQcTime))
-        setSelectedDocId((current) => current || nextDocuments[0]?.id || '')
+        if (!silent) {
+          setSelectedDocId((current) =>
+            nextDocuments.some((document) => document.id === current)
+              ? current
+              : nextDocuments[0]?.id || '',
+          )
+        }
       })
-      .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
-      .finally(() => setLoading(false))
+      .catch((reason) => {
+        if (!silent) {
+          setError(reason instanceof Error ? reason.message : '加载失败')
+        }
+      })
+      .finally(() => {
+        if (!silent) setLoading(false)
+      })
   }
 
-  useEffect(load, [lsh])
+  useEffect(() => {
+    load()
+  }, [lsh])
+
+  useEffect(() => {
+    if (loading || documents.length === 0) return
+    const patientRounds = messages
+      .filter((message) => message.lsh === lsh)
+      .sort(
+        (a, b) =>
+          b.roundNo - a.roundNo || b.feedbackTime.localeCompare(a.feedbackTime),
+      )
+    ensurePrototypeFieldHistory({
+      lsh,
+      documents,
+      rounds: patientRounds,
+      issues: managementIssues,
+    })
+    const pendingRound = patientRounds
+      .find((message) => message.status === '待整改')
+    if (pendingRound) {
+      ensureRoundFieldBaselines(
+        lsh,
+        pendingRound.roundId,
+        documents,
+        clockText(pendingRound.reviewTime ?? pendingRound.feedbackTime),
+      )
+    }
+  }, [documents, loading, lsh, managementIssues, messages])
 
   useEffect(() => {
     documentsRef.current = documents
   }, [documents])
 
   useEffect(() => {
+    selectedDocIdRef.current = selectedDocId
+  }, [selectedDocId])
+
+  useEffect(() => {
+    const refresh = () => setFieldHistoryTick((current) => current + 1)
+    window.addEventListener(FIELD_HISTORY_CHANGED_EVENT, refresh)
+    return () => window.removeEventListener(FIELD_HISTORY_CHANGED_EVENT, refresh)
+  }, [])
+
+  useEffect(() => {
     dirtyRef.current = dirty
   }, [dirty])
 
   useEffect(() => {
+    saveStateRef.current = saveState
+  }, [saveState])
+
+  useEffect(() => {
+    if (searchParams.get('panel') === 'rectification' || rectificationContext) {
+      setAssistTab('rectification')
+      return
+    }
+    setAssistTab((current) => (current === 'voice' ? current : 'qc'))
+  }, [
+    lsh,
+    rectificationContext,
+    searchParams.get('panel'),
+    searchParams.get('returnTo'),
+  ])
+
+  useEffect(() => {
     if (loading || !dirty) return
     const timer = window.setTimeout(() => {
-      writeDocumentSnapshot(DOCUMENT_DRAFT_STORE, lsh, documents)
+      writeDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh, documents)
     }, 600)
     return () => window.clearTimeout(timer)
   }, [documents, dirty, lsh, loading])
 
   useEffect(() => {
-    const flushDraft = () => {
+    const flushLocalBackup = () => {
       if (dirtyRef.current) {
-        writeDocumentSnapshot(DOCUMENT_DRAFT_STORE, lsh, documentsRef.current)
+        writeDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh, documentsRef.current)
       }
     }
     const flushWhenHidden = () => {
-      if (document.visibilityState === 'hidden') flushDraft()
+      if (document.visibilityState === 'hidden') flushLocalBackup()
     }
-    window.addEventListener('pagehide', flushDraft)
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!dirtyRef.current) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('pagehide', flushLocalBackup)
+    window.addEventListener('beforeunload', warnBeforeUnload)
     document.addEventListener('visibilitychange', flushWhenHidden)
     return () => {
-      window.removeEventListener('pagehide', flushDraft)
+      window.removeEventListener('pagehide', flushLocalBackup)
+      window.removeEventListener('beforeunload', warnBeforeUnload)
       document.removeEventListener('visibilitychange', flushWhenHidden)
     }
   }, [lsh])
 
   useEffect(() => {
-    const refresh = () => load()
+    const refresh = () => load(true)
     window.addEventListener('qc:patients-changed', refresh)
     window.addEventListener('qc:messages-changed', refresh)
     return () => {
@@ -1728,17 +2384,26 @@ export function DoctorRecordPage() {
     const clickTimer = window.setTimeout(() => {
       window.addEventListener('click', clear, { once: true })
     }, 0)
-    requestAnimationFrame(() => {
-      document
-        .querySelector(`[data-field-key="${highlight.fieldKey ?? ''}"]`)
-        ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    let firstFrame = 0
+    let secondFrame = 0
+    firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        const target = document.querySelector(
+          highlight.fieldKey
+            ? `[data-field-key="${highlight.fieldKey}"]`
+            : '.record-document-surface',
+        ) as HTMLElement | null
+        target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      })
     })
     return () => {
       window.clearTimeout(timer)
       window.clearTimeout(clickTimer)
+      cancelAnimationFrame(firstFrame)
+      cancelAnimationFrame(secondFrame)
       window.removeEventListener('click', clear)
     }
-  }, [highlight])
+  }, [highlight, selectedDocId])
 
   useEffect(() => {
     if (voiceState !== 'recording') return
@@ -1783,13 +2448,10 @@ export function DoctorRecordPage() {
     )
   }, [voiceRecordId, voiceFields, voiceSeconds, voiceSegments, voiceState])
 
-  useEffect(() => {
-    if (!aiRunning) return
-    const timer = window.setInterval(() => setAiElapsed((current) => current + 1), 1000)
-    return () => window.clearInterval(timer)
-  }, [aiRunning])
-
   const selectedDoc = documents.find((doc) => doc.id === selectedDocId)
+  const oneClickSourceChanged = oneClickIssue
+    ? issueSourceFieldChanged(oneClickIssue, documents)
+    : false
   const isArchived = patient?.archiveStatus === 'archived'
   const qcBusy = qcRunState === 'queued' || qcRunState === 'running'
   const ruleByCode = useMemo(
@@ -1798,25 +2460,37 @@ export function DoctorRecordPage() {
   )
   const openIssues = issues.filter((issue) => issue.status === 'open')
   const documentOrder = new Map(documents.map((doc, index) => [doc.id, index]))
-  const sortedIssues = [...openIssues].sort((a, b) => {
+  const issueDocumentOrder = (issue: QcIssue) => {
+    const primaryDocumentId =
+      getIssueTargetDocumentIds(issue, documents)[0] ?? issue.docId
+    return documentOrder.get(primaryDocumentId) ?? documents.length
+  }
+  const sortedIssues = [...issues].sort((a, b) => {
     const severityOrder = Number(b.severity === 'high') - Number(a.severity === 'high')
     if (severityOrder !== 0) return severityOrder
-    return (documentOrder.get(a.docId) ?? 0) - (documentOrder.get(b.docId) ?? 0)
+    return issueDocumentOrder(a) - issueDocumentOrder(b)
   })
   const visibleIssues = sortedIssues.filter(
     (issue) => issueFilter === 'all' || issue.severity === issueFilter,
   )
   const highIssueCounts = openIssues
-    .filter((issue) => issue.severity === 'high' && issue.status === 'open')
+    .filter(
+      (issue) =>
+        issue.severity === 'high' && issue.status === 'open',
+    )
     .reduce<Record<string, number>>((counts, issue) => {
-      counts[issue.docId] = (counts[issue.docId] ?? 0) + 1
+      getIssueTargetDocumentIds(issue, documents).forEach((documentId) => {
+        counts[documentId] = (counts[documentId] ?? 0) + 1
+      })
       return counts
     }, {})
   const highCount = openIssues.filter(
-    (issue) => issue.severity === 'high' && issue.status === 'open',
+    (issue) =>
+      issue.severity === 'high' && issue.status === 'open',
   ).length
   const reviewCount = openIssues.filter(
-    (issue) => issue.severity === 'review' && issue.status === 'open',
+    (issue) =>
+      issue.severity === 'review' && issue.status === 'open',
   ).length
   const patientRounds = messages
     .filter((message) => message.lsh === lsh)
@@ -1827,23 +2501,25 @@ export function DoctorRecordPage() {
     patientRounds.find((message) => message.roundId === requestedRoundId) ??
     (requestedRoundId || taskId ? undefined : patientRounds[0])
   const rectificationEditable = relatedRound?.status === '待整改' && !isArchived
-  const roundIssues = relatedRound
-    ? [...issues.filter((issue) =>
-        relatedRound.issueIds?.length
-          ? relatedRound.issueIds.includes(issue.id)
-          : issue.roundId === relatedRound.roundId,
-      )].sort((a, b) => {
-        const severityOrder = Number(b.severity === 'high') - Number(a.severity === 'high')
-        if (severityOrder !== 0) return severityOrder
-        return (documentOrder.get(a.docId) ?? 0) - (documentOrder.get(b.docId) ?? 0)
-      })
-    : []
+  const roundIssues = (() => {
+    if (!relatedRound) return []
+    const scoped = relatedRound.issueIds?.length
+      ? managementIssues.filter((issue) =>
+          relatedRound.issueIds?.includes(issue.id),
+        )
+      : managementIssues
+    return [...(scoped.length > 0 ? scoped : managementIssues)].sort((a, b) => {
+      const severityOrder =
+        Number(b.severity === 'high') - Number(a.severity === 'high')
+      if (severityOrder !== 0) return severityOrder
+      return issueDocumentOrder(a) - issueDocumentOrder(b)
+    })
+  })()
   const issueStateOf = (issueId: string) => {
     const localStatus = rectificationActions[issueId]
     if (localStatus) {
       return {
         status: localStatus,
-        reason: rectificationReasons[issueId],
         at: '',
         roundNo: relatedRound?.roundNo ?? 0,
       }
@@ -1857,18 +2533,12 @@ export function DoctorRecordPage() {
       (patient?.submitStatus === 'unsubmitted' || rectificationEditable),
   )
   const voiceEditable = editing
-  const canAiGenerate = Boolean(
-    editing &&
-      selectedDoc?.nodeType === 'clinical_document' &&
-      patient?.visitType === 'inpatient' &&
-      selectedDoc.name === '出院记录',
-  )
   const voiceSupported =
     patient?.visitType === 'outpatient' &&
     ['门诊初诊记录', '门诊复诊记录', '门急诊记录'].includes(selectedDoc?.name ?? '')
   const hasActiveRound = Boolean(
     relatedRound &&
-      ['待整改', '已整改待复核', '已申诉待复核'].includes(relatedRound.status),
+      ['待整改', '已整改待复核'].includes(relatedRound.status),
   )
   const assistTabs = isArchived
     ? patientRounds.length > 0
@@ -1897,31 +2567,30 @@ export function DoctorRecordPage() {
     }
   }, [assistTab, assistTabKeys, assistTabs])
   const qcRunning = qcRunState === 'running'
+  const qcAllowed = Boolean(
+    patient && !qcBusy && canRunDoctorQc(patient, relatedRound),
+  )
   const qcLockedReason = isArchived
-    ? '病历已归档，不可重新质控'
-    : ['待整改', '已整改待复核', '已申诉待复核'].includes(relatedRound?.status ?? '')
-      ? '整改或复核中的病历不可重新质控'
-      : ''
-  const fieldSourceItems = fieldEvidence?.sources ?? []
+    ? '病历已归档'
+    : qcBusy
+      ? '智能质控运行中'
+      : relatedRound &&
+          ['待整改', '已整改待复核', '复核通过'].includes(relatedRound.status)
+        ? '当前处于整改或复核流程中'
+        : !qcAllowed
+          ? '当前状态暂不可发起智能质控'
+          : ''
   const currentDocuments = documents.filter((doc) => doc.contextKind === 'current')
   const historyDocuments = documents.filter((doc) => doc.contextKind === 'history')
-  const historyVisits = Array.from(
-    historyDocuments.reduce((groups, doc) => {
-      const key = doc.visitKey
-      const existing = groups.get(key)
-      groups.set(key, {
-        key,
-        visitTime: doc.visitTime ?? '',
-        dept: doc.dept ?? patient?.dept ?? '',
-        docs: [...(existing?.docs ?? []), doc],
-      })
-      return groups
-    }, new Map<string, { key: string; visitTime: string; dept: string; docs: DocumentNode[] }>()),
+  const historyVisits = groupHistoryDocumentVisits(historyDocuments).map(
+    (visit) => ({
+      ...visit,
+      dept: visit.dept || patient?.dept || '',
+    }),
   )
-    .map(([, value]) => value)
-    .sort((a, b) => b.visitTime.localeCompare(a.visitTime))
-
-  const categoryOrder: DocumentCategory[] = ['病案首页', '病历文书', '检验', '检查', '病理']
+  const categoryOrder = DOCUMENT_CATEGORY_ORDER
+  const moduleOrderIndex = (module: string) =>
+    (DOCUMENT_MODULE_ORDER as readonly string[]).indexOf(module)
 
   const renderDocumentButton = (doc: DocumentNode) => (
     <div key={doc.id} className={`tree-node-row ${doc.id === selectedDocId ? 'active' : ''}`}>
@@ -1967,7 +2636,7 @@ export function DoctorRecordPage() {
     if (categoryDocs.length === 0) return null
     if (category === '病历文书') {
       const modules = Array.from(new Set(categoryDocs.map((doc) => doc.module))).sort(
-        (a, b) => documentOrderIndex(documentModuleOrder, a) - documentOrderIndex(documentModuleOrder, b),
+        (a, b) => moduleOrderIndex(a) - moduleOrderIndex(b),
       )
       return (
         <TreeDisclosure
@@ -1987,12 +2656,8 @@ export function DoctorRecordPage() {
             >
               {categoryDocs
                 .filter((doc) => doc.module === module)
-                .sort(
-                  (a, b) =>
-                    documentOrderIndex(documentNameOrder, a.name) -
-                      documentOrderIndex(documentNameOrder, b.name) ||
-                    a.name.localeCompare(b.name, 'zh-CN'),
-                )
+                .slice()
+                .sort(compareDocumentNodes)
                 .map(renderDocumentButton)}
             </TreeDisclosure>
           ))}
@@ -2007,7 +2672,7 @@ export function DoctorRecordPage() {
         level={2}
         defaultOpen={!isHistory && category === '病案首页'}
       >
-        {categoryDocs.map(renderDocumentButton)}
+        {categoryDocs.slice().sort(compareDocumentNodes).map(renderDocumentButton)}
       </TreeDisclosure>
     )
   }
@@ -2022,18 +2687,14 @@ export function DoctorRecordPage() {
     )
 
   const runQualityControl = async () => {
+    const saveResult = await saveDocuments(false)
+    if (!saveResult.saved || !saveResult.hisSynced) return
     setQcRunState('queued')
-    if (dirty) {
-      const saved = await saveDocuments(false)
-      if (!saved) {
-        setQcRunState('failed')
-        return
-      }
-    }
     setQcRunState('running')
-    push('已触发智能质控，任务运行情况请在左侧质控任务下查看。')
+    push('智能质控已发起')
     try {
       const result = await dataService.runDoctorQc(lsh)
+      const problemCount = result.issues.length
       setIssues(result.issues)
       setLatestQcAt(clockText(result.latestQcTime))
       setPatient((current) =>
@@ -2043,16 +2704,22 @@ export function DoctorRecordPage() {
               qcStatus: 'done',
               score: result.score,
               latestQcTime: result.latestQcTime,
-              highCount: result.issues.filter((issue) => issue.severity === 'high').length,
-              reviewCount: result.issues.filter((issue) => issue.severity === 'review').length,
+              highCount: result.issues.filter(
+                (issue) => issue.severity === 'high',
+              ).length,
+              reviewCount: result.issues.filter(
+                (issue) => issue.severity === 'review',
+              ).length,
             }
           : current,
       )
       setQcRunState('done')
       push(
-        result.issues.length === 0
+        problemCount > 0
+          ? `质控已完成，当前 ${problemCount} 个问题`
+          : result.issues.length === 0
           ? '质控已完成，本次无待处理问题'
-          : '质控已完成，可在左侧质控任务查看记录',
+          : '质控已完成',
       )
     } catch (reason) {
       setQcRunState('failed')
@@ -2068,7 +2735,7 @@ export function DoctorRecordPage() {
   ) => {
     setUndoStack((current) => [...current.slice(-29), documents])
     setRedoStack([])
-    setDirty(true)
+    markDirty()
     setDocuments((current) =>
       current.map((doc) =>
         doc.id === docId
@@ -2093,7 +2760,7 @@ export function DoctorRecordPage() {
     setUndoStack((current) => current.slice(0, -1))
     setRedoStack((current) => [...current, documents])
     setDocuments(previous)
-    setDirty(true)
+    markDirty()
   }
 
   const redo = () => {
@@ -2102,79 +2769,251 @@ export function DoctorRecordPage() {
     setRedoStack((current) => current.slice(0, -1))
     setUndoStack((current) => [...current, documents])
     setDocuments(next)
+    markDirty()
+  }
+
+  const markDirty = () => {
+    editRevisionRef.current += 1
+    if (dirtySinceRef.current == null) dirtySinceRef.current = Date.now()
+    dirtyRef.current = true
     setDirty(true)
+    setSaveState({ status: 'unsaved' })
   }
 
-  const openAiGenerate = () => {
-    if (!selectedDoc) return
-    setAiDraft([])
-    setAiRunning(true)
-    setAiElapsed(0)
-    setAiOpen(true)
-    window.setTimeout(() => {
-      setAiDraft(buildGeneratedDraft(selectedDoc, patient, documents))
-      setAiRunning(false)
-    }, 1200)
-  }
-
-  const saveDocuments = async (notify = true) => {
-    if (!selectedDoc) return false
-    setSaving(true)
-    try {
-      await dataService.saveDocument(lsh, selectedDoc.id)
-      writeDocumentSnapshot(DOCUMENT_SAVED_STORE, lsh, documents)
-      clearDocumentSnapshot(DOCUMENT_DRAFT_STORE, lsh)
-      setLastSaved(new Date().toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }))
-      setDirty(false)
-      if (notify) push('当前文书已保存')
-      return true
-    } catch (reason) {
-      const message = reason instanceof Error ? reason.message : '保存失败'
-      if (message.includes('版本')) {
-        setConflictOpen(true)
-      } else {
-        push(message)
+  const autoSaveDraft = useCallback(async (): Promise<boolean> => {
+    if (!dirtyRef.current || saveInFlightRef.current) return false
+    const docId = selectedDocIdRef.current || documentsRef.current[0]?.id
+    if (!docId) return false
+    const snapshot = documentsRef.current
+    const revision = editRevisionRef.current
+    const run = (async () => {
+      try {
+        setSaveState((current) => ({
+          status: 'saving_draft',
+          savedAt: current.status === 'draft_saved' ? current.savedAt : undefined,
+        }))
+        const result = await dataService.saveDocumentDraft(lsh, docId)
+        const savedAt = clockText(result.savedAt) || currentClockText()
+        const currentMeta = readDocumentSaveMeta(lsh)
+        writeDocumentSnapshot(SERVER_DOCUMENT_DRAFT_STORE, lsh, snapshot)
+        writeDocumentSaveMeta(lsh, {
+          mode: 'draft',
+          savedAt,
+          hisSyncedAt: currentMeta?.hisSyncedAt,
+          hisVersion: currentMeta?.hisVersion,
+        })
+        if (editRevisionRef.current === revision) {
+          dirtyRef.current = false
+          setDirty(false)
+          dirtySinceRef.current = null
+          clearDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh)
+          setSaveState({ status: 'draft_saved', savedAt })
+        } else {
+          setSaveState({ status: 'unsaved' })
+          window.setTimeout(() => {
+            if (dirtyRef.current) void autoSaveDraftRef.current()
+          }, 1000)
+        }
+        return true
+      } catch (reason) {
+        const message = reason instanceof Error ? reason.message : '保存失败'
+        setSaveState({ status: 'error', message })
+        return false
+      } finally {
+        saveInFlightRef.current = null
       }
-      return false
-    } finally {
-      setSaving(false)
+    })()
+    saveInFlightRef.current = run
+    return run
+  }, [lsh])
+
+  const saveDocuments = useCallback(async (
+    notify = true,
+    surfaceConflict = true,
+  ): Promise<SaveResult> => {
+    if (saveInFlightRef.current) {
+      await saveInFlightRef.current.catch(() => undefined)
     }
+    const docId = selectedDocIdRef.current || documentsRef.current[0]?.id
+    if (!docId) return { saved: false, hisSynced: false }
+    const snapshot = documentsRef.current
+    const revision = editRevisionRef.current
+    const baseHisVersion =
+      hisBaseVersionsRef.current[docId] ?? readDocumentSaveMeta(lsh)?.hisVersion ?? 1
+    const idempotencyKey = `${lsh}:${docId}:${revision}:${Date.now()}`
+    setSaving(true)
+    const run = (async (): Promise<SaveResult> => {
+      try {
+        setSaveState({ status: 'saving' })
+        const result = await dataService.saveDocument(lsh, docId)
+        const savedAt = clockText(result.savedAt) || currentClockText()
+        const changedDuringSave = editRevisionRef.current !== revision
+        writeDocumentSnapshot(DOCUMENT_SAVED_STORE, lsh, snapshot)
+        if (!changedDuringSave) {
+          dirtyRef.current = false
+          setDirty(false)
+          dirtySinceRef.current = null
+          clearDocumentSnapshot(SERVER_DOCUMENT_DRAFT_STORE, lsh)
+          clearDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh)
+        }
+        writeDocumentSaveMeta(lsh, {
+          mode: 'saved',
+          savedAt,
+          hisVersion: baseHisVersion,
+        })
+        setSaveState({ status: 'saving', savedAt })
+        try {
+          const synced = await dataService.syncDocumentContentToHis(lsh, docId, {
+            baseHisVersion,
+            idempotencyKey,
+          })
+          hisBaseVersionsRef.current[docId] = synced.hisVersion
+          const hisSyncedAt = clockText(synced.syncedAt) || currentClockText()
+          if (changedDuringSave) {
+            writeDocumentSaveMeta(lsh, {
+              mode: 'saved',
+              savedAt,
+              hisSyncedAt,
+              hisVersion: synced.hisVersion,
+            })
+            setSaveState({ status: 'unsaved' })
+            return { saved: true, hisSynced: true }
+          }
+          writeDocumentSaveMeta(lsh, {
+            mode: 'saved',
+            savedAt,
+            hisSyncedAt,
+            hisVersion: synced.hisVersion,
+          })
+          setSaveState({ status: 'saved', savedAt, hisSyncedAt })
+          if (notify) push('文书已保存并同步 HIS')
+          return { saved: true, hisSynced: true }
+        } catch (reason) {
+          const message = reason instanceof Error ? reason.message : 'HIS 同步失败'
+          const conflict = isHisVersionConflict(reason)
+          writeDocumentSaveMeta(lsh, {
+            mode: 'saved',
+            savedAt,
+            hisVersion: baseHisVersion,
+            hisSyncFailed: true,
+          })
+          if (changedDuringSave) {
+            setSaveState({ status: 'unsaved' })
+          } else if (conflict) {
+            setSaveState({ status: 'his_sync_failed', savedAt, message })
+          } else {
+            setSaveState({ status: 'his_sync_failed', savedAt, message })
+            push(`文书已保存到本系统，HIS 同步失败：${message}`)
+          }
+          if (conflict) {
+            if (surfaceConflict) setConflictOpen(true)
+            push('HIS 文书版本已更新，本次内容未覆盖最新版本')
+          }
+          return { saved: true, hisSynced: false, conflict }
+        }
+      } catch (reason) {
+        const message = reason instanceof Error ? reason.message : '保存失败'
+        setSaveState({ status: 'error', message })
+        if (message.includes('版本')) {
+          if (surfaceConflict) setConflictOpen(true)
+        } else {
+          push(message)
+        }
+        return {
+          saved: false,
+          hisSynced: false,
+          conflict: message.includes('版本'),
+        }
+      } finally {
+        saveInFlightRef.current = null
+        setSaving(false)
+      }
+    })()
+    saveInFlightRef.current = run
+    return run
+  }, [lsh, push])
+
+  const saveNow = () => {
+    void saveDocuments(true)
   }
 
-  const saveNow = () => saveDocuments(true)
+  const reloadAfterConflict = () => {
+    clearDocumentSnapshot(DOCUMENT_SAVED_STORE, lsh)
+    clearDocumentSnapshot(SERVER_DOCUMENT_DRAFT_STORE, lsh)
+    clearDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh)
+    writeDocumentSaveMeta(lsh, {
+      mode: 'saved',
+      savedAt: currentClockText(),
+    })
+    refreshHisBaselineRef.current = true
+    setConflictOpen(false)
+    dirtyRef.current = false
+    setDirty(false)
+    dirtySinceRef.current = null
+    setSaveState({ status: 'saved', savedAt: currentClockText() })
+    load()
+  }
 
   const locateIssue = (issue: QcIssue) => {
-    setSelectedDocId(issue.docId)
-    setIssueFilter('all')
+    const target = getIssueNavigationTarget(issue, documents)
+    if (!target) return
+    setSelectedDocId(target.docId)
     setHighlight({
-      docId: issue.docId,
-      fieldKey: issue.targetFieldKey,
-      severity: issue.severity,
+      docId: target.docId,
+      fieldKey: target.fieldKey,
+      severity: target.severity,
     })
   }
 
-  const applyIssueFieldFix = (issue: QcIssue) => {
-    const check = issueFixCheck(issue, documents, issues)
+  const issueLocatable = (issue: QcIssue) =>
+    Boolean(getIssueNavigationTarget(issue, documents))
+
+  const getIssueFixCheck = (issue: QcIssue) =>
+    issueFixCheck(issue, documents, issues, ruleByCode.get(issue.ruleCode))
+
+  const patchIssueState = (
+    issueId: string,
+    patch: Partial<
+      Pick<
+        QcIssue,
+        'status' | 'falsePositiveReason' | 'ruleFeedbackSubmitted'
+      >
+    >,
+  ) => {
+    const apply = (current: QcIssue[]) =>
+      current.map((item) => (item.id === issueId ? { ...item, ...patch } : item))
+    setIssues(apply)
+    setManagementIssues(apply)
+  }
+
+  const applyIssueFieldFix = async (issue: QcIssue) => {
+    const check = getIssueFixCheck(issue)
     if (!check.canApply) {
       push(check.reason)
       return false
     }
-    setSelectedDocId(issue.docId)
-    applyFieldValue(
-      issue.docId,
-      issue.targetFieldKey!,
-      check.value,
-      issueSourceLabel(issue),
-    )
-    setIssues((current) =>
-      current.map((item) => (item.id === issue.id ? { ...item, status: 'fixed' } : item)),
-    )
-    void dataService.updateIssueStatus(issue.id, 'fixed').catch(() => undefined)
-    return true
+    const target = getIssueNavigationTarget(issue, documents)
+    if (!target?.fieldKey) {
+      push('目标字段不存在')
+      return false
+    }
+    try {
+      await dataService.updateIssueStatus(issue.id, 'fixed')
+      setSelectedDocId(target.docId)
+      applyFieldValue(
+        target.docId,
+        target.fieldKey,
+        check.value,
+        issueSourceLabel(issue),
+      )
+      patchIssueState(issue.id, { status: 'fixed' })
+      return true
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : '一键修改状态保存失败，请重试')
+      return false
+    }
   }
 
-  const getIssueFixCheck = (issue: QcIssue) =>
-    issueFixCheck(issue, documents, issues)
   const getIssueFixTitle = (issue: QcIssue) => {
     const check = getIssueFixCheck(issue)
     return check.canApply ? undefined : check.reason
@@ -2190,31 +3029,21 @@ export function DoctorRecordPage() {
     setFalsePositiveReason('')
   }
 
-  const openFieldSources = (field: DocumentField) => {
-    if (!selectedDoc) return
-    setFieldEvidence(field)
-  }
-
   const submitFalsePositive = async () => {
     if (!falsePositiveIssue || falsePositiveReason.trim().length < 4) return
     try {
+      const alreadyFixed = falsePositiveIssue.status === 'fixed'
       await dataService.reportFalsePositive(falsePositiveIssue.id, falsePositiveReason.trim())
-      setIssues((current) =>
-        current.map((item) =>
-          item.id === falsePositiveIssue.id
-            ? {
-                ...item,
-                status: 'appealed',
-                falsePositiveReason: falsePositiveReason.trim(),
-              }
-            : item,
-        ),
-      )
+      patchIssueState(falsePositiveIssue.id, {
+        ...(alreadyFixed ? {} : { status: 'false_positive' as const }),
+        falsePositiveReason: falsePositiveReason.trim(),
+        ruleFeedbackSubmitted: true,
+      })
       setFalsePositiveIssue(null)
       setFalsePositiveReason('')
-      push('申诉已记录')
+      push('规则反馈已提交')
     } catch (reason) {
-      push(reason instanceof Error ? reason.message : '申诉提交失败，请重试')
+      push(reason instanceof Error ? reason.message : '规则反馈提交失败，请重试')
     }
   }
 
@@ -2264,24 +3093,51 @@ export function DoctorRecordPage() {
 
   const extractVoiceFields = async () => {
     if (!voiceEditable) return
+    const documentAtStart = selectedDoc
     setVoiceState('recognizing')
     await new Promise((resolve) => window.setTimeout(resolve, 900))
-    const transcript = voiceSegments.map((segment) => segment.text).join('')
-    const candidates: Record<string, string> = {
-      chief_complaint: '胃脘胀满3天。',
-      present_illness: transcript,
-      past_history: '慢性胃炎病史，近期未规律服药。',
-      condition_change: transcript,
-      tcm_four_diagnosis: '舌淡红，苔薄白，脉弦。',
+    const findSegment = (pattern: RegExp) =>
+      voiceSegments.find((segment) => pattern.test(segment.text))?.text ?? ''
+    const stomachSegment = findSegment(/胃脘胀满/)
+    const aggravatingSegment = findSegment(/进食后加重/)
+    const historySegment = findSegment(/既往|病史/)
+    const tongueSegment = findSegment(/舌.*脉/)
+    const extracted: Record<string, { value: string; quote: string }> = {}
+    if (stomachSegment) {
+      extracted.chief_complaint = {
+        value: '胃脘胀满3天。',
+        quote: stomachSegment,
+      }
+      extracted.present_illness = {
+        value: [stomachSegment, aggravatingSegment].filter(Boolean).join(''),
+        quote: [stomachSegment, aggravatingSegment].filter(Boolean).join(''),
+      }
     }
-    const next = (selectedDoc?.fields ?? []).map((field, index) => ({
-      key: field.key,
-      label: field.label,
-      value:
-        candidates[field.key] ??
-        (index === 0 ? transcript : field.value),
-      selected: true,
-    }))
+    if (historySegment) {
+      extracted.past_history = {
+        value: '慢性胃炎病史，近期未规律服药。',
+        quote: historySegment,
+      }
+    }
+    if (tongueSegment) {
+      extracted.tcm_four_diagnosis = {
+        value: '舌淡红，苔薄白，脉弦。',
+        quote: tongueSegment,
+      }
+    }
+    const next = (documentAtStart?.fields ?? []).flatMap((field) => {
+      const result = extracted[field.key]
+      if (!result?.value.trim()) return []
+      return [
+        {
+          key: field.key,
+          label: field.label,
+          value: result.value,
+          quote: result.quote,
+          selected: true,
+        },
+      ]
+    })
     setVoiceFields(next)
     setVoiceState('review')
   }
@@ -2311,9 +3167,9 @@ export function DoctorRecordPage() {
           : doc,
       ),
     )
-    setDirty(true)
+    markDirty()
     setVoiceState('applied')
-    push('语音内容已回填，草稿将自动保存')
+    push('语音内容已回填，将自动保存到本系统草稿')
   }
 
   useEffect(() => {
@@ -2322,10 +3178,89 @@ export function DoctorRecordPage() {
     if (assistTab === 'voice' && !voiceSupported) setAssistTab('qc')
   }, [assistTab, loading, relatedRound, voiceSupported])
 
+  useEffect(() => {
+    autoSaveDraftRef.current = autoSaveDraft
+  }, [autoSaveDraft])
+
+  useEffect(() => {
+    if (loading || !dirty) return
+    const timer = window.setTimeout(() => {
+      void autoSaveDraftRef.current()
+    }, AUTO_SAVE_IDLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [documents, dirty, lsh, loading])
+
+  useEffect(() => {
+    if (loading || !dirty) return
+    const startedAt = dirtySinceRef.current ?? Date.now()
+    dirtySinceRef.current = startedAt
+    const remaining = Math.max(0, AUTO_SAVE_MAX_MS - (Date.now() - startedAt))
+    const timer = window.setTimeout(() => {
+      void autoSaveDraftRef.current()
+    }, remaining)
+    return () => window.clearTimeout(timer)
+  }, [dirty, lsh, loading])
+
+  const openLeaveDialog = (
+    kind: 'his' | 'save_failed' | 'conflict',
+  ): Promise<boolean> =>
+    new Promise<boolean>((resolve) => {
+      leaveResolverRef.current = resolve
+      setLeaveDialog(kind)
+    })
+
+  const finishLeaveResolution = (proceed: boolean) => {
+    const resolve = leaveResolverRef.current
+    leaveResolverRef.current = null
+    setLeaveDialog(null)
+    resolve?.(proceed)
+  }
+
+  const retrySaveAndLeave = async () => {
+    const resolve = leaveResolverRef.current
+    setLeaveDialog(null)
+    const result = await saveDocuments(false, false)
+    if (!result.saved || result.conflict || dirtyRef.current) {
+      setConflictOpen(false)
+      setLeaveDialog(result.conflict ? 'conflict' : 'save_failed')
+      return
+    }
+    if (!result.hisSynced) {
+      setLeaveDialog('his')
+      return
+    }
+    leaveResolverRef.current = null
+    resolve?.(true)
+  }
+
+  useEffect(() => {
+    registerLeaveGuard(async () => {
+      if (
+        !dirtyRef.current &&
+        saveStateRef.current.status !== 'his_sync_failed'
+      ) {
+        return true
+      }
+      setConflictOpen(false)
+      const result = await saveDocuments(false, false)
+      if (!result.saved || result.conflict || dirtyRef.current) {
+        return openLeaveDialog(result.conflict ? 'conflict' : 'save_failed')
+      }
+      if (!result.hisSynced) return openLeaveDialog('his')
+      return true
+    })
+    return () => {
+      registerLeaveGuard(null)
+      const resolve = leaveResolverRef.current
+      leaveResolverRef.current = null
+      resolve?.(false)
+    }
+  }, [lsh, saveDocuments])
+
   if (loading) return <LoadingState label="正在加载病历" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
 
-  const hasActiveRectification = ['待整改', '已整改待复核', '已申诉待复核'].includes(
+  const hasActiveRectification = ['待整改', '已整改待复核'].includes(
     relatedRound?.status ?? '',
   )
   const submitDisabledReason = isArchived
@@ -2335,26 +3270,35 @@ export function DoctorRecordPage() {
       : hasActiveRectification
         ? '请通过整改消息提交'
         : patient.submitStatus === 'submitted'
-          ? '已提交，解锁后可再次提交'
+            ? '已提交，如需修改请联系管理端退回'
           : ''
-  const returnLabel = returnTo.startsWith('/doctor/messages')
-    ? '返回整改与反馈'
-    : returnTo.startsWith('/doctor/tasks')
-      ? '返回质控任务'
-    : '返回患者列表'
+  const saveStatusLabel = (() => {
+    const savedClock = saveState.savedAt ? ` ${saveState.savedAt}` : ''
+    if (saveState.status === 'unsaved') return '未保存'
+    if (saveState.status === 'saving_draft') return '正在保存草稿…'
+    if (saveState.status === 'draft_saved') return `草稿已保存${savedClock}`
+    if (saveState.status === 'saving') {
+      return saveState.savedAt ? '正在同步 HIS…' : '正在保存…'
+    }
+    if (saveState.status === 'his_sync_failed') {
+      return `已保存${savedClock} · HIS 同步失败`
+    }
+    if (saveState.status === 'error') {
+      return `保存失败${saveState.message ? `：${saveState.message}` : ''}`
+    }
+    if (saveState.hisSyncedAt) {
+      return `已保存${savedClock} · 已同步 HIS ${saveState.hisSyncedAt}`
+    }
+    return `已保存${savedClock}`
+  })()
+  const saveButtonLabel = saving
+    ? saveState.status === 'saving' && saveState.savedAt
+      ? '同步中'
+      : '保存中'
+    : '保存'
 
   return (
-    <div className="page-stack">
-      <PageHeading
-        title="病历质控详情"
-        actions={
-          <button className="btn" type="button" onClick={() => navigate(returnTo)}>
-            <ArrowLeft size={14} />
-            {returnLabel}
-          </button>
-        }
-      />
-
+    <div className="page-stack record-page">
       <div
         className={`record-layout${assistTabs.length === 0 ? ' record-layout-no-assist' : ''}`}
       >
@@ -2375,7 +3319,7 @@ export function DoctorRecordPage() {
             </div>
           </div>
           <div className="record-main single-pane">
-            <div className="doc-tree" style={{ borderRight: 0 }}>
+            <div className="doc-tree" data-ann="doctor-record-doc-tree" style={{ borderRight: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 6px 8px' }}>
                 <strong style={{ fontSize: 12 }}>文书目录</strong>
               </div>
@@ -2426,36 +3370,33 @@ export function DoctorRecordPage() {
                   <span className="tag">只读</span>
                 ) : null}
               </div>
-              <div className="record-actions">
-                <button className="btn sm" type="button" disabled={!editing || undoStack.length === 0} onClick={undo}>
+              <div className="record-actions" data-ann="doctor-record-actions">
+                <button className="btn sm" data-ann="doctor-record-undo" type="button" disabled={!editing || undoStack.length === 0} onClick={undo}>
                   <Undo2 size={13} />
                   撤销
                 </button>
-                <button className="btn sm" type="button" disabled={!editing || redoStack.length === 0} onClick={redo}>
+                <button className="btn sm" data-ann="doctor-record-redo" type="button" disabled={!editing || redoStack.length === 0} onClick={redo}>
                   <Redo2 size={13} />
                   重做
                 </button>
-                {canAiGenerate ? (
-                  <button className="btn sm" type="button" onClick={openAiGenerate}>
-                    <Sparkles size={13} />
-                    智能生成
-                  </button>
-                ) : null}
                 <button
                   className="btn sm"
+                  data-ann="doctor-record-save"
                   type="button"
                   disabled={!editing || !selectedDoc?.editable || saving}
                   onClick={saveNow}
                 >
-                  {saving ? '保存中' : '保存'}
+                  {saveButtonLabel}
                 </button>
                 <button
                   className="btn sm primary"
+                  data-ann="doctor-record-submit-sign"
                   type="button"
                   disabled={Boolean(submitDisabledReason)}
                   title={submitDisabledReason || undefined}
                   onClick={async () => {
-                    if (dirty && !(await saveDocuments(false))) return
+                    const saveResult = await saveDocuments(false)
+                    if (!saveResult.saved || !saveResult.hisSynced) return
                     setSignOpen(true)
                   }}
                 >
@@ -2466,7 +3407,7 @@ export function DoctorRecordPage() {
             </div>
             {editing ? (
               <div className="patient-meta">
-                <span>最后保存 {lastSaved}</span>
+                <span className={`save-status ${saveState.status}`}>{saveStatusLabel}</span>
               </div>
             ) : null}
           </div>
@@ -2477,13 +3418,17 @@ export function DoctorRecordPage() {
                 <div className="field-grid" style={{ gridTemplateColumns: '1fr' }}>
                   {selectedDoc?.fields.map((field) => (
                     <DocumentFieldRow
-                      key={field.key}
+                      key={`${field.key}-${fieldHistoryTick}`}
                       field={field}
                       editing={editing && Boolean(selectedDoc.editable)}
                       onChange={(value) => updateField(field.key, value)}
-                      onSourceClick={
-                        field.sources?.length
-                          ? () => openFieldSources(field)
+                      fieldHistory={
+                        relatedRound
+                          ? getFieldModificationHistory(
+                              lsh,
+                              selectedDoc.id,
+                              field.key,
+                            )
                           : undefined
                       }
                       highlight={
@@ -2508,6 +3453,7 @@ export function DoctorRecordPage() {
           {assistTabs.length > 0 ? (
             <div
               className="assist-tabs"
+              data-ann="doctor-record-assist-tabs"
               role="tablist"
               style={{ gridTemplateColumns: `repeat(${assistTabs.length}, minmax(0, 1fr))` }}
             >
@@ -2547,11 +3493,9 @@ export function DoctorRecordPage() {
                 </button>
                 <div className="quality-metric green">
                   <strong>
-                    {qcRunning
-                      ? '…'
-                      : patient?.qcStatus === 'done'
-                        ? patient.score ?? '未计分'
-                        : '-'}
+                    {qcRunning || patient?.qcStatus !== 'done'
+                      ? '-'
+                      : patient.score ?? '-'}
                   </strong>
                   <span>质控得分</span>
                 </div>
@@ -2559,122 +3503,87 @@ export function DoctorRecordPage() {
               <div className="toolbar" style={{ marginTop: 9 }}>
                 <button
                   className="btn primary sm"
+                  data-ann="doctor-record-run-qc"
                   type="button"
-                  disabled={qcBusy || Boolean(qcLockedReason)}
+                  disabled={!qcAllowed}
                   title={qcLockedReason || undefined}
                   onClick={runQualityControl}
                 >
                   <Sparkles size={13} />
-                  {qcRunning
-                    ? '质控运行中'
-                    : qcRunState === 'queued'
-                      ? '质控排队中'
-                    : qcRunState === 'done'
-                      ? '重新运行智能质控'
-                      : qcRunState === 'failed'
-                        ? '重试智能质控'
-                        : qcRunState === 'cancelled'
-                          ? '重新运行智能质控'
-                        : '开始智能质控'}
+                  智能质控
                 </button>
-                <span
-                  className={`tag ${
-                    qcRunning || qcRunState === 'queued'
-                      ? 'blue'
-                      : qcRunState === 'done'
-                        ? 'green'
-                        : qcRunState === 'failed'
-                          ? 'red'
-                      : qcRunState === 'cancelled'
-                        ? 'gray'
-                          : ''
-                  }`}
-                >
-                  {qcRunning
-                    ? '运行中'
-                    : qcRunState === 'queued'
-                      ? '排队中'
-                    : qcRunState === 'done'
-                      ? `已完成${latestQcAt ? ` · ${latestQcAt}` : ''}`
-                      : qcRunState === 'failed'
-                        ? '质控失败'
-                      : qcRunState === 'cancelled'
-                        ? '已取消'
-                        : '未运行'}
-                </span>
               </div>
-              {qcRunning ? (
-                <EmptyState
-                  title="正在分析病历"
-                  description="分析完成后将在这里显示质控问题。"
-                />
-              ) : qcRunState === 'queued' ? (
-                <EmptyState title="质控排队中" />
-              ) : openIssues.length === 0 ? (
-                <EmptyState
-                  title={
-                    qcRunState === 'done'
-                      ? '本次质控无待处理问题'
-                      : qcRunState === 'failed'
-                        ? '质控未完成'
-                        : qcRunState === 'cancelled'
-                          ? '质控已取消'
-                        : '尚未运行智能质控'
-                  }
-                  description={
-                    qcRunState === 'failed'
-                      ? '可重试智能质控。'
-                      : qcRunState === 'cancelled'
-                        ? '可重新运行智能质控。'
-                      : qcRunState === 'idle'
-                        ? '点击“开始智能质控”查看结果。'
-                        : undefined
-                  }
-                />
+              {issues.length === 0 ? (
+                null
               ) : (
                 visibleIssues.map((issue) => (
                   <article
                     key={issue.id}
-                    className={`issue-card ${issue.severity === 'review' ? 'review' : ''}`}
+                    className={`issue-card ${
+                      issue.severity === 'review' ? 'review' : ''
+                    }`}
                   >
                     <QcIssueContent
                       issue={issue}
                       rule={ruleByCode.get(issue.ruleCode)}
+                      documents={documents}
                       onEvidence={() => setEvidenceIssue(issue)}
                       actions={
                         <>
-                          <button className="btn sm" type="button" onClick={() => locateIssue(issue)}>
+                          <button
+                            className="btn sm"
+                            type="button"
+                            disabled={!issueLocatable(issue)}
+                            title={
+                              issueLocatable(issue)
+                                ? undefined
+                                : '当前问题无可定位原文'
+                            }
+                            onClick={() => locateIssue(issue)}
+                          >
                             <LocateFixed size={12} />
                             定位原文
                           </button>
-                          <button
-                            className="btn sm"
-                            type="button"
-                            disabled={isArchived || !getIssueFixCheck(issue).canApply}
-                            title={
-                              isArchived
-                                ? '病历已归档'
-                                : getIssueFixTitle(issue)
-                            }
-                            onClick={() => openIssueFix(issue)}
-                          >
-                            一键修改
-                          </button>
-                          <button
-                            className="btn sm"
-                            type="button"
-                            disabled={isArchived || issue.status !== 'open'}
-                            title={
-                              isArchived
-                                ? '病历已归档'
-                                : issue.status !== 'open'
-                                  ? '当前问题已处理'
-                                  : undefined
-                            }
-                            onClick={() => openFalsePositive(issue)}
-                          >
-                            申诉
-                          </button>
+                          {issue.status === 'fixed' ? (
+                            <span className="tag green">已一键修改</span>
+                          ) : (
+                            <button
+                              className="btn sm"
+                              data-ann="doctor-issue-one-click-fix"
+                              type="button"
+                              disabled={
+                                isArchived || !getIssueFixCheck(issue).canApply
+                              }
+                              title={
+                                isArchived
+                                  ? '病历已归档'
+                                  : getIssueFixTitle(issue)
+                              }
+                              onClick={() => openIssueFix(issue)}
+                            >
+                              一键修改
+                            </button>
+                          )}
+                          {issue.ruleFeedbackSubmitted ||
+                          issue.status === 'false_positive' ? (
+                            <span
+                              className="tag green"
+                              data-ann="doctor-issue-rule-feedback-submitted"
+                            >
+                              已反馈
+                            </span>
+                          ) : (
+                            <button
+                              className="btn sm"
+                              data-ann="doctor-issue-rule-feedback"
+                              type="button"
+                              disabled={isArchived}
+                              title={isArchived ? '病历已归档' : undefined}
+                              onClick={() => openFalsePositive(issue)}
+                            >
+                              规则反馈
+                            </button>
+                          )}
                         </>
                       }
                     />
@@ -2692,20 +3601,28 @@ export function DoctorRecordPage() {
                   <div className="quality-metrics">
                     <div className="quality-metric red">
                       <strong>
-                        {roundIssues.filter((issue) => issue.severity === 'high').length}
+                        {
+                          roundIssues.filter(
+                            (issue) => issue.severity === 'high',
+                          ).length
+                        }
                       </strong>
                       <span>高危</span>
                     </div>
                     <div className="quality-metric orange">
                       <strong>
-                        {roundIssues.filter((issue) => issue.severity === 'review').length}
+                        {
+                          roundIssues.filter(
+                            (issue) => issue.severity === 'review',
+                          ).length
+                        }
                       </strong>
                       <span>需复核</span>
                     </div>
                     <div className="quality-metric green">
                       <strong>
-                        {patient.qcStatus === 'done'
-                          ? patient.score ?? '未计分'
+                        {managementResult?.status === 'done'
+                          ? managementResult.score ?? '-'
                           : '-'}
                       </strong>
                       <span>质控得分</span>
@@ -2727,6 +3644,7 @@ export function DoctorRecordPage() {
                         <QcIssueContent
                           issue={issue}
                           rule={ruleByCode.get(issue.ruleCode)}
+                          documents={documents}
                           onEvidence={() => setEvidenceIssue(issue)}
                           leading={
                             marked ? (
@@ -2740,53 +3658,35 @@ export function DoctorRecordPage() {
                               <button
                                 className="btn sm"
                                 type="button"
+                                disabled={!issueLocatable(issue)}
+                                title={
+                                  issueLocatable(issue)
+                                    ? undefined
+                                    : '当前问题无可定位原文'
+                                }
                                 onClick={() => locateIssue(issue)}
                               >
                                 <LocateFixed size={12} />
                                 定位原文
                               </button>
                               {issueState ? (
-                                <span
-                                  className={`tag ${
-                                    issueState.status === 'fixed' ? 'green' : 'orange'
-                                  }`}
-                                >
-                                  {issueState.status === 'fixed' ? '已一键修改' : '已申诉'}
-                                </span>
+                                <span className="tag green">已一键修改</span>
                               ) : rectificationEditable ? (
-                                <>
-                                  <button
-                                    className="btn sm"
-                                    type="button"
-                                    disabled={!getIssueFixCheck(issue).canApply}
-                                    title={getIssueFixTitle(issue)}
-                                    onClick={() => openIssueFix(issue)}
-                                  >
-                                    <CheckCircle2 size={12} />
-                                    一键修改
-                                  </button>
-                                  <button
-                                    className="btn sm"
-                                    type="button"
-                                    onClick={() => {
-                                      setIssueAction({ issue, mode: 'appeal' })
-                                      setIssueActionNote('')
-                                    }}
-                                  >
-                                    <XCircle size={12} />
-                                    申诉
-                                  </button>
-                                </>
+                                <button
+                                  className="btn sm"
+                                  data-ann="doctor-issue-one-click-fix"
+                                  type="button"
+                                  disabled={!getIssueFixCheck(issue).canApply}
+                                  title={getIssueFixTitle(issue)}
+                                  onClick={() => openIssueFix(issue)}
+                                >
+                                  <CheckCircle2 size={12} />
+                                  一键修改
+                                </button>
                               ) : null}
                             </>
                           }
                         />
-                        {issueState?.status === 'appealed' ? (
-                          <div className="issue-copy">
-                            <strong style={{ color: 'var(--text)' }}>申诉说明：</strong>
-                            {issueState.reason || '医生已提交申诉'}
-                          </div>
-                        ) : null}
                       </article>
                     )
                   })}
@@ -2797,6 +3697,7 @@ export function DoctorRecordPage() {
                         </span>
                         <textarea
                           className="input"
+                          data-ann="doctor-record-rectification-note"
                           style={{ minHeight: 76, padding: 9 }}
                           value={rectificationNote}
                           placeholder="请说明本轮整改处理情况"
@@ -2805,21 +3706,21 @@ export function DoctorRecordPage() {
                       </label>
                     ) : null}
                   </div>
-                ) : (
-                  <EmptyState title="暂无整改消息" description="当前病历没有待处理的整改轮次。" />
-                )}
+                ) : null}
               </div>
               {rectificationEditable ? (
                 <div className="rectify-footer">
                   <button
                     className="btn primary sm"
+                    data-ann="doctor-record-submit-rectification"
                     type="button"
                     disabled={rectificationNote.trim().length < 4}
                     title={
                       rectificationNote.trim().length < 4 ? '请填写整改说明' : undefined
                     }
                     onClick={async () => {
-                      if (dirty && !(await saveDocuments(false))) return
+                      const saveResult = await saveDocuments(false)
+                      if (!saveResult.saved || !saveResult.hisSynced) return
                       setRectificationSignOpen(true)
                     }}
                   >
@@ -2841,6 +3742,7 @@ export function DoctorRecordPage() {
               <div className="voice-head">
                 <button
                   className={`voice-mic ${voiceState === 'recording' ? 'recording' : ''}`}
+                  data-ann="doctor-record-voice-mic"
                   type="button"
                   disabled={!voiceEditable || voiceState === 'recognizing'}
                   title={!voiceEditable ? '当前病历已冻结，仅可查看语音记录' : undefined}
@@ -2945,37 +3847,49 @@ export function DoctorRecordPage() {
               </div>
               {voiceState === 'review' ? (
                 <div className="voice-fields">
-                  {voiceFields.map((field, index) => (
-                    <label key={field.key} className="voice-field">
-                      <input
-                        type="checkbox"
-                        checked={field.selected}
-                        onChange={(event) =>
-                          setVoiceFields((current) =>
-                            current.map((item, itemIndex) =>
-                              itemIndex === index
-                                ? { ...item, selected: event.target.checked }
-                                : item,
-                            ),
-                          )
-                        }
-                      />
-                      <span>{field.label}</span>
-                      <textarea
-                        value={field.value}
-                        onChange={(event) =>
-                          setVoiceFields((current) =>
-                            current.map((item, itemIndex) =>
-                              itemIndex === index ? { ...item, value: event.target.value } : item,
-                            ),
-                          )
-                        }
-                      />
-                    </label>
-                  ))}
+                  {voiceFields.length === 0 ? (
+                    <EmptyState
+                      title="未识别到可回填字段"
+                      description="本次转录原文已保留，可调整录音后重新提取。"
+                    />
+                  ) : (
+                    voiceFields.map((field, index) => (
+                      <label key={field.key} className="voice-field">
+                        <input
+                          type="checkbox"
+                          checked={field.selected}
+                          onChange={(event) =>
+                            setVoiceFields((current) =>
+                              current.map((item, itemIndex) =>
+                                itemIndex === index
+                                  ? { ...item, selected: event.target.checked }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                        <span>{field.label}</span>
+                        <textarea
+                          value={field.value}
+                          onChange={(event) =>
+                            setVoiceFields((current) =>
+                              current.map((item, itemIndex) =>
+                                itemIndex === index
+                                  ? { ...item, value: event.target.value }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                        {field.quote ? (
+                          <small className="voice-quote">原句：{field.quote}</small>
+                        ) : null}
+                      </label>
+                    ))
+                  )}
                 </div>
               ) : null}
-              {voiceState === 'review' ? (
+              {voiceState === 'review' && voiceFields.length > 0 ? (
                 <div className="voice-action-row sticky-actions">
                   <button className="btn sm primary" type="button" onClick={applyVoiceFields}>
                     回填
@@ -2992,7 +3906,11 @@ export function DoctorRecordPage() {
         {evidenceIssue ? (
           <div className="evidence-drawer">
             <div className="evidence-head">
-              <span className={`tag ${evidenceIssue.severity === 'high' ? 'red' : 'orange'}`}>
+              <span
+                className={`tag ${
+                  evidenceIssue.severity === 'high' ? 'red' : 'orange'
+                }`}
+              >
                 {evidenceIssue.severity === 'high' ? '高危' : '需复核'}
               </span>
               <strong>
@@ -3000,7 +3918,7 @@ export function DoctorRecordPage() {
               </strong>
               <span>
                 <em>问题位置</em>
-                {evidenceIssue.location}
+                {getIssueTargetText(evidenceIssue, documents)}
               </span>
             </div>
             <EvidenceList
@@ -3011,32 +3929,15 @@ export function DoctorRecordPage() {
         ) : null}
       </Drawer>
 
-      <Drawer
-        open={Boolean(fieldEvidence)}
-        title="来源"
-        onClose={() => setFieldEvidence(null)}
-      >
-        {fieldEvidence ? (
-          <div className="evidence-drawer">
-            <div className="evidence-head">
-              <span className="tag blue">{selectedDoc?.name ?? '当前文书'}</span>
-              <strong>{fieldEvidence.label}</strong>
-              <span>{fieldSourceItems.length} 条来源</span>
-            </div>
-            <FieldEvidenceList items={fieldSourceItems} />
-          </div>
-        ) : null}
-      </Drawer>
-
       <ConfirmDialog
         open={Boolean(oneClickIssue)}
         title="一键修改确认"
         confirmText="确认修改"
         onCancel={() => setOneClickIssue(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!oneClickIssue) return
           const issue = oneClickIssue
-          if (!applyIssueFieldFix(issue)) return
+          if (!(await applyIssueFieldFix(issue))) return
           if (roundIssues.some((item) => item.id === issue.id)) {
             setRectificationActions((current) => ({ ...current, [issue.id]: 'fixed' }))
           }
@@ -3053,7 +3954,7 @@ export function DoctorRecordPage() {
               </div>
               <div>
                 <span>问题位置</span>
-                <strong>{oneClickIssue.location}</strong>
+                <strong>{getIssueTargetText(oneClickIssue, documents)}</strong>
               </div>
             </div>
             <div className="notice" style={{ display: 'block' }}>
@@ -3065,14 +3966,22 @@ export function DoctorRecordPage() {
               <div style={{ marginTop: 4 }}>{oneClickIssue.original}</div>
             </div>
             <div className="notice" style={{ display: 'block' }}>
-              <strong style={{ color: 'var(--text)' }}>
-                将替换字段：{oneClickIssue.targetFieldLabel ?? oneClickIssue.targetFieldKey}
-              </strong>
-              <div style={{ marginTop: 4 }}>{oneClickIssue.proposedValue}</div>
-            </div>
-            <div className="notice" style={{ display: 'block' }}>
               <strong style={{ color: 'var(--text)' }}>整改建议</strong>
               <div style={{ marginTop: 4 }}>{oneClickIssue.suggestion}</div>
+            </div>
+            <div className="notice suggested-value" style={{ display: 'block' }}>
+              <strong>建议值</strong>
+              <div className="suggested-value-text">{oneClickIssue.proposedValue}</div>
+            </div>
+            <div
+              className={`confirm-footnote ${
+                oneClickSourceChanged ? 'is-warning' : ''
+              }`}
+            >
+              该建议基于质控时的原文内容生成，建议值不会自动更新
+              {oneClickSourceChanged
+                ? '；当前字段内容已变化，请核对后再确认覆盖。'
+                : '。'}
             </div>
           </div>
         ) : null}
@@ -3080,7 +3989,7 @@ export function DoctorRecordPage() {
 
       <Modal
         open={Boolean(falsePositiveIssue)}
-        title="问题申诉"
+        title="规则反馈"
         onClose={() => setFalsePositiveIssue(null)}
         footer={
           <>
@@ -3093,7 +4002,7 @@ export function DoctorRecordPage() {
               disabled={falsePositiveReason.trim().length < 4}
               onClick={submitFalsePositive}
             >
-              确认申诉
+              确认反馈
             </button>
           </>
         }
@@ -3114,15 +4023,21 @@ export function DoctorRecordPage() {
               <strong style={{ color: 'var(--text)' }}>判断说明</strong>
               <div style={{ marginTop: 4 }}>{falsePositiveIssue.aiExplanation}</div>
             </div>
+            <div className="notice" style={{ display: 'block' }}>
+              <strong style={{ color: 'var(--text)' }}>原文</strong>
+              <div style={{ marginTop: 4 }}>
+                {falsePositiveIssue.original || '（空）'}
+              </div>
+            </div>
             <label className="form-field">
               <span>
-                申诉说明 <span style={{ color: 'var(--danger)' }}>*</span>
+                规则反馈 <span style={{ color: 'var(--danger)' }}>*</span>
               </span>
               <textarea
                 className="input"
                 style={{ minHeight: 96, padding: 9 }}
                 value={falsePositiveReason}
-                placeholder="请说明不认可该问题的依据"
+                placeholder="请说明不认可该规则判断的依据"
                 onChange={(event) => setFalsePositiveReason(event.target.value)}
               />
             </label>
@@ -3160,7 +4075,7 @@ export function DoctorRecordPage() {
       <Drawer open={voiceDrawerOpen} title="语音记录" onClose={() => setVoiceDrawerOpen(false)}>
         <div className="voice-record-list">
           {voiceRecords.length === 0 ? (
-            <EmptyState title="暂无语音记录" />
+            null
           ) : (
             voiceRecords.map((record) => (
               <article
@@ -3244,208 +4159,6 @@ export function DoctorRecordPage() {
         </div>
       </Drawer>
 
-      <Modal
-        open={Boolean(issueAction)}
-        title={issueAction?.mode === 'appeal' ? '问题申诉' : '问题修改'}
-        onClose={() => setIssueAction(null)}
-        footer={
-          <>
-            <button className="btn" type="button" onClick={() => setIssueAction(null)}>
-              取消
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={issueAction?.mode === 'appeal' && issueActionNote.trim().length < 4}
-              onClick={async () => {
-                if (!issueAction) return
-                const { issue, mode } = issueAction
-                if (mode === 'modify') {
-                  if (issue.targetFieldKey && issue.proposedValue) {
-                    if (!applyIssueFieldFix(issue)) return
-                  } else {
-                    setIssues((current) =>
-                      current.map((item) =>
-                        item.id === issue.id ? { ...item, status: 'fixed' } : item,
-                      ),
-                    )
-                    void dataService.updateIssueStatus(issue.id, 'fixed').catch(() => undefined)
-                  }
-                  setRectificationActions((current) => ({ ...current, [issue.id]: 'fixed' }))
-                  push('修改已应用，请核对后保存')
-                } else {
-                  const reason = issueActionNote.trim()
-                  try {
-                    await dataService.updateIssueStatus(
-                      issue.id,
-                      'appealed',
-                      reason,
-                      relatedRound?.roundId,
-                    )
-                  } catch (error) {
-                    push(error instanceof Error ? error.message : '申诉提交失败，请重试')
-                    return
-                  }
-                  setIssues((current) =>
-                    current.map((item) =>
-                      item.id === issue.id ? { ...item, status: 'appealed' } : item,
-                    ),
-                  )
-                  setRectificationActions((current) => ({ ...current, [issue.id]: 'appealed' }))
-                  setRectificationReasons((current) => ({ ...current, [issue.id]: reason }))
-                  push('申诉已记录，提交本轮整改后进入复核')
-                }
-                setIssueAction(null)
-              }}
-            >
-              {issueAction?.mode === 'appeal' ? '确认申诉' : '确认修改'}
-            </button>
-          </>
-        }
-      >
-        {issueAction ? (
-          <div className="detail-stack">
-            <div className="confirm-summary">
-              <div>
-                <span>问题</span>
-                <strong>
-                  {ruleByCode.get(issueAction.issue.ruleCode)?.dimension ??
-                    issueAction.issue.title}
-                </strong>
-              </div>
-              <div>
-                <span>问题位置</span>
-                <strong>{issueAction.issue.location}</strong>
-              </div>
-            </div>
-            <div className="notice" style={{ display: 'block' }}>
-              <strong style={{ color: 'var(--text)' }}>判断说明</strong>
-              <div style={{ marginTop: 4 }}>{issueAction.issue.aiExplanation}</div>
-            </div>
-            {issueAction.mode === 'modify' ? (
-              <>
-                <div className="notice" style={{ display: 'block' }}>
-                  <strong style={{ color: 'var(--text)' }}>原文</strong>
-                  <div style={{ marginTop: 4 }}>{issueAction.issue.original}</div>
-                </div>
-                <div className="notice" style={{ display: 'block' }}>
-                  <strong style={{ color: 'var(--text)' }}>整改建议</strong>
-                  <div style={{ marginTop: 4 }}>{issueAction.issue.suggestion}</div>
-                </div>
-              </>
-            ) : (
-              <label className="form-field">
-                <span>
-                  申诉理由 <span style={{ color: 'var(--danger)' }}>*</span>
-                </span>
-                <textarea
-                  className="input"
-                  style={{ minHeight: 92, padding: 9 }}
-                  value={issueActionNote}
-                  placeholder="请填写不认可该问题的依据"
-                  onChange={(event) => setIssueActionNote(event.target.value)}
-                />
-              </label>
-            )}
-          </div>
-        ) : null}
-      </Modal>
-
-      <Modal
-        open={aiOpen}
-        title="智能生成确认"
-        onClose={() => setAiOpen(false)}
-        footer={
-          <>
-            <button className="btn" type="button" onClick={() => setAiOpen(false)}>
-              取消
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              disabled={aiRunning || aiDraft.length === 0}
-              onClick={() => {
-                if (!selectedDoc) return
-                setUndoStack((current) => [...current.slice(-29), documents])
-                setRedoStack([])
-                setDocuments((current) =>
-                  current.map((doc) =>
-                    doc.id === selectedDoc.id ? { ...doc, fields: aiDraft } : doc,
-                  ),
-                )
-                setDirty(true)
-                setAiOpen(false)
-                push('智能生成内容已确认回填')
-              }}
-            >
-              确认回填
-            </button>
-          </>
-        }
-      >
-        <div className="detail-stack">
-          <div className="notice">
-            <Sparkles size={15} />
-            <span>
-              {aiRunning
-                ? `正在生成，已用时 ${aiElapsed} 秒`
-                : '基于本次记录文书、检验、检查、病理与历史资料生成，需逐项确认后写入当前文书。'}
-            </span>
-          </div>
-          {aiRunning ? (
-            <LoadingState label="正在生成文书内容" />
-          ) : (
-            aiDraft.map((field, index) => (
-              <div className="ai-draft-field" key={field.key}>
-                <div className="ai-draft-head">
-                  <span>{field.label}</span>
-                  <div className="ai-draft-sources">
-                    {field.sources?.length
-                      ? (
-                          <button
-                            className="tag blue field-source-tag"
-                            type="button"
-                            title={`查看字段来源（${field.sources.length} 条）`}
-                            onClick={() => openFieldSources(field)}
-                          >
-                            来源
-                          </button>
-                        )
-                      : null}
-                  </div>
-                </div>
-                {field.multiline ? (
-                  <textarea
-                    className="input"
-                    style={{ minHeight: 74, padding: 9 }}
-                    value={field.value}
-                    onChange={(event) =>
-                      setAiDraft((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, value: event.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
-                ) : (
-                  <input
-                    className="input"
-                    value={field.value}
-                    onChange={(event) =>
-                      setAiDraft((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, value: event.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      </Modal>
-
       <ElectronicSignatureModal
         open={signOpen}
         action="submit-record"
@@ -3461,8 +4174,11 @@ export function DoctorRecordPage() {
         onSigned={async () => {
           const next = await dataService.submitPatient(lsh)
           setPatient(next)
+          dirtyRef.current = false
           setDirty(false)
           setSignOpen(false)
+          closeWorkspaceDetail(`record:${lsh}`)
+          navigate(doctorQueuePath('archiveReady', lsh))
           push('电子签名完成，病历已提交')
         }}
       />
@@ -3482,13 +4198,18 @@ export function DoctorRecordPage() {
         onClose={() => setRectificationSignOpen(false)}
         onSigned={async () => {
           if (!relatedRound) return
-          const hasAppealed = Object.values(rectificationActions).includes('appealed')
-          const nextStatus = hasAppealed ? '已申诉待复核' : '已整改待复核'
+          recordRoundFieldChanges({
+            lsh,
+            roundId: relatedRound.roundId,
+            roundNo: relatedRound.roundNo,
+            documents,
+            time: currentClockText(),
+          })
+          const nextStatus = '已整改待复核'
           const issueActions = Object.entries(rectificationActions).map(
             ([issueId, action]) => ({
               issueId,
-              action,
-              reason: action === 'appealed' ? rectificationReasons[issueId] : undefined,
+              action: 'fixed' as const,
             }),
           )
           const next = await dataService.submitRectification(
@@ -3504,7 +4225,6 @@ export function DoctorRecordPage() {
             current ? { ...current, processStatus: '待处理' } : current,
           )
           setRectificationActions({})
-          setRectificationReasons({})
           setRectificationNote('')
           setRectificationSignOpen(false)
           push('整改已提交，等待质控复核')
@@ -3513,25 +4233,110 @@ export function DoctorRecordPage() {
 
       <ConfirmDialog
         open={conflictOpen}
-        title="版本冲突"
-        confirmText="重新加载"
+        title="内容已在其他窗口更新"
+        confirmText="重新加载最新内容"
         onCancel={() => setConflictOpen(false)}
-        onConfirm={() => {
-          setConflictOpen(false)
-          load()
-        }}
+        onConfirm={reloadAfterConflict}
       >
         <div className="confirm-summary">
           <div>
             <span>原因</span>
-            <strong>当前文书已在其他窗口更新，本次保存未覆盖最新版本。</strong>
+            <strong>本次修改未覆盖最新版本。</strong>
           </div>
           <div>
             <span>下一步</span>
-            <strong>重新加载最新文书，核对后再次编辑。</strong>
+            <strong>请重新加载后再编辑。</strong>
           </div>
         </div>
       </ConfirmDialog>
+
+      <Modal
+        open={Boolean(leaveDialog)}
+        title={
+          leaveDialog === 'his'
+            ? 'HIS 尚未同步'
+            : leaveDialog === 'conflict'
+              ? '内容已在其他窗口更新'
+              : '保存失败，暂时无法离开'
+        }
+        onClose={() => finishLeaveResolution(false)}
+        footer={
+          leaveDialog === 'his' ? (
+            <>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => finishLeaveResolution(false)}
+              >
+                留在当前页
+              </button>
+              <button
+                className="btn danger"
+                type="button"
+                onClick={() => finishLeaveResolution(true)}
+              >
+                仍然离开
+              </button>
+            </>
+          ) : leaveDialog === 'conflict' ? (
+            <>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => finishLeaveResolution(false)}
+              >
+                留在当前页
+              </button>
+              <button
+                className="btn primary"
+                type="button"
+                onClick={() => {
+                  finishLeaveResolution(false)
+                  reloadAfterConflict()
+                }}
+              >
+                重新加载最新内容
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => finishLeaveResolution(false)}
+              >
+                留在当前页
+              </button>
+              <button
+                className="btn primary"
+                type="button"
+                onClick={() => void retrySaveAndLeave()}
+              >
+                重试并离开
+              </button>
+            </>
+          )
+        }
+      >
+        {leaveDialog === 'his' ? (
+          <div className="notice warning">
+            <AlertCircle size={15} />
+            <span>
+              文书已保存到本系统，但尚未同步到 HIS。离开后 HIS 仍显示旧内容。
+            </span>
+          </div>
+        ) : leaveDialog === 'conflict' ? (
+          <div className="notice warning">
+            <AlertCircle size={15} />
+            <span>本次修改未覆盖最新版本，请重新加载后再编辑。</span>
+          </div>
+        ) : (
+          <div className="notice warning">
+            <AlertCircle size={15} />
+            <span>当前文书尚未保存到本系统。</span>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }
@@ -3597,10 +4402,9 @@ export function DoctorMessagesPage() {
   })
   const statusPriority: Record<RectificationMessage['status'], number> = {
     待整改: 0,
-    已申诉待复核: 1,
-    已整改待复核: 2,
-    复核通过: 3,
-    已退回: 4,
+    已整改待复核: 1,
+    复核通过: 2,
+    已退回: 3,
   }
   const sortTime = (message: RectificationMessage) => {
     if (message.status === '待整改') {
@@ -3664,21 +4468,26 @@ export function DoctorMessagesPage() {
     <div className="page-stack doctor-table-page">
       <PageHeading title="整改与反馈" />
       <section className="panel doctor-messages-panel">
-        <div className="filter-row">
+        <div className="filter-row" data-ann="doctor-rectification-filters">
           <div className="search-field">
             <Search size={15} />
             <input
               className="input"
+              data-ann="doctor-rectification-search"
               placeholder="患者姓名 / 流水号"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <select className="select" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <select
+            className="select"
+            data-ann="doctor-rectification-status-filter"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
             <option value="all">全部整改状态</option>
             <option value="待整改">待整改</option>
             <option value="已整改待复核">{rectificationStatusLabel('已整改待复核')}</option>
-            <option value="已申诉待复核">{rectificationStatusLabel('已申诉待复核')}</option>
             <option value="复核通过">{rectificationStatusLabel('复核通过')}</option>
           </select>
         </div>
@@ -3686,12 +4495,10 @@ export function DoctorMessagesPage() {
           <LoadingState />
         ) : error ? (
           <ErrorState description={error} />
-        ) : filtered.length === 0 ? (
-          <EmptyState title="暂无整改消息" />
-        ) : (
+        ) : filtered.length === 0 ? null : (
           <>
             <div className="data-table-wrap" ref={tableWrapRef}>
-            <table className="data-table">
+            <table className="data-table" data-ann="doctor-rectification-table">
               <thead>
                 <tr>
                   <th>流水号</th>
@@ -3717,7 +4524,7 @@ export function DoctorMessagesPage() {
                     <td>{message.note}</td>
                     <td>{message.feedbackTime}</td>
                     <td>第 {message.roundNo} 轮</td>
-                    <td>{message.markedIssueIds?.length ?? 0}</td>
+                    <td>{countMarkedIssues(message)}</td>
                     <td>{message.doctorName}</td>
                     <td>
                       <StatusTag value={rectificationStatusLabel(message.status)} />
@@ -3726,13 +4533,13 @@ export function DoctorMessagesPage() {
                     <td>{message.reviewTime ?? '-'}</td>
                     <td>{message.reviewer ?? '-'}</td>
                     <td>{message.reviewNote ?? '-'}</td>
-                    <td className="actions">
+                    <td className="actions" data-ann="doctor-rectification-row-actions">
                       <button
                         className={`btn sm ${message.status === '待整改' ? 'primary' : ''}`}
                         type="button"
                         onClick={() => openRecord(message)}
                       >
-                        {message.status === '待整改' ? '去整改' : '查看详情'}
+                        {message.status === '待整改' ? '去整改' : '查看'}
                       </button>
                     </td>
                   </tr>
@@ -3867,7 +4674,7 @@ export function DoctorTasksPage() {
     <div className="page-stack doctor-table-page">
       <PageHeading title="质控任务" />
       <section className="panel doctor-tasks-panel">
-        <div className="sub-tabs">
+        <div className="sub-tabs" data-ann="doctor-task-tabs">
           {tabs.map((tab) => (
             <button
               key={tab.key}
@@ -3882,12 +4689,10 @@ export function DoctorTasksPage() {
         </div>
         {loading ? (
           <LoadingState />
-        ) : filtered.length === 0 ? (
-          <EmptyState title="暂无任务" />
-        ) : (
+        ) : filtered.length === 0 ? null : (
           <>
             <div className="data-table-wrap">
-            <table className="data-table">
+            <table className="data-table" data-ann="doctor-task-table">
               <thead>
                 <tr>
                   <th>任务名称</th>
@@ -3922,7 +4727,7 @@ export function DoctorTasksPage() {
                         '-'
                       )}
                     </td>
-                    <td className="actions">
+                    <td className="actions" data-ann="doctor-task-row-actions">
                       {task.status === 'done' ? (
                         <button
                           className="btn sm"
@@ -3936,21 +4741,22 @@ export function DoctorTasksPage() {
                             navigate(`/doctor/records/${task.lsh}?${params.toString()}`)
                           }}
                         >
-                          查看详情
+                          查看
                         </button>
                       ) : null}
                       {task.status === 'queued' || task.status === 'running' ? (
                         <button
-                          className="btn sm"
+                          className="btn sm action-cancel-btn"
                           type="button"
                           onClick={() => setCancelTask(task)}
                         >
-                          取消任务
+                          <XCircle size={12} />
+                          取消质控
                         </button>
                       ) : null}
                       {canRetryQcTask(task) ? (
                         <button
-                          className="btn sm"
+                          className="btn sm warning"
                           type="button"
                           onClick={() => {
                             void dataService
@@ -4006,14 +4812,13 @@ export function DoctorTasksPage() {
                 current.map((item) => (item.id === next.id ? next : item)),
               )
               setCancelTask(null)
-              push('任务已取消')
             })
             .catch((reason) =>
               push(reason instanceof Error ? reason.message : '取消失败'),
             )
         }}
       >
-        取消后当前任务停止运行，可稍后重新发起。
+        <p className="confirm-message">确认取消该病历的质控任务？</p>
       </ConfirmDialog>
     </div>
   )

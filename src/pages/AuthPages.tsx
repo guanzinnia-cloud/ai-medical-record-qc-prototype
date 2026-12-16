@@ -72,19 +72,20 @@ export function LoginPage() {
 
       <section className="auth-form-side">
         <div className="auth-card">
-          <h2>身份验证</h2>
+          <h2 data-ann="login-title">身份验证</h2>
           {queryError || formError || error ? (
             <div className="notice danger" style={{ marginTop: 18 }}>
               <AlertTriangle size={15} />
               <span>{formError || error || '认证已过期，请重新登录。'}</span>
             </div>
           ) : null}
-          <form className="auth-form" onSubmit={submit}>
+          <form className="auth-form" data-ann="login-form" onSubmit={submit}>
             <label className="form-field">
               <span>账号ID</span>
               <div className="auth-input">
                 <IdCard size={15} />
                 <input
+                  data-ann="login-account"
                   value={identity}
                   autoComplete="username"
                   placeholder="请输入医院账号ID"
@@ -101,6 +102,7 @@ export function LoginPage() {
               <div className="auth-input">
                 <KeyRound size={15} />
                 <input
+                  data-ann="login-password"
                   value={etoken}
                   type="password"
                   autoComplete="current-password"
@@ -113,13 +115,18 @@ export function LoginPage() {
                 />
               </div>
             </label>
-            <button className="btn primary auth-submit" type="submit" disabled={loading}>
+            <button
+              className="btn primary auth-submit"
+              data-ann="login-submit"
+              type="submit"
+              disabled={loading}
+            >
               {loading ? '正在校验' : '进入工作台'}
               {!loading ? <ArrowRight size={15} /> : null}
             </button>
           </form>
           {demoMode ? (
-            <div className="auth-demo">
+            <div className="auth-demo" data-ann="login-demo-identities">
               <div className="auth-demo-head">
                 <span>快捷填入</span>
                 <span>{identities.length} 个身份</span>
@@ -351,7 +358,7 @@ export function ScenarioPage() {
         </div>
       </div>
 
-      <section className="panel" style={{ marginBottom: 12 }}>
+      <section className="panel" data-ann="scenario-runtime" style={{ marginBottom: 12 }}>
         <div className="panel-header">
           <div className="panel-title">运行参数</div>
         </div>
@@ -360,6 +367,7 @@ export function ScenarioPage() {
             请求延迟
             <input
               className="input"
+              data-ann="scenario-latency"
               type="number"
               min={0}
               max={5000}
@@ -371,6 +379,7 @@ export function ScenarioPage() {
             质控排队时长（毫秒）
             <input
               className="input"
+              data-ann="scenario-qc-queued"
               type="number"
               min={0}
               max={10000}
@@ -382,6 +391,7 @@ export function ScenarioPage() {
             质控运行时长（毫秒）
             <input
               className="input"
+              data-ann="scenario-qc-running"
               type="number"
               min={0}
               max={30000}
@@ -393,6 +403,7 @@ export function ScenarioPage() {
             异常场景
             <select
               className="select"
+              data-ann="scenario-failure-mode"
               value={scenario.failureMode}
               onChange={(event) =>
                 update({ failureMode: event.target.value as ScenarioState['failureMode'] })
@@ -409,7 +420,7 @@ export function ScenarioPage() {
         </div>
       </section>
 
-      <div className="scenario-grid">
+      <div className="scenario-grid" data-ann="scenario-identities">
         {identities.map((identity) => (
           <article
             key={identity.id}

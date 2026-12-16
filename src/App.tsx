@@ -10,10 +10,8 @@ import {
   SsoCallbackPage,
 } from './pages/AuthPages'
 import {
-  DoctorMessagesPage,
   DoctorPatientsPage,
   DoctorRecordPage,
-  DoctorTasksPage,
   DoctorTemplatesPage,
 } from './pages/DoctorPages'
 import {
@@ -22,7 +20,6 @@ import {
   QcRulesPage,
   QcScheduledPage,
   QcScheduledRunPage,
-  QcTasksPage,
 } from './pages/QcPages'
 import { QcOverviewPage } from './pages/QcOverviewPage'
 import { SystemPage } from './pages/SystemPage'
@@ -30,6 +27,8 @@ import { isFeatureEnabled } from './features/featureFlags'
 import { P1ReservedPage } from './features/p1/P1ReservedPage'
 
 export default function App() {
+  // Stable page keys used by the prototype annotation layer:
+  // A01, A06, D01, D02, D03, D04, Q01, Q02, Q03, Q04, Q05, Q06, Q07, Q08, Q09, Q10.
   return (
     <AuthProvider>
       <ToastProvider>
@@ -62,19 +61,7 @@ export default function App() {
               />
               <Route
                 path="messages"
-                element={
-                  <RequirePermission permission="doctor.messages.view">
-                    <DoctorMessagesPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="tasks"
-                element={
-                  <RequirePermission permission="doctor.tasks.view">
-                    <DoctorTasksPage />
-                  </RequirePermission>
-                }
+                element={<Navigate to="/doctor/patients?tab=rectification" replace />}
               />
               <Route
                 path="templates"
@@ -121,14 +108,6 @@ export default function App() {
                     permission={['qc.outpatient.view', 'qc.inpatient.view']}
                   >
                     <QcRecordPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="tasks"
-                element={
-                  <RequirePermission permission="qc.tasks.view">
-                    <QcTasksPage />
                   </RequirePermission>
                 }
               />

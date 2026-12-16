@@ -1,7 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, HashRouter } from 'react-router-dom'
+import { BrowserRouter, HashRouter, useLocation } from 'react-router-dom'
 import App from './App'
+import PrototypeAnnotatorProvider from './prototype-annotator/PrototypeAnnotatorProvider'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/layout.css'
@@ -14,10 +15,41 @@ if (standalone && !window.location.hash) {
 }
 const Router = standalone ? HashRouter : BrowserRouter
 
+function pageKeyForPath(pathname: string) {
+  if (pathname === '/login') return 'A01'
+  if (pathname === '/__scenario') return 'A06'
+  if (pathname === '/doctor/patients') return 'D01'
+  if (pathname.startsWith('/doctor/records/')) return 'D02'
+  if (pathname === '/doctor/messages') return 'D03'
+  if (pathname === '/qc/overview') return 'Q01'
+  if (pathname === '/qc/outpatient') return 'Q02'
+  if (pathname === '/qc/inpatient') return 'Q03'
+  if (pathname.startsWith('/qc/records/')) return 'Q04'
+  if (pathname === '/qc/scheduled-tasks') return 'Q06'
+  if (pathname.startsWith('/qc/scheduled-runs/')) return 'Q07'
+  if (pathname === '/qc/rules') return 'Q08'
+  if (pathname === '/qc/system/users') return 'Q09'
+  if (pathname === '/qc/system/roles') return 'Q10'
+  return undefined
+}
+
+function AnnotatedApp() {
+  const location = useLocation()
+  return (
+    <PrototypeAnnotatorProvider
+      pageKey={pageKeyForPath(location.pathname)}
+      annotationsUrl="/prototype-annotator/annotations.json"
+      runtimeBase="/prototype-annotator/"
+    >
+      <App />
+    </PrototypeAnnotatorProvider>
+  )
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <Router>
-      <App />
+      <AnnotatedApp />
     </Router>
   </React.StrictMode>,
 )

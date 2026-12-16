@@ -1,38 +1,10 @@
 import { useEffect, useRef } from 'react'
-import type { FieldSourceReference, QcEvidence } from '../types'
+import { getStandardDocumentOrder } from '../services/documentCatalog'
+import type { QcEvidence } from '../types'
 
 const DIRECTORY_ORDER = ['本次记录', '历史资料'] as const
 
-const DOCUMENT_ORDER = [
-  '病案首页',
-  '入院病历（大病历）',
-  '入院记录',
-  '首次病程记录',
-  '日常病程记录',
-  '上级医师查房记录',
-  '会诊记录',
-  '术前讨论/术前小结',
-  '手术记录',
-  '阶段小结',
-  '转科记录',
-  '出院记录',
-  '门急诊记录',
-  '门诊初诊记录',
-  '门诊复诊记录',
-  '门诊手术记录',
-  '门诊麻醉记录',
-  '入院检验报告',
-  '血常规报告',
-  '检验报告',
-  '胸部 CT',
-  '腹部超声报告',
-  '心电图报告',
-  '检查报告',
-  '病理检查报告',
-  '生命体征记录',
-]
-
-type EvidenceItem = QcEvidence | FieldSourceReference
+type EvidenceItem = QcEvidence
 
 export interface OrderedEvidence {
   item: EvidenceItem
@@ -46,24 +18,19 @@ function looksLikeDocument(type: string) {
 }
 
 function resolveDocumentName(item: EvidenceItem, fallbackDocName?: string) {
-  if ('text' in item) {
-    if (item.type && looksLikeDocument(item.type)) return item.type
-    return fallbackDocName || item.sourceName
-  }
-  return item.sourceName
+  if (item.sourceDocumentName) return item.sourceDocumentName
+  if (item.type && looksLikeDocument(item.type)) return item.type
+  return fallbackDocName || item.sourceName
 }
 
 function resolveFieldName(item: EvidenceItem) {
-  if ('text' in item) {
-    if (item.type && !looksLikeDocument(item.type)) return item.type
-    return item.sourceName
-  }
-  return item.sourcePath.split(' / ').at(-1) || item.relation
+  if (item.sourceFieldLabel) return item.sourceFieldLabel
+  if (item.type && !looksLikeDocument(item.type)) return item.type
+  return item.sourceName
 }
 
 function documentOrderIndex(name: string) {
-  const index = DOCUMENT_ORDER.indexOf(name)
-  return index === -1 ? DOCUMENT_ORDER.length : index
+  return getStandardDocumentOrder(name)
 }
 
 export function orderEvidence(
@@ -90,64 +57,8 @@ export function orderEvidence(
     }))
 }
 
-function historyContextLabel(item: FieldSourceReference) {
-  const time = item.visitTime ?? ''
-  return [time, item.visitKey].filter(Boolean).join(' · ')
-}
-
-function orderFieldSources(items: FieldSourceReference[]): FieldSourceReference[] {
-  return items
-    .map((item, index) => ({ item, index }))
-    .sort((left, right) => {
-      const leftDirectory = left.item.contextKind === 'history' ? 1 : 0
-      const rightDirectory = right.item.contextKind === 'history' ? 1 : 0
-      if (leftDirectory !== rightDirectory) return leftDirectory - rightDirectory
-      if (leftDirectory === 1) {
-        const visitOrder = (right.item.visitTime ?? '').localeCompare(
-          left.item.visitTime ?? '',
-        )
-        if (visitOrder !== 0) return visitOrder
-      }
-      return (
-        documentOrderIndex(left.item.sourceName) -
-          documentOrderIndex(right.item.sourceName) ||
-        left.index - right.index
-      )
-    })
-    .map(({ item }) => item)
-}
-
 function evidenceText(item: EvidenceItem) {
-  return 'text' in item ? item.text : item.quoteText
-}
-
-export function FieldEvidenceList({ items }: { items: FieldSourceReference[] }) {
-  return (
-    <div className="evidence-list evidence-list-flat">
-      {orderFieldSources(items).map((item, index) => {
-        const fieldName = item.sourcePath.split(' / ').at(-1) ?? item.sourceName
-        return (
-          <div className="evidence-item evidence-item-flat" key={item.id}>
-            <span className="evidence-index">{index + 1}</span>
-            <div className="evidence-flat-main">
-              {item.contextKind === 'history' ? (
-                <div className="evidence-context">
-                  <span className="tag teal">历史资料</span>
-                  <span>{historyContextLabel(item)}</span>
-                </div>
-              ) : null}
-              <div className="evidence-source">
-                <strong>
-                  {item.sourceName} · {fieldName}
-                </strong>
-              </div>
-              <p>{item.quoteText}</p>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
+  return item.text
 }
 
 export function EvidenceList({

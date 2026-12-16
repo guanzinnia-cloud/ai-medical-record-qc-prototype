@@ -13,7 +13,6 @@ export type DoctorStatusLabel =
   | '已提交'
   | '待整改'
   | '已整改待复核'
-  | '已申诉待复核'
   | '复核通过'
   | '已退回'
   | '已归档'
@@ -35,7 +34,6 @@ export function doctorStatusLabel(
     return '待整改'
   }
   if (latestRound?.status === '已整改待复核') return '已整改待复核'
-  if (latestRound?.status === '已申诉待复核') return '已申诉待复核'
   if (latestRound?.status === '复核通过') return '复核通过'
   if (latestRound?.status === '已退回') return '已退回'
   if (patient.submitStatus === 'unsubmitted') return '未提交'
@@ -47,7 +45,7 @@ export function resolveDoctorMainStatus(
   latestRound?: DoctorStatusRound | null,
 ): DoctorMainStatus {
   const label = doctorStatusLabel(patient, latestRound)
-  if (label === '已整改待复核' || label === '已申诉待复核') {
+  if (label === '已整改待复核') {
     return '待复核'
   }
   return label
@@ -69,10 +67,8 @@ export function canRerunManagementQc(
   ) {
     return false
   }
-  return !(
-    latestRound &&
-    ['待整改', '已整改待复核', '已申诉待复核', '复核通过'].includes(latestRound.status)
-  )
+  if (!latestRound) return true
+  return !['待整改', '复核通过'].includes(latestRound.status)
 }
 
 export function canRunDoctorQc(
@@ -83,7 +79,7 @@ export function canRunDoctorQc(
   if (patient.qcStatus === 'queued' || patient.qcStatus === 'running') return false
   return !(
     latestRound &&
-    ['待整改', '已整改待复核', '已申诉待复核'].includes(latestRound.status)
+    ['待整改', '已整改待复核', '复核通过'].includes(latestRound.status)
   )
 }
 
@@ -100,14 +96,14 @@ export function canArchiveManagementRecord(
   }
   return !(
     latestRound &&
-    ['待整改', '已整改待复核', '已申诉待复核'].includes(latestRound.status)
+    ['待整改', '已整改待复核'].includes(latestRound.status)
   )
 }
 
 export function rectificationRoundIntro(
   message: Pick<
     RectificationMessage,
-    'roundNo' | 'sourceRoundId' | 'note' | 'feedbackTime'
+    'lsh' | 'roundNo' | 'sourceRoundId' | 'note' | 'feedbackTime'
   >,
   rounds: RectificationMessage[],
 ): { label: '质控反馈' | '复核意见'; text: string; time: string } {
@@ -118,17 +114,29 @@ export function rectificationRoundIntro(
       time: message.feedbackTime,
     }
   }
-  const sourceRound = rounds.find((round) => round.roundId === message.sourceRoundId)
+  const sourceRound =
+    rounds.find(
+      (round) =>
+        round.lsh === message.lsh && round.roundId === message.sourceRoundId,
+    ) ??
+    rounds.find(
+      (round) => round.lsh === message.lsh && round.roundNo === message.roundNo - 1,
+    )
   return {
     label: '复核意见',
-    text: sourceRound?.reviewNote ?? message.note,
-    time: sourceRound?.reviewTime ?? message.feedbackTime,
+    text:
+      sourceRound?.reviewNote?.trim() ||
+      sourceRound?.note.trim() ||
+      message.note.trim(),
+    time:
+      sourceRound?.reviewTime ??
+      sourceRound?.feedbackTime ??
+      message.feedbackTime,
   }
 }
 
 export type IssueActionState = {
-  status: 'fixed' | 'appealed'
-  reason?: string
+  status: 'fixed'
   at: string
   roundNo: number
 }
@@ -151,4 +159,13 @@ export function rectificationRoundStatusLabel(
   message: Pick<RectificationMessage, 'status'>,
 ): string {
   return message.status
+}
+
+export function countMarkedIssues(
+  message: Pick<RectificationMessage, 'issueIds' | 'markedIssueIds'>,
+): number {
+  const marked = new Set(message.markedIssueIds ?? [])
+  if (marked.size === 0) return 0
+  if (!message.issueIds?.length) return marked.size
+  return message.issueIds.filter((issueId) => marked.has(issueId)).length
 }

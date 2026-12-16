@@ -85,6 +85,60 @@
   color: var(--danger-ink);
 }
 
+.btn.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn.warning {
+  border-color: rgba(247, 144, 9, 0.34);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+
+.btn.warning:hover:not(:disabled) {
+  border-color: var(--warning-ink);
+  background: var(--warning-ink);
+  color: #fff;
+}
+
+.btn.action-process-btn {
+  border-color: rgba(15, 118, 110, 0.3);
+  background: #e6f7f5;
+  color: #0f766e;
+}
+
+.btn.action-process-btn:hover:not(:disabled) {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #fff;
+}
+
+.btn.action-archive-btn {
+  border-color: rgba(22, 119, 255, 0.32);
+  background: var(--primary-soft);
+  color: var(--info-ink);
+}
+
+.btn.action-archive-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn.action-cancel-btn {
+  border-color: var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.btn.action-cancel-btn:hover:not(:disabled) {
+  border-color: #b9c6d8;
+  background: #eef1f7;
+  color: var(--text);
+}
+
 .btn.batch-submit-btn {
   border-color: rgba(22, 119, 255, 0.32);
   background: var(--primary-soft);
@@ -213,6 +267,13 @@
   padding: 12px 16px;
   border-bottom: 1px solid var(--border-light);
   background: var(--surface-raised);
+}
+
+.confirm-message {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .tag {
@@ -346,6 +407,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
   padding: 11px 14px;
   border-top: 1px solid var(--border-light);
   color: var(--text-muted);

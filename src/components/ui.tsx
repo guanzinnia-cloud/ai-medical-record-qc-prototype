@@ -112,7 +112,6 @@ export function StatusTag({ value }: { value: string }) {
     if (value === '待整改') return 'orange'
     if (value === '待归档') return 'teal'
     if (value === '已整改待复核') return 'blue'
-    if (value === '已申诉待复核') return 'teal'
     if (value === '已退回') return 'red'
     if (value.startsWith('已取消')) return 'gray'
     if (value.startsWith('待复核') || value.startsWith('待整改')) return 'orange'

@@ -2,7 +2,6 @@ import {
   Activity,
   BarChart3,
   BedDouble,
-  ChevronRight,
   ClipboardList,
   Clock3,
   FileText,
@@ -16,9 +15,31 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import type { AuthSession, MenuItem } from '../types'
+import type {
+  AuthSession,
+  MenuItem,
+  PatientVisit,
+  RectificationMessage,
+} from '../types'
 import { dataService } from '../services/dataService'
 import { getLoginPath } from '../services/authService'
+import { runLeaveGuard } from '../services/leaveGuard'
+import { doctorStatusLabel } from '../services/patientStatus'
+import {
+  CLOSE_WORKSPACE_DETAIL_EVENT,
+  DOCTOR_QUEUES,
+  QC_QUEUES,
+  doctorQueueLabels,
+  doctorQueuePath,
+  inferQcVisitType,
+  normalizeDoctorQueue,
+  normalizeQcQueue,
+  qcQueueLabels,
+  qcQueuePath,
+  type DoctorQueueKey,
+  type QcQueueKey,
+  type QcVisitType,
+} from '../services/workspaceState'
 import { useAuth } from './AppProviders'
 
 const iconMap = {
@@ -40,7 +61,35 @@ interface WorkspaceTab {
   label: string
   path: string
   menuKey: string
+  scopeKey?: string
   closable: boolean
+}
+
+interface QueueMenuTab {
+  key: string
+  queue: string
+  label: string
+  path: string
+  count?: number
+  alert?: number
+  alertLabel?: string
+}
+
+interface QueueContext {
+  workbench: 'doctor' | 'management'
+  scopeKey: string
+  menuKey: string
+  queue: DoctorQueueKey | QcQueueKey
+  type?: QcVisitType
+  listKey: string
+  listLabel: string
+  listPath: string
+}
+
+interface CountSnapshot {
+  count: number
+  alert?: number
+  alertLabel?: string
 }
 
 function homeFor(session: AuthSession) {
@@ -48,14 +97,18 @@ function homeFor(session: AuthSession) {
   return session.menus.find((menu) => menu.key === 'qc-overview')?.path ?? session.menus[0]?.path
 }
 
-function rootMenuFor(session: AuthSession) {
-  const home = homeFor(session)
-  return session.menus.find((menu) => menu.path === home) ?? session.menus[0]
-}
-
 function localDateKey(value: Date = new Date()) {
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
+}
+
+function parseUrlSearch(value: string) {
+  if (!value) return new URLSearchParams()
+  try {
+    return new URL(value, window.location.origin).searchParams
+  } catch {
+    return new URLSearchParams()
+  }
 }
 
 function resolveMenu(session: AuthSession, pathname: string): MenuItem | undefined {
@@ -64,37 +117,221 @@ function resolveMenu(session: AuthSession, pathname: string): MenuItem | undefin
   if (systemMenu && path.startsWith('/qc/system/')) return systemMenu
   const scheduledMenu = session.menus.find((menu) => menu.key === 'qc-scheduled')
   if (scheduledMenu && path.startsWith('/qc/scheduled-runs/')) return scheduledMenu
-  if (scheduledMenu && path.startsWith('/qc/tasks')) return scheduledMenu
   return [...session.menus]
     .sort((a, b) => b.path.length - a.path.length)
     .find((menu) => path === menu.path || path.startsWith(`${menu.path}/`))
 }
 
-function resolveTab(
+function buildQueueContext(
+  session: AuthSession,
+  pathname: string,
+  search: string,
+): QueueContext | null {
+  const searchParams = new URLSearchParams(search)
+  const doctorRecordMatch = pathname.match(/^\/doctor\/records\/([^/]+)/)
+  if (pathname === '/doctor/patients' || doctorRecordMatch) {
+    let queue: DoctorQueueKey = 'pendingSubmit'
+    if (doctorRecordMatch) {
+      const returnTo = searchParams.get('returnTo') ?? ''
+      const returnSearch = parseUrlSearch(returnTo)
+      queue = normalizeDoctorQueue(
+        returnSearch.get('tab') ??
+          (returnTo.includes('/doctor/messages') ? 'rectification' : null),
+      )
+      if (searchParams.get('panel') === 'rectification') queue = 'rectification'
+    } else {
+      queue = normalizeDoctorQueue(searchParams.get('tab'))
+    }
+    const scopeKey = 'doctor'
+    const menuKey = `doctor:${queue}`
+    return {
+      workbench: 'doctor',
+      scopeKey,
+      menuKey,
+      queue,
+      listKey: `list:${menuKey}`,
+      listLabel: `${doctorQueueLabels[queue]}列表`,
+      listPath: doctorQueuePath(queue),
+    }
+  }
+
+  if (session.workbench !== 'management') return null
+  const typeMatch = pathname.match(/^\/qc\/(outpatient|inpatient)(?:\/|$)/)
+  if (typeMatch) {
+    const type = typeMatch[1] as QcVisitType
+    const queue = normalizeQcQueue(searchParams.get('tab'))
+    const scopeKey = `qc:${type}`
+    const menuKey = `${scopeKey}:${queue}`
+    return {
+      workbench: 'management',
+      scopeKey,
+      menuKey,
+      queue,
+      type,
+      listKey: `list:${menuKey}`,
+      listLabel: `${qcQueueLabels[queue]}列表`,
+      listPath: qcQueuePath(type, queue),
+    }
+  }
+
+  const qcRecordMatch = pathname.match(/^\/qc\/records\/([^/]+)/)
+  if (!qcRecordMatch) return null
+  const returnTo = searchParams.get('returnTo') ?? ''
+  if (returnTo.startsWith('/qc/scheduled-runs')) return null
+  const returnType = returnTo.match(/^\/qc\/(outpatient|inpatient)/)?.[1] as
+    | QcVisitType
+    | undefined
+  const type = returnType ?? inferQcVisitType(qcRecordMatch[1])
+  const returnSearch = parseUrlSearch(returnTo)
+  let queue = returnSearch.get('tab')
+    ? normalizeQcQueue(returnSearch.get('tab'))
+    : 'pending'
+  const recordContext = searchParams.get('context')
+  if (
+    !returnTo &&
+    (recordContext === 'rectification' || recordContext === 'review')
+  ) {
+    queue = 'rectify'
+  }
+  const scopeKey = `qc:${type}`
+  const menuKey = `${scopeKey}:${queue}`
+  return {
+    workbench: 'management',
+    scopeKey,
+    menuKey,
+    queue,
+    type,
+    listKey: `list:${menuKey}`,
+    listLabel: `${qcQueueLabels[queue]}列表`,
+    listPath: qcQueuePath(type, queue),
+  }
+}
+
+function latestRoundsByLsh(messages: RectificationMessage[]) {
+  const byLsh = new Map<string, RectificationMessage>()
+  messages
+    .slice()
+    .sort(
+      (a, b) =>
+        b.roundNo - a.roundNo || b.feedbackTime.localeCompare(a.feedbackTime),
+    )
+    .forEach((message) => {
+      if (!byLsh.has(message.lsh)) byLsh.set(message.lsh, message)
+    })
+  return byLsh
+}
+
+function calculateDoctorCounts(
+  patients: PatientVisit[],
+  messages: RectificationMessage[],
+): Record<string, CountSnapshot> {
+  const latestByLsh = latestRoundsByLsh(messages)
+  const pendingSubmit = patients.filter(
+    (patient) =>
+      patient.archiveStatus !== 'archived' &&
+      doctorStatusLabel(patient, latestByLsh.get(patient.lsh)) === '未提交',
+  ).length
+  const archived = patients.filter(
+    (patient) => patient.archiveStatus === 'archived',
+  ).length
+  const archiveReady = patients.filter(
+    (patient) =>
+      patient.archiveStatus !== 'archived' &&
+      patient.submitStatus === 'submitted' &&
+      !latestByLsh.has(patient.lsh),
+  ).length
+  const scopedRounds = Array.from(latestByLsh.values()).filter((message) => {
+    const patient = patients.find((item) => item.lsh === message.lsh)
+    return Boolean(patient && patient.archiveStatus !== 'archived')
+  })
+  return {
+    pendingSubmit: { count: pendingSubmit },
+    rectification: {
+      count: scopedRounds.length,
+      alert: scopedRounds.filter((message) => message.status === '待整改').length,
+      alertLabel: '待整改',
+    },
+    archiveReady: { count: archiveReady },
+    archived: { count: archived },
+  }
+}
+
+function calculateQcCounts(
+  records: PatientVisit[],
+  messages: RectificationMessage[],
+  issues: Awaited<ReturnType<typeof dataService.listAllIssues>>,
+): Record<string, CountSnapshot> {
+  const scopedLsh = new Set(records.map((record) => record.lsh))
+  const scopedMessages = messages.filter((message) => scopedLsh.has(message.lsh))
+  const latestByLsh = latestRoundsByLsh(scopedMessages)
+  const activeLsh = new Set(
+    Array.from(latestByLsh.values())
+      .filter((message) => ['待整改', '已整改待复核'].includes(message.status))
+      .map((message) => message.lsh),
+  )
+  const archiveReadyLsh = new Set(
+    Array.from(latestByLsh.values())
+      .filter((message) => message.status === '复核通过')
+      .map((message) => message.lsh),
+  )
+  const workbenchRecords = records.filter(
+    (record) =>
+      record.archiveStatus !== 'archived' && !activeLsh.has(record.lsh),
+  )
+  const pending = workbenchRecords.filter(
+    (record) => record.qcStatus !== 'done',
+  ).length
+  const archiveReady = workbenchRecords.filter(
+    (record) => record.qcStatus === 'done',
+  ).length
+  const issueCount = issues.filter((issue) => {
+    const record = records.find((item) => item.lsh === issue.lsh)
+    return Boolean(
+      record &&
+        record.qcStatus === 'done' &&
+        record.archiveStatus !== 'archived' &&
+        !activeLsh.has(record.lsh) &&
+        !archiveReadyLsh.has(record.lsh) &&
+        issue.status === 'open',
+    )
+  }).length
+  const latestScoped = Array.from(latestByLsh.values())
+  const activeRounds = latestScoped.filter((message) =>
+    ['待整改', '已整改待复核'].includes(message.status),
+  )
+  const reviewCount = activeRounds.filter(
+    (message) => message.status === '已整改待复核',
+  ).length
+  return {
+    pending: { count: pending },
+    issues: { count: issueCount },
+    rectify: {
+      count: activeRounds.length,
+      alert: reviewCount,
+      alertLabel: '待复核',
+    },
+    archiveReady: { count: archiveReady },
+    archived: {
+      count: records.filter((record) => record.archiveStatus === 'archived')
+        .length,
+    },
+  }
+}
+
+function resolveNonQueueTab(
   session: AuthSession,
   pathname: string,
   search: string,
 ): WorkspaceTab {
-  const rootMenu = rootMenuFor(session)
-  const recordMatch = pathname.match(/^\/doctor\/records\/([^/]+)/)
-  if (recordMatch) {
-    const returnTo = new URLSearchParams(search).get('returnTo') ?? ''
-    const contextMenu = returnTo ? resolveMenu(session, returnTo) : undefined
-    return {
-      key: `record:${recordMatch[1]}`,
-      label: `病历 ${recordMatch[1]}`,
-      path: `${pathname}${search}`,
-      menuKey: contextMenu?.key ?? rootMenu?.key ?? 'home',
-      closable: true,
-    }
-  }
+  const rootMenu = session.menus[0]
   const qcRecordMatch = pathname.match(/^\/qc\/records\/([^/]+)/)
   if (qcRecordMatch) {
+    const lsh = qcRecordMatch[1]
     const returnTo = new URLSearchParams(search).get('returnTo') ?? ''
     const contextMenu = returnTo ? resolveMenu(session, returnTo) : undefined
     return {
-      key: `qc-record:${qcRecordMatch[1]}`,
-      label: `病历 ${qcRecordMatch[1]}`,
+      key: `qc-record:${lsh}`,
+      label: `${lsh}${dataService.patientName(lsh)}`,
       path: `${pathname}${search}`,
       menuKey: contextMenu?.key ?? rootMenu?.key ?? 'home',
       closable: true,
@@ -137,76 +374,134 @@ export function Shell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [tabs, setTabs] = useState<WorkspaceTab[]>([])
-  const [messageBadge, setMessageBadge] = useState(0)
+  const [queueCounts, setQueueCounts] = useState<Record<string, CountSnapshot>>({})
   const [scheduledBadge, setScheduledBadge] = useState(0)
   const [rectifyReviewBadge, setRectifyReviewBadge] = useState({
     outpatient: 0,
     inpatient: 0,
   })
 
-  const currentTab = useMemo(
-    () => (session ? resolveTab(session, location.pathname, location.search) : null),
+  const queueContext = useMemo(
+    () =>
+      session
+        ? buildQueueContext(session, location.pathname, location.search)
+        : null,
     [session, location.pathname, location.search],
   )
 
-  useEffect(() => {
-    if (!session || !currentTab) return
-    setTabs((current) => {
-      const fixedMenu = rootMenuFor(session)
-      const fixed = fixedMenu?.path ?? homeFor(session)
-      const base = [...current]
-      if (base.length === 0) {
-        base.push({
-          key: fixedMenu?.key ?? (session.workbench === 'doctor' ? 'doctor-patients' : 'qc-overview'),
-          label: fixedMenu?.label ?? (session.workbench === 'doctor' ? '患者列表' : '质控总览'),
-          path: fixed ?? currentTab.path,
-          menuKey: fixedMenu?.key ?? currentTab.menuKey,
-          closable: false,
-        })
+  const currentTab = useMemo<WorkspaceTab | null>(() => {
+    if (!session) return null
+    if (queueContext) {
+      const recordMatch = location.pathname.match(
+        /^\/(?:doctor|qc)\/records\/([^/]+)/,
+      )
+      if (recordMatch) {
+        const lsh = recordMatch[1]
+        return {
+          key: `${queueContext.workbench === 'doctor' ? 'record' : 'qc-record'}:${lsh}`,
+          label: `${lsh}${dataService.patientName(lsh)}`,
+          path: `${location.pathname}${location.search}`,
+          menuKey: queueContext.menuKey,
+          scopeKey: queueContext.scopeKey,
+          closable: true,
+        }
       }
-      const activeMenu = session.menus.find((menu) => menu.key === currentTab.menuKey)
-      if (activeMenu && !base.some((tab) => tab.key === activeMenu.key)) {
-        base.push({
-          key: activeMenu.key,
-          label: activeMenu.label,
-          path: activeMenu.path,
-          menuKey: activeMenu.key,
-          closable: false,
-        })
+      return {
+        key: queueContext.listKey,
+        label: queueContext.listLabel,
+        path: `${location.pathname}${location.search}`,
+        menuKey: queueContext.menuKey,
+        scopeKey: queueContext.scopeKey,
+        closable: false,
       }
-      const exists = base.some((tab) => tab.key === currentTab.key)
-      return exists
-        ? base.map((tab) =>
-            tab.key === currentTab.key ? { ...tab, path: currentTab.path } : tab,
+    }
+    return resolveNonQueueTab(session, location.pathname, location.search)
+  }, [session, queueContext, location.pathname, location.search])
+
+  const queueMenus = useMemo<QueueMenuTab[]>(() => {
+    if (!queueContext) return []
+    if (queueContext.workbench === 'doctor') {
+      return DOCTOR_QUEUES.map((queue) => {
+        const count = queueCounts[`${queueContext.scopeKey}:${queue}`]
+        return {
+          key: `doctor:${queue}`,
+          queue,
+          label: doctorQueueLabels[queue],
+          path: doctorQueuePath(queue),
+          count: count?.count,
+          alert: count?.alert,
+          alertLabel: count?.alertLabel,
+        }
+      })
+    }
+    if (!queueContext.type) return []
+    return QC_QUEUES.map((queue) => {
+      const count = queueCounts[`${queueContext.scopeKey}:${queue}`]
+      return {
+        key: `${queueContext.scopeKey}:${queue}`,
+        queue,
+        label: qcQueueLabels[queue],
+        path: qcQueuePath(queueContext.type!, queue),
+        count: count?.count,
+        alert: count?.alert,
+        alertLabel: count?.alertLabel,
+      }
+    })
+  }, [queueContext, queueCounts])
+
+  const visiblePageTabs = useMemo<WorkspaceTab[]>(() => {
+    if (!queueContext || !currentTab) return []
+    const listTab: WorkspaceTab = {
+      key: queueContext.listKey,
+      label: queueContext.listLabel,
+      path: queueContext.listPath,
+      menuKey: queueContext.menuKey,
+      scopeKey: queueContext.scopeKey,
+      closable: false,
+    }
+    return [
+      listTab,
+      ...tabs.filter(
+        (tab) =>
+          tab.closable &&
+          tab.menuKey === queueContext.menuKey &&
+          tab.scopeKey === queueContext.scopeKey,
+      ),
+    ]
+  }, [queueContext, currentTab, tabs])
+
+  const fallbackVisibleTabs = useMemo(
+    () =>
+      currentTab
+        ? tabs.filter(
+            (tab) => tab.menuKey === currentTab.menuKey && tab.closable,
           )
-        : [...base, currentTab]
+        : [],
+    [currentTab, tabs],
+  )
+
+  useEffect(() => {
+    if (!session || !currentTab || !currentTab.closable) return
+    setTabs((current) => {
+      const exists = current.some((tab) => tab.key === currentTab.key)
+      return exists
+        ? current.map((tab) =>
+            tab.key === currentTab.key ? { ...tab, ...currentTab } : tab,
+          )
+        : [...current, currentTab]
     })
   }, [session, currentTab])
 
   useEffect(() => {
-    if (session?.workbench !== 'doctor') return
-    const refresh = () => {
-      dataService
-        .listMessages()
-        .then((messages) => {
-          const latestByLsh = new Map<string, (typeof messages)[number]>()
-          messages
-            .slice()
-            .sort((a, b) => b.roundNo - a.roundNo)
-            .forEach((message) => {
-              if (!latestByLsh.has(message.lsh)) latestByLsh.set(message.lsh, message)
-            })
-          setMessageBadge(
-            Array.from(latestByLsh.values()).filter((message) => message.status === '待整改')
-              .length,
-          )
-        })
-        .catch(() => undefined)
+    const closeDetail = (event: Event) => {
+      const key = (event as CustomEvent<{ key?: string }>).detail?.key
+      if (!key) return
+      setTabs((current) => current.filter((tab) => tab.key !== key))
     }
-    refresh()
-    window.addEventListener('qc:messages-changed', refresh)
-    return () => window.removeEventListener('qc:messages-changed', refresh)
-  }, [session])
+    window.addEventListener(CLOSE_WORKSPACE_DETAIL_EVENT, closeDetail)
+    return () =>
+      window.removeEventListener(CLOSE_WORKSPACE_DETAIL_EVENT, closeDetail)
+  }, [])
 
   useEffect(() => {
     if (session?.workbench !== 'management') return
@@ -239,28 +534,112 @@ export function Shell() {
     }
   }, [session])
 
+  useEffect(() => {
+    if (!session || !queueContext) return
+    let disposed = false
+    const refresh = async () => {
+      try {
+        if (queueContext.workbench === 'doctor') {
+          const [patients, messages] = await Promise.all([
+            dataService.listPatients(),
+            dataService.listMessages(),
+          ])
+          if (disposed) return
+          const counts = calculateDoctorCounts(patients, messages)
+          setQueueCounts((current) => {
+            const next = { ...current }
+            for (const [queue, value] of Object.entries(counts)) {
+              next[`${queueContext.scopeKey}:${queue}`] = value
+            }
+            return next
+          })
+        } else if (queueContext.type) {
+          const [records, messages, issues] = await Promise.all([
+            dataService.listQcRecords(queueContext.type),
+            dataService.listMessages(),
+            dataService.listAllIssues(),
+          ])
+          if (disposed) return
+          const counts = calculateQcCounts(records, messages, issues)
+          setQueueCounts((current) => {
+            const next = { ...current }
+            for (const [queue, value] of Object.entries(counts)) {
+              next[`${queueContext.scopeKey}:${queue}`] = value
+            }
+            return next
+          })
+        }
+      } catch {
+        // Page-level states handle loading failures; tab counts are secondary chrome.
+      }
+    }
+    void refresh()
+    const onChange = () => void refresh()
+    window.addEventListener('qc:patients-changed', onChange)
+    window.addEventListener('qc:messages-changed', onChange)
+    window.addEventListener('qc:tasks-changed', onChange)
+    return () => {
+      disposed = true
+      window.removeEventListener('qc:patients-changed', onChange)
+      window.removeEventListener('qc:messages-changed', onChange)
+      window.removeEventListener('qc:tasks-changed', onChange)
+    }
+  }, [
+    session,
+    queueContext?.scopeKey,
+    queueContext?.workbench,
+    queueContext?.type,
+  ])
+
   if (!session || !currentTab) return null
 
-  const closeTab = (tab: WorkspaceTab) => {
-    if (!tab.closable) return
-    const siblings = tabs.filter((item) => item.menuKey === tab.menuKey)
-    const index = siblings.findIndex((item) => item.key === tab.key)
-    const next = tabs.filter((item) => item.key !== tab.key)
-    setTabs(next)
-    if (location.pathname === tab.path) {
-      const nextSiblings = next.filter((item) => item.menuKey === tab.menuKey)
-      const fallback =
-        nextSiblings[Math.max(0, index - 1)] ??
-        nextSiblings[0] ??
-        session.menus.find((menu) => menu.key === tab.menuKey)?.path
-      navigate(fallback?.path ?? homeFor(session) ?? '/')
-    }
+  const guardedNavigate = async (path: string) => {
+    if (path === `${location.pathname}${location.search}`) return
+    if (!(await runLeaveGuard())) return
+    navigate(path)
   }
 
-  const activeMenu =
-    session.menus.find((menu) => menu.key === currentTab.menuKey) ??
-    resolveMenu(session, location.pathname)
-  const visibleTabs = tabs.filter((tab) => tab.menuKey === currentTab.menuKey)
+  const openTab = (tab: WorkspaceTab) => {
+    if (tab.key === currentTab.key) return
+    void guardedNavigate(tab.path)
+  }
+
+  const closeTab = async (tab: WorkspaceTab) => {
+    if (!tab.closable) return
+    if (tab.key === currentTab.key && !(await runLeaveGuard())) return
+    const siblingsBefore = tabs.filter(
+      (item) =>
+        item.menuKey === tab.menuKey &&
+        item.closable &&
+        (item.scopeKey ?? '') === (tab.scopeKey ?? ''),
+    )
+    const index = siblingsBefore.findIndex((item) => item.key === tab.key)
+    const next = tabs.filter((item) => item.key !== tab.key)
+    setTabs(next)
+    if (tab.key !== currentTab.key) return
+    const remaining = siblingsBefore.filter((item) => item.key !== tab.key)
+    const fallbackDetail =
+      remaining[Math.max(0, index - 1)]?.path ?? remaining[0]?.path
+    if (fallbackDetail) {
+      navigate(fallbackDetail)
+      return
+    }
+    if (queueContext && queueContext.menuKey === tab.menuKey) {
+      navigate(queueContext.listPath)
+      return
+    }
+    const menu = session.menus.find((item) => item.key === tab.menuKey)
+    navigate(menu?.path ?? homeFor(session))
+  }
+
+  const activeMenu = queueContext
+    ? session.menus.find((menu) =>
+        queueContext.type
+          ? menu.key === `qc-${queueContext.type}`
+          : menu.key === 'doctor-patients',
+      )
+    : session.menus.find((menu) => menu.key === currentTab.menuKey) ??
+      resolveMenu(session, location.pathname)
   const isEmbed = session.channel === 'embed'
   const roleSuffix = session.user.roleName.split('·').pop() ?? session.user.roleName
 
@@ -273,9 +652,32 @@ export function Shell() {
           </span>
           病历智能质控系统
         </div>
-        <div className="workspace-switch">
-          <span>{session.workbench === 'doctor' ? '医生工作台' : '质控管理工作台'}</span>
-        </div>
+        <nav className="topbar-nav" aria-label="工作菜单">
+          {session.menus.map((menu) => {
+            const Icon = iconMap[menu.icon as keyof typeof iconMap] ?? FileText
+            const active = activeMenu?.key === menu.key
+            const badge =
+              menu.key === 'qc-scheduled'
+                ? scheduledBadge
+                : menu.key === 'qc-outpatient'
+                  ? rectifyReviewBadge.outpatient
+                  : menu.key === 'qc-inpatient'
+                    ? rectifyReviewBadge.inpatient
+                    : menu.badge
+            return (
+              <button
+                key={menu.key}
+                type="button"
+                className={`menu-item ${active ? 'active' : ''}`}
+                onClick={() => void guardedNavigate(menu.path)}
+              >
+                <Icon size={15} />
+                <span>{menu.label}</span>
+                {badge ? <span className="menu-badge">{badge}</span> : null}
+              </button>
+            )
+          })}
+        </nav>
         <div className="topbar-meta">
           <div className="user-chip">
             <span className="avatar">{session.user.name.slice(0, 1)}</span>
@@ -286,7 +688,8 @@ export function Shell() {
           <button
             className="btn sm"
             type="button"
-            onClick={() => {
+            onClick={async () => {
+              if (!(await runLeaveGuard())) return
               logout()
               navigate(getLoginPath())
             }}
@@ -298,76 +701,124 @@ export function Shell() {
       </header>
 
       <div className="shell-body">
-        <aside className="sidebar">
-          <div className="sidebar-label">工作菜单</div>
-          <nav className="menu-list" aria-label="工作菜单">
-            {session.menus.map((menu) => {
-              const Icon = iconMap[menu.icon as keyof typeof iconMap] ?? FileText
-              const active = activeMenu?.key === menu.key
-              const badge =
-                menu.key === 'doctor-messages'
-                  ? messageBadge
-                  : menu.key === 'qc-scheduled'
-                    ? scheduledBadge
-                    : menu.key === 'qc-outpatient'
-                      ? rectifyReviewBadge.outpatient
-                      : menu.key === 'qc-inpatient'
-                        ? rectifyReviewBadge.inpatient
-                    : menu.badge
-              return (
+        <main className="workspace">
+          {queueContext ? (
+            <div
+              className="tabbar queue-tabbar"
+              role="tablist"
+              aria-label="工作队列"
+              data-ann={
+                queueContext.workbench === 'doctor'
+                  ? 'doctor-patient-tabs'
+                  : 'qc-record-tabs'
+              }
+            >
+              {queueMenus.map((menu) => (
                 <button
                   key={menu.key}
                   type="button"
-                  className={`menu-item ${active ? 'active' : ''}`}
-                  onClick={() => navigate(menu.path)}
+                  role="tab"
+                  aria-selected={queueContext.menuKey === menu.key}
+                  className={`workspace-tab queue-tab ${
+                    queueContext.menuKey === menu.key ? 'active' : ''
+                  }`}
+                  onClick={() => void guardedNavigate(menu.path)}
                 >
-                  <Icon size={16} />
                   <span>{menu.label}</span>
-                  {badge ? <span className="menu-badge">{badge}</span> : null}
-                  {active && !badge ? (
-                    <ChevronRight size={13} style={{ marginLeft: 'auto' }} />
+                  {menu.count != null ? (
+                    <em className="queue-tab-count">{menu.count}</em>
+                  ) : null}
+                  {menu.alert ? (
+                    <em
+                      className="queue-tab-alert"
+                      title={`${menu.alertLabel ?? '待处理'} ${menu.alert} 条`}
+                    >
+                      ({menu.alert})
+                    </em>
                   ) : null}
                 </button>
-              )
-            })}
-          </nav>
-        </aside>
-
-        <main className="workspace">
-          <div className="tabbar" role="tablist" aria-label="工作区页签">
-            {visibleTabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={tab.key === currentTab.key}
-                className={`workspace-tab ${tab.key === currentTab.key ? 'active' : ''}`}
-                onClick={() => navigate(tab.path)}
-              >
-                {tab.label}
-                {tab.closable ? (
-                  <span
-                    className="tab-close"
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`关闭${tab.label}`}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      closeTab(tab)
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
+              ))}
+            </div>
+          ) : null}
+          {queueContext ? (
+            <div
+              className="tabbar page-tabbar"
+              role="tablist"
+              aria-label="工作区页签"
+            >
+              {visiblePageTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab.key === currentTab.key}
+                  className={`workspace-tab page-tab ${
+                    tab.key === currentTab.key ? 'active' : ''
+                  }`}
+                  onClick={() => openTab(tab)}
+                >
+                  {tab.label}
+                  {tab.closable ? (
+                    <span
+                      className="tab-close"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`关闭 ${tab.label}`}
+                      onClick={(event) => {
                         event.stopPropagation()
-                        closeTab(tab)
-                      }
-                    }}
-                  >
-                    <X size={12} />
-                  </span>
-                ) : null}
-              </button>
-            ))}
-          </div>
+                        void closeTab(tab)
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.stopPropagation()
+                          void closeTab(tab)
+                        }
+                      }}
+                    >
+                      <X size={12} />
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : fallbackVisibleTabs.length > 0 ? (
+            <div className="tabbar" role="tablist" aria-label="工作区页签">
+              {fallbackVisibleTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab.key === currentTab.key}
+                  className={`workspace-tab ${
+                    tab.key === currentTab.key ? 'active' : ''
+                  }`}
+                  onClick={() => openTab(tab)}
+                >
+                  {tab.label}
+                  {tab.closable ? (
+                    <span
+                      className="tab-close"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`关闭 ${tab.label}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        void closeTab(tab)
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.stopPropagation()
+                          void closeTab(tab)
+                        }
+                      }}
+                    >
+                      <X size={12} />
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div className="content-area">
             <Outlet />
           </div>

@@ -67,26 +67,6 @@ function downloadCsv(filename: string, rows: Array<Array<string | number>>) {
   URL.revokeObjectURL(url)
 }
 
-function PageHeading({
-  title,
-  description,
-  actions,
-}: {
-  title: string
-  description?: string
-  actions?: React.ReactNode
-}) {
-  return (
-    <div className="page-heading">
-      <div>
-        <h1>{title}</h1>
-        {description ? <p>{description}</p> : null}
-      </div>
-      {actions ? <div className="page-heading-actions">{actions}</div> : null}
-    </div>
-  )
-}
-
 export function QcOverviewPage() {
   const { can } = useAuth()
   const { push } = useToast()
@@ -121,9 +101,11 @@ export function QcOverviewPage() {
   const [rulePageSize, setRulePageSize] = useState(20)
   const ruleTableWrapRef = useRef<HTMLDivElement>(null)
 
-  const load = () => {
-    setLoading(true)
-    setError('')
+  const load = (silent = false) => {
+    if (!silent) {
+      setLoading(true)
+      setError('')
+    }
     dataService
       .getOverviewDashboard({
         from: dateFrom,
@@ -135,15 +117,23 @@ export function QcOverviewPage() {
       })
       .then(setData)
       .catch((reason) =>
-        setError(reason instanceof Error ? reason.message : '加载失败'),
+        {
+          if (!silent) {
+            setError(reason instanceof Error ? reason.message : '加载失败')
+          }
+        },
       )
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (!silent) setLoading(false)
+      })
   }
 
-  useEffect(load, [dateFrom, dateTo, visitType, dept, doctor, granularity])
+  useEffect(() => {
+    load()
+  }, [dateFrom, dateTo, visitType, dept, doctor, granularity])
 
   useEffect(() => {
-    const refresh = () => load()
+    const refresh = () => load(true)
     window.addEventListener('qc:patients-changed', refresh)
     window.addEventListener('qc:tasks-changed', refresh)
     return () => {
@@ -462,22 +452,7 @@ export function QcOverviewPage() {
 
   return (
     <div className="page-stack overview-page">
-      <PageHeading
-        title="质控总览"
-        actions={
-          <button
-            className="btn"
-            type="button"
-            disabled={!canOperate}
-            onClick={() => openExport('report')}
-          >
-            <Download size={14} />
-            导出质控分析报表
-          </button>
-        }
-      />
-
-      <div className="overview-filterbar">
+      <div className="overview-filterbar" data-ann="qc-overview-filters">
         <div className="segmented overview-visit-tabs" aria-label="就诊类型">
           {[
             { key: 'all' as const, label: '全部' },
@@ -571,25 +546,47 @@ export function QcOverviewPage() {
             </optgroup>
           ))}
         </select>
+        <button
+          className="btn overview-export-btn"
+          data-ann="qc-overview-export-report"
+          type="button"
+          disabled={!canOperate}
+          onClick={() => openExport('report')}
+        >
+          <Download size={14} />
+          导出质控分析报表
+        </button>
       </div>
 
-      <div className="metric-grid overview-kpi-grid">
-        <div className="metric-card">
+      <div className="metric-grid overview-kpi-grid" data-ann="qc-overview-kpis">
+        <div
+          className="metric-card"
+          title="管理端质控池内、当前筛选周期内最近一次最终质控完成的已提交病历数。"
+        >
           <span>质控完成量</span>
           <strong>{data.metrics.reviewed}</strong>
           <small>周期内完成质控</small>
         </div>
-        <div className="metric-card danger">
+        <div
+          className="metric-card danger"
+          title="管理端质控池当前最新结果中的高危问题总数。"
+        >
           <span>高危问题数</span>
           <strong>{data.metrics.high}</strong>
           <small>周期内新发现</small>
         </div>
-        <div className="metric-card success">
+        <div
+          className="metric-card success"
+          title="当前筛选周期内完成质控病历最近一次最终质控得分的平均值，未计分病历不参与统计。"
+        >
           <span>平均质控得分</span>
           <strong>{data.metrics.avgScore?.toFixed(1) ?? '-'}</strong>
           <small>周期内完成病历</small>
         </div>
-        <div className="metric-card warning">
+        <div
+          className="metric-card warning"
+          title="当前筛选周期内复核通过的整改轮次数 ÷ 进入整改的轮次数。"
+        >
           <span>整改完成率</span>
           <strong>
             {data.metrics.rectifyRate == null
@@ -598,7 +595,10 @@ export function QcOverviewPage() {
           </strong>
           <small>复核通过 / 进入整改</small>
         </div>
-        <div className="metric-card">
+        <div
+          className="metric-card"
+          title="管理端质控池内、当前筛选周期内完成归档的病历数。"
+        >
           <span>归档完成量</span>
           <strong>{data.metrics.archived}</strong>
           <small>周期内完成归档</small>
@@ -606,7 +606,7 @@ export function QcOverviewPage() {
       </div>
 
       <div className="overview-main-grid">
-        <section className="panel overview-chart-panel">
+        <section className="panel overview-chart-panel" data-ann="qc-overview-trend">
           <div className="panel-header">
             <div>
               <div className="panel-title">质控问题趋势</div>
@@ -680,7 +680,7 @@ export function QcOverviewPage() {
           </div>
         </section>
 
-        <section className="panel overview-rules-panel">
+        <section className="panel overview-rules-panel" data-ann="qc-overview-top-rules">
           <div className="panel-header">
             <div>
               <div className="panel-title">高频问题 TOP50</div>
@@ -690,6 +690,7 @@ export function QcOverviewPage() {
             </div>
             <button
               className="btn sm overview-panel-action"
+              data-ann="qc-overview-export-issues"
               type="button"
               onClick={() => openExport('issues')}
               disabled={!canOperate || data.issueRows.length === 0}

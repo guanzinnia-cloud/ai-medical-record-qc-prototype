@@ -18,7 +18,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth, useToast } from '../app/AppProviders'
 import {
   ConfirmDialog,
-  EmptyState,
   ErrorState,
   LoadingState,
   Modal,
@@ -34,6 +33,7 @@ import {
   isRuleScoreConfigured,
   resolveRuleScore,
 } from '../services/ruleScoring'
+import { inferRuleModifyMode } from '../services/ruleModifyMode'
 import { matchRule } from '../services/ruleMatching'
 import type {
   CreateRuleInput,
@@ -44,7 +44,6 @@ import type {
   RuleMatchResult,
   RuleSourceCategory,
   RuleScoreMode,
-  RuleScoreUnit,
   UpdateRuleInput,
 } from '../types'
 
@@ -77,7 +76,6 @@ type RuleSort = 'imported_desc' | 'score_desc' | 'score_asc'
 interface FeedbackExportFilters {
   dateFrom: string
   dateTo: string
-  source: 'all' | RuleFeedbackRecord['source']
   visitType: FeedbackVisitType
   dept: string
   doctor: string
@@ -89,28 +87,24 @@ interface RuleScoreDraft {
   ruleId: string
   mode: Exclude<RuleScoreMode, 'unset'>
   value?: number
-  unit: RuleScoreUnit
   enabled: boolean
 }
 
 const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024
 const MAX_PDF_WORD_PAGES = 200
-const MAX_EXCEL_ROWS = 5000
 const MAX_DISPLAY_FILE_NAME_CHARS = 30
 const RECOGNITION_FIRST_FILE_DELAY_MS = 4500
 const RECOGNITION_FILE_STAGGER_MS = 700
 
 const scoreModeOptions: Array<{ value: RuleScoreMode; label: string }> = [
   { value: 'fixed', label: '固定扣分' },
-  { value: 'per_unit', label: '按量扣分' },
+  { value: 'per_unit', label: '按出现次数扣分' },
   { value: 'none', label: '不计分' },
 ]
 const editScoreModeOptions: Array<{ value: RuleScoreMode; label: string }> = [
   ...scoreModeOptions,
   { value: 'unset', label: '待设置' },
 ]
-
-const scoreUnitOptions: RuleScoreUnit[] = ['次', '项', '页', '处', '份']
 const ruleRecordTypes = ['住院病历', '门急诊病历'] as const
 const ruleModulesByRecordType: Record<string, string[]> = {
   住院病历: [
@@ -214,27 +208,15 @@ function emptyCreateRuleForm(): CreateRuleInput {
 }
 
 function ruleToEditForm(rule: QcRule): UpdateRuleInput {
-  const parsedValue = rule.score.match(/(\d+(?:\.\d+)?)/)
-  const parsedUnit = rule.score.match(/\/(次|项|页|处|份)/)?.[1] as
-    | RuleScoreUnit
-    | undefined
-  const scoreMode: RuleScoreMode =
-    rule.scoreMode ??
-    (rule.score.includes('待设置')
-      ? 'unset'
-      : rule.score.includes('不计分') || rule.score.includes('无独立分值')
-      ? 'none'
-      : parsedUnit
-        ? 'per_unit'
-        : 'fixed')
+  const resolved = resolveRuleScore(rule)
   return {
     ruleContent: rule.dimension,
     module: rule.module,
     recordType: rule.recordType,
     sourceCategory: rule.sourceCategory ?? '',
-    scoreMode,
-    scoreValue: rule.scoreValue ?? (parsedValue ? Number(parsedValue[1]) : undefined),
-    scoreUnit: rule.scoreUnit ?? parsedUnit ?? '次',
+    scoreMode: resolved.mode,
+    scoreValue: resolved.value,
+    scoreUnit: resolved.mode === 'per_unit' ? '次' : undefined,
     enabled: rule.enabled,
   }
 }
@@ -265,29 +247,29 @@ function resolveSourceFileName(
 ) {
   if (source === '手工创建') return '手工创建'
   if (/\.[a-z0-9]{2,5}$/i.test(fileName)) return fileName
-  if (/xls|excel|细则/i.test(source)) return `${fileName}.xlsx`
   if (/docx?|word|维度/i.test(source)) return `${fileName}.docx`
+  if (/xls|excel|细则/i.test(source)) return `${fileName}.pdf`
   if (source === '409新增') {
     const numeric = Number(ruleCode.match(/(\d+)$/)?.[1] ?? 0)
-    return `${fileName}${
-      numeric % 5 === 0 ? '.docx' : numeric % 7 === 0 ? '.xlsx' : '.pdf'
-    }`
+    return `${fileName}${numeric % 5 === 0 ? '.docx' : '.pdf'}`
   }
   return `${fileName}.pdf`
 }
 
-function normalizeRule(rule: QcRule): QcRule {
+function normalizeRule(rule: QcRule, baseRules: QcRule[] = []): QcRule {
   const sourceCategory = normalizeSourceCategory(rule.sourceCategory)
   const sourceFile = resolveSourceFileName(
     rule.sourceFile ?? rule.source,
     rule.source,
     rule.ruleCode,
   )
+  const baseRule = baseRules.find((item) => item.id === rule.id)
   return {
     ...rule,
     dimension: rule.dimension.replace(/（新增）$/g, ''),
     sourceCategory,
     sourceFile,
+    modifyMode: rule.modifyMode ?? baseRule?.modifyMode ?? 'suggest',
     score: formatRuleScore(rule),
     enabled: isRuleScoreConfigured(rule) ? rule.enabled : false,
     importedAt:
@@ -300,13 +282,13 @@ function normalizeRule(rule: QcRule): QcRule {
 function readSavedRules(fallback: QcRule[]) {
   try {
     const stored = window.localStorage.getItem(RULE_CATALOG_STORAGE_KEY)
-    if (!stored) return fallback.map(normalizeRule)
+    if (!stored) return fallback.map((rule) => normalizeRule(rule, fallback))
     const parsed = JSON.parse(stored) as QcRule[]
     return Array.isArray(parsed) && parsed.length > 0
-      ? parsed.map(normalizeRule)
-      : fallback.map(normalizeRule)
+      ? parsed.map((rule) => normalizeRule(rule, fallback))
+      : fallback.map((rule) => normalizeRule(rule, fallback))
   } catch {
-    return fallback.map(normalizeRule)
+    return fallback.map((rule) => normalizeRule(rule, fallback))
   }
 }
 
@@ -348,16 +330,23 @@ function ImportMatchBlock({
   match,
   resolution,
   onResolutionChange,
+  showStatusTag = false,
 }: {
   match: RuleMatchResult
   resolution: RuleImportResolution
   onResolutionChange: (resolution: RuleImportResolution) => void
+  showStatusTag?: boolean
 }) {
   if (match.status === 'new') return null
   if (match.rules.length === 0) return null
   return (
     <div className={`rule-conflict ${match.status}`}>
       <div className="rule-conflict-title">
+        {showStatusTag ? (
+          <span className={`rule-status-tag ${match.status}`}>
+            {match.status === 'duplicate' ? '重复' : '冲突'}
+          </span>
+        ) : null}
         <strong>已有规则（{match.rules.length}）</strong>
         {match.status === 'duplicate' && match.rules.length === 1 ? (
           <span className="rule-match-dimension">
@@ -554,7 +543,7 @@ function SourceCategoryField({
 }
 
 function buildPreviewRules(fileName: string, sourceRules: QcRule[]): QcRule[] {
-  const source = fileName.replace(/\.(pdf|docx?|xlsx?|csv)$/i, '')
+  const source = fileName.replace(/\.(pdf|docx)$/i, '')
   const seed = Array.from(fileName).reduce((sum, char) => sum + char.charCodeAt(0), 0)
   const fallbackRule =
     sourceRules.find((rule) => rule.recordType === '住院病历') ?? sourceRules[0]
@@ -567,7 +556,7 @@ function buildPreviewRules(fileName: string, sourceRules: QcRule[]): QcRule[] {
     patch: Partial<QcRule>,
   ): QcRule => {
     const template = baseRule(ruleCode)
-    return {
+    const nextRule = {
       ...template,
       id: `import-${kind}-${Date.now()}-${index + 1}`,
       ruleCode: `IMP-${String((seed % 9000) + 1000)}-${index + 1}`,
@@ -579,6 +568,10 @@ function buildPreviewRules(fileName: string, sourceRules: QcRule[]): QcRule[] {
       updatedAt: undefined,
       enabled: true,
       ...patch,
+    }
+    return {
+      ...nextRule,
+      modifyMode: inferRuleModifyMode(nextRule.dimension),
     }
   }
 
@@ -733,19 +726,11 @@ function formatFileSize(bytes: number) {
 }
 
 function validateImportFile(file: File) {
-  if (!/\.(pdf|docx|xlsx)$/i.test(file.name)) {
-    return '仅支持 PDF、DOCX、XLSX 文件，JPG 等图片请先转为 PDF'
+  if (!/\.(pdf|docx)$/i.test(file.name)) {
+    return '仅支持 PDF、DOCX 文件，其他格式请先转换后重试'
   }
   if (file.size > MAX_IMPORT_FILE_BYTES) {
     return '文件超过 50MB，请压缩后重试'
-  }
-  const isExcel = /\.xlsx$/i.test(file.name)
-  if (isExcel) {
-    const rows = Number(file.name.match(/(\d+)\s*行/)?.[1] ?? 0)
-    if (rows > MAX_EXCEL_ROWS) {
-      return `Excel 最多 ${MAX_EXCEL_ROWS} 行，当前文件为 ${rows} 行`
-    }
-    return ''
   }
   const pages = Number(file.name.match(/(\d+)\s*页/)?.[1] ?? 0)
   if (pages > MAX_PDF_WORD_PAGES) {
@@ -758,18 +743,17 @@ function applyRuleScore(
   rule: QcRule,
   mode: RuleScoreMode,
   value?: number,
-  unit?: RuleScoreUnit,
 ): QcRule {
   return {
     ...rule,
     scoreMode: mode,
     scoreValue: mode === 'fixed' || mode === 'per_unit' ? value : undefined,
-    scoreUnit: mode === 'per_unit' ? unit : undefined,
+    scoreUnit: mode === 'per_unit' ? '次' : undefined,
     score:
       mode === 'none'
         ? '不计分'
         : mode === 'per_unit'
-          ? `${value ?? ''}/${unit ?? '次'}`
+          ? `${value ?? ''}/次`
           : String(value ?? ''),
   }
 }
@@ -846,7 +830,7 @@ export function RuleLibraryPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [feedbackSearch, setFeedbackSearch] = useState('')
-  const [feedbackSource, setFeedbackSource] = useState('all')
+  const [feedbackRuleFilter, setFeedbackRuleFilter] = useState('all')
   const [feedbackVisitTypeFilter, setFeedbackVisitTypeFilter] =
     useState<FeedbackVisitType>('all')
   const [feedbackDeptFilter, setFeedbackDeptFilter] = useState('all')
@@ -865,7 +849,6 @@ export function RuleLibraryPage() {
     useState<FeedbackExportFilters>(() => ({
       dateFrom: shiftDate(today, -6),
       dateTo: today,
-      source: 'all',
       visitType: 'all',
       dept: 'all',
       doctor: 'all',
@@ -905,15 +888,17 @@ export function RuleLibraryPage() {
   const uploadTimer = useRef<number | null>(null)
   const recognizeTimers = useRef<number[]>([])
 
-  const load = () => {
-    setLoading(true)
+  const load = (silent = false) => {
+    if (!silent) setLoading(true)
     Promise.all([dataService.listRules(), dataService.listRuleFeedback()])
       .then(([nextRules, nextFeedback]) => {
         setRules(readSavedRules(nextRules))
         setFeedback(nextFeedback)
       })
       .catch((reason) => setError(reason instanceof Error ? reason.message : '加载失败'))
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (!silent) setLoading(false)
+      })
   }
 
   useEffect(load, [])
@@ -929,8 +914,9 @@ export function RuleLibraryPage() {
   ])
 
   useEffect(() => {
-    window.addEventListener('qc:rules-changed', load)
-    return () => window.removeEventListener('qc:rules-changed', load)
+    const refresh = () => load(true)
+    window.addEventListener('qc:rules-changed', refresh)
+    return () => window.removeEventListener('qc:rules-changed', refresh)
   }, [])
 
   useEffect(
@@ -963,8 +949,7 @@ export function RuleLibraryPage() {
   const createScoreValid =
     createForm.scoreMode === 'none' ||
     (createForm.scoreValue != null &&
-      createForm.scoreValue > 0 &&
-      (createForm.scoreMode !== 'per_unit' || Boolean(createForm.scoreUnit)))
+      createForm.scoreValue > 0)
   const createValid =
     Boolean(createForm.ruleContent.trim()) &&
     Boolean(createForm.module) &&
@@ -1025,7 +1010,7 @@ export function RuleLibraryPage() {
           }
           return
         }
-        load()
+        load(true)
         push(createResolution === 'merge' ? '规则已合并' : '规则已新增')
         closeCreateRule()
       })
@@ -1038,8 +1023,7 @@ export function RuleLibraryPage() {
     editRuleForm.scoreMode === 'unset' ||
     editRuleForm.scoreMode === 'none' ||
     (editRuleForm.scoreValue != null &&
-      editRuleForm.scoreValue > 0 &&
-      (editRuleForm.scoreMode !== 'per_unit' || Boolean(editRuleForm.scoreUnit)))
+      editRuleForm.scoreValue > 0)
   const editValid =
     Boolean(editRuleForm.ruleContent.trim()) &&
     Boolean(editRuleForm.module) &&
@@ -1208,7 +1192,8 @@ export function RuleLibraryPage() {
           record.doctorName.toLowerCase().includes(keyword) ||
           record.lsh.toLowerCase().includes(keyword) ||
           record.ruleCode.toLowerCase().includes(keyword)) &&
-        (feedbackSource === 'all' || record.source === feedbackSource) &&
+        (feedbackRuleFilter === 'all' ||
+          record.ruleCode === feedbackRuleFilter) &&
         (feedbackVisitTypeFilter === 'all' ||
           feedbackVisitType(record.lsh) === feedbackVisitTypeFilter) &&
         (feedbackDeptFilter === 'all' || record.dept === feedbackDeptFilter) &&
@@ -1221,8 +1206,8 @@ export function RuleLibraryPage() {
     feedback,
     feedbackDeptFilter,
     feedbackProcessFilter,
+    feedbackRuleFilter,
     feedbackSearch,
-    feedbackSource,
     feedbackVisitTypeFilter,
   ])
   const feedbackPageCount = Math.max(
@@ -1238,6 +1223,13 @@ export function RuleLibraryPage() {
     () => Array.from(new Set(feedback.map((record) => record.dept))),
     [feedback],
   )
+  const feedbackCountByRule = useMemo(() => {
+    const counts = new Map<string, number>()
+    feedback.forEach((record) => {
+      counts.set(record.ruleCode, (counts.get(record.ruleCode) ?? 0) + 1)
+    })
+    return counts
+  }, [feedback])
   const feedbackExportRows = useMemo(
     () =>
       feedback.filter((record) => {
@@ -1245,8 +1237,6 @@ export function RuleLibraryPage() {
         return (
           day >= feedbackExportFilters.dateFrom &&
           day <= feedbackExportFilters.dateTo &&
-          (feedbackExportFilters.source === 'all' ||
-            record.source === feedbackExportFilters.source) &&
           (feedbackExportFilters.visitType === 'all' ||
             feedbackVisitType(record.lsh) === feedbackExportFilters.visitType) &&
           (feedbackExportFilters.dept === 'all' ||
@@ -1630,7 +1620,6 @@ export function RuleLibraryPage() {
     index: number,
     mode: Exclude<RuleScoreMode, 'unset'>,
     value?: number,
-    unit?: RuleScoreUnit,
   ) => {
     const targetRule = parsedRules[index]
     if (targetRule) {
@@ -1642,7 +1631,7 @@ export function RuleLibraryPage() {
     }
     setParsedRules((current) =>
       current.map((rule, ruleIndex) =>
-        ruleIndex === index ? applyRuleScore(rule, mode, value, unit) : rule,
+        ruleIndex === index ? applyRuleScore(rule, mode, value) : rule,
       ),
     )
   }
@@ -1694,7 +1683,6 @@ export function RuleLibraryPage() {
         ruleId: rule.id,
         mode: 'fixed' as const,
         value: 1,
-        unit: '次' as const,
         enabled: true,
       }
     })
@@ -1741,7 +1729,6 @@ export function RuleLibraryPage() {
             { ...rule, enabled: draft.enabled },
             draft.mode,
             draft.value,
-            draft.unit,
           )
         : rule
     })
@@ -1787,7 +1774,7 @@ export function RuleLibraryPage() {
     void dataService
       .commitRuleImport(batches, decisions)
       .then((result) => {
-        load()
+        load(true)
         const handled =
           result.created.length + result.merged.length + result.replaced.length
         push(
@@ -1818,17 +1805,13 @@ export function RuleLibraryPage() {
     const header = [
       '反馈时间',
       '流水号',
-      '来源',
       '就诊类型',
       '医生',
       '科室',
       '规则内容',
       '等级',
-      '申诉说明',
+      '规则反馈',
       '规则ID',
-      '复核意见',
-      '复核人',
-      '复核时间',
       '处理状态',
     ]
     const rows = feedbackExportRows.map((record) => {
@@ -1836,7 +1819,6 @@ export function RuleLibraryPage() {
       return [
         record.time,
         record.lsh,
-        record.source,
         feedbackVisitType(record.lsh) === 'outpatient' ? '门诊' : '住院',
         record.doctorName,
         record.dept,
@@ -1844,9 +1826,6 @@ export function RuleLibraryPage() {
         record.severity === 'high' ? '高危' : '需复核',
         record.reason,
         record.ruleCode,
-        record.reviewNote ?? '-',
-        record.reviewer ?? '-',
-        record.reviewedAt ?? '-',
         record.processed ? '已处理' : '未处理',
       ]
     })
@@ -1875,7 +1854,6 @@ export function RuleLibraryPage() {
   const openFeedbackExport = () => {
     setFeedbackExportFilters((current) => ({
       ...current,
-      source: feedbackSource as FeedbackExportFilters['source'],
       visitType: feedbackVisitTypeFilter,
       dept: feedbackDeptFilter,
       doctor: 'all',
@@ -1936,29 +1914,35 @@ export function RuleLibraryPage() {
   if (activeTab === 'feedback') {
     return (
       <div className="page-stack rule-management-page">
-        <div className="page-heading">
-          <div>
-            <h1>质控规则管理</h1>
+        <div className="page-toolbar">
+          <div className="sub-tabs" data-ann="qc-rules-tabs">
+            <button
+              className="sub-tab"
+              type="button"
+              onClick={() => setActiveTab('rules')}
+            >
+              规则库
+            </button>
+            <button
+              className="sub-tab active"
+              type="button"
+              onClick={() => {
+                setFeedbackRuleFilter('all')
+                setFeedbackPage(1)
+                setActiveTab('feedback')
+              }}
+            >
+              规则反馈
+            </button>
           </div>
         </div>
-        <div className="sub-tabs" style={{ margin: '4px 0 10px', padding: 0, border: 0 }}>
-          <button className="sub-tab" type="button" onClick={() => setActiveTab('rules')}>
-            规则库
-          </button>
-          <button
-            className="sub-tab active"
-            type="button"
-            onClick={() => setActiveTab('feedback')}
-          >
-            规则反馈
-          </button>
-        </div>
         <section className="panel rule-feedback-panel">
-          <div className="filter-row">
+          <div className="filter-row" data-ann="qc-rules-feedback-filters">
             <div className="search-field">
               <Search size={15} />
               <input
                 className="input"
+                data-ann="qc-rules-feedback-search"
                 placeholder="流水号 / 医生 / 规则内容 / 规则ID"
                 value={feedbackSearch}
                 onChange={(event) => {
@@ -1967,18 +1951,19 @@ export function RuleLibraryPage() {
                 }}
               />
             </div>
-            <select
-              className="select"
-              value={feedbackSource}
-              onChange={(event) => {
-                setFeedbackSource(event.target.value)
-                setFeedbackPage(1)
-              }}
-            >
-              <option value="all">全部来源</option>
-              <option value="自主质控">自主质控</option>
-              <option value="整改申诉">整改申诉</option>
-            </select>
+            {feedbackRuleFilter !== 'all' ? (
+              <button
+                className="btn sm"
+                type="button"
+                onClick={() => {
+                  setFeedbackRuleFilter('all')
+                  setFeedbackPage(1)
+                }}
+              >
+                当前规则：{feedbackRuleFilter}
+                <X size={12} />
+              </button>
+            ) : null}
             <select
               className="select"
               value={feedbackVisitTypeFilter}
@@ -2036,6 +2021,7 @@ export function RuleLibraryPage() {
               </button>
               <button
                 className="btn"
+                data-ann="qc-rules-feedback-export"
                 type="button"
                 onClick={openFeedbackExport}
               >
@@ -2071,13 +2057,8 @@ export function RuleLibraryPage() {
               <span className="selection-hint">仅可勾选未处理反馈</span>
             </div>
           ) : null}
-          {filteredFeedback.length === 0 ? (
-            <div className="rule-table-empty">
-              <EmptyState title="暂无规则反馈" />
-            </div>
-          ) : (
-            <div className="data-table-wrap">
-              <table className="data-table">
+          <div className="data-table-wrap">
+              <table className="data-table" data-ann="qc-rules-feedback-table">
                 <thead>
                   <tr>
                     <th>
@@ -2113,17 +2094,13 @@ export function RuleLibraryPage() {
                     </th>
                     <th>流水号</th>
                     <th>反馈时间</th>
-                    <th>来源</th>
                     <th>就诊类型</th>
                     <th>医生</th>
                     <th>科室</th>
                     <th>规则内容</th>
                     <th>等级</th>
-                    <th>申诉说明</th>
+                    <th>规则反馈</th>
                     <th>规则ID</th>
-                    <th>复核意见</th>
-                    <th>复核人</th>
-                    <th>复核时间</th>
                     <th>处理状态</th>
                   </tr>
                 </thead>
@@ -2151,15 +2128,6 @@ export function RuleLibraryPage() {
                       </td>
                       <td className="strong">{record.lsh}</td>
                       <td>{record.time}</td>
-                      <td>
-                        <span
-                          className={`tag ${
-                            record.source === '整改申诉' ? 'orange' : 'blue'
-                          }`}
-                        >
-                          {record.source}
-                        </span>
-                      </td>
                       <td>
                         {feedbackVisitType(record.lsh) === 'outpatient'
                           ? '门诊'
@@ -2197,17 +2165,6 @@ export function RuleLibraryPage() {
                         {record.reason}
                       </td>
                       <td>{record.ruleCode}</td>
-                      <td
-                        style={{
-                          maxWidth: 200,
-                          whiteSpace: 'normal',
-                          wordBreak: 'break-word',
-                        }}
-                      >
-                        {record.reviewNote ?? '-'}
-                      </td>
-                      <td>{record.reviewer ?? '-'}</td>
-                      <td>{record.reviewedAt ?? '-'}</td>
                       <td>
                         <span
                           className={`tag ${
@@ -2222,8 +2179,7 @@ export function RuleLibraryPage() {
                   })}
                 </tbody>
               </table>
-            </div>
-          )}
+          </div>
           <RulePagination
             total={filteredFeedback.length}
             page={safeFeedbackPage}
@@ -2262,32 +2218,6 @@ export function RuleLibraryPage() {
           }
         >
           <div className="detail-stack">
-            <div className="form-field full">
-              <span>来源</span>
-              <div className="segmented">
-                {[
-                  { key: 'all' as const, label: '全部' },
-                  { key: '自主质控' as const, label: '自主质控' },
-                  { key: '整改申诉' as const, label: '整改申诉' },
-                ].map((item) => (
-                  <button
-                    key={item.key}
-                    className={
-                      feedbackExportFilters.source === item.key ? 'active' : ''
-                    }
-                    type="button"
-                    onClick={() =>
-                      setFeedbackExportFilters((current) => ({
-                        ...current,
-                        source: item.key,
-                      }))
-                    }
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
             <div className="form-field full">
               <span>就诊类型</span>
               <div className="segmented">
@@ -2457,11 +2387,16 @@ export function RuleLibraryPage() {
                 <option value="csv">Excel 数据（CSV）</option>
               </select>
             </label>
-            {feedbackExportRows.length === 0 ? (
-              <div className="notice warning" style={{ marginTop: 0 }}>
-                当前筛选条件下暂无规则反馈
-              </div>
-            ) : null}
+            <div
+              className={`notice ${
+                feedbackExportRows.length === 0 ? 'warning' : ''
+              }`}
+              style={{ marginTop: 0 }}
+            >
+              {feedbackExportRows.length === 0
+                ? '该筛选条件下无规则反馈，不可导出'
+                : `该筛选条件下有 ${feedbackExportRows.length} 条规则反馈`}
+            </div>
           </div>
         </Modal>
         <ConfirmDialog
@@ -2488,13 +2423,31 @@ export function RuleLibraryPage() {
 
   return (
     <div className="page-stack rule-management-page">
-      <div className="page-heading">
-        <div>
-          <h1>质控规则管理</h1>
+      <div className="page-toolbar">
+        <div className="sub-tabs" data-ann="qc-rules-tabs">
+          <button
+            className="sub-tab active"
+            type="button"
+            onClick={() => setActiveTab('rules')}
+          >
+            规则库
+          </button>
+          <button
+            className="sub-tab"
+            type="button"
+            onClick={() => {
+              setFeedbackRuleFilter('all')
+              setFeedbackPage(1)
+              setActiveTab('feedback')
+            }}
+          >
+            规则反馈
+          </button>
         </div>
-        <div className="page-heading-actions">
+        <div className="page-toolbar-actions">
           <button
             className="btn"
+            data-ann="qc-rules-create"
             type="button"
             disabled={!canOperate}
             title={!canOperate ? '当前角色仅可查看' : undefined}
@@ -2505,6 +2458,7 @@ export function RuleLibraryPage() {
           </button>
           <button
             className="btn"
+            data-ann="qc-rules-import"
             type="button"
             disabled={!canOperate}
             title={!canOperate ? '当前角色仅可查看' : undefined}
@@ -2518,20 +2472,13 @@ export function RuleLibraryPage() {
           </button>
         </div>
       </div>
-      <div className="sub-tabs" style={{ margin: '4px 0 10px', padding: 0, border: 0 }}>
-        <button className="sub-tab active" type="button" onClick={() => setActiveTab('rules')}>
-          规则库
-        </button>
-        <button className="sub-tab" type="button" onClick={() => setActiveTab('feedback')}>
-          规则反馈
-        </button>
-      </div>
       <section className="panel rule-library-panel">
-        <div className="filter-row">
+        <div className="filter-row" data-ann="qc-rules-filters">
           <div className="search-field">
             <Search size={15} />
             <input
               className="input"
+              data-ann="qc-rules-search"
               placeholder="规则ID / 规则内容 / 来源名称"
               value={search}
               onChange={(event) => {
@@ -2653,6 +2600,7 @@ export function RuleLibraryPage() {
                 </span>
                 <button
                   className="btn sm"
+                  data-ann="qc-rules-batch-score"
                   type="button"
                   onClick={openBatchScore}
                 >
@@ -2663,13 +2611,8 @@ export function RuleLibraryPage() {
           </div>
         </div>
 
-        {filtered.length === 0 ? (
-          <div className="rule-table-empty">
-            <EmptyState title="暂无规则" />
-          </div>
-        ) : (
-          <div className="data-table-wrap">
-            <table className="data-table rule-library-table">
+        <div className="data-table-wrap">
+            <table className="data-table rule-library-table" data-ann="qc-rules-table">
               <thead>
                 <tr>
                   <th>规则ID</th>
@@ -2681,6 +2624,7 @@ export function RuleLibraryPage() {
                   <th>分值/扣分</th>
                   <th>更新时间</th>
                   <th>启用</th>
+                  <th>反馈数</th>
                   <th>操作</th>
                 </tr>
               </thead>
@@ -2750,7 +2694,30 @@ export function RuleLibraryPage() {
                         </div>
                       </td>
                       <td>
-                        <div className="rule-row-actions">
+                        {(feedbackCountByRule.get(rule.ruleCode) ?? 0) > 0 ? (
+                          <button
+                            className="link-btn"
+                            type="button"
+                            onClick={() => {
+                              setFeedbackRuleFilter(rule.ruleCode)
+                              setFeedbackSearch('')
+                              setFeedbackPage(1)
+                              setActiveTab('feedback')
+                            }}
+                          >
+                            {feedbackCountByRule.get(rule.ruleCode) ?? 0}
+                          </button>
+                        ) : (
+                          <span
+                            aria-disabled="true"
+                            style={{ color: 'var(--text-weak)' }}
+                          >
+                            0
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <div className="rule-row-actions" data-ann="qc-rules-row-actions">
                           <button
                             className="icon-btn"
                             type="button"
@@ -2775,8 +2742,7 @@ export function RuleLibraryPage() {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
         <RulePagination
           total={filtered.length}
           enabledCount={filteredEnabledCount}
@@ -2964,6 +2930,8 @@ export function RuleLibraryPage() {
                           item.value === 'fixed' || item.value === 'per_unit'
                             ? current.scoreValue
                             : undefined,
+                        scoreUnit:
+                          item.value === 'per_unit' ? '次' : undefined,
                       }))
                     }
                   >
@@ -2976,7 +2944,10 @@ export function RuleLibraryPage() {
             createForm.scoreMode === 'per_unit' ? (
               <label className="form-field">
                 <span>
-                  扣分值<span className="required-mark">*</span>
+                  {createForm.scoreMode === 'per_unit'
+                    ? '每次扣分（次）'
+                    : '扣分值'}
+                  <span className="required-mark">*</span>
                 </span>
                 <input
                   className="input"
@@ -2996,29 +2967,6 @@ export function RuleLibraryPage() {
                 />
               </label>
             ) : null}
-            {createForm.scoreMode === 'per_unit' ? (
-              <label className="form-field">
-                <span>
-                  计分单位<span className="required-mark">*</span>
-                </span>
-                <select
-                  className="select"
-                  value={createForm.scoreUnit}
-                  onChange={(event) =>
-                    setCreateForm((current) => ({
-                      ...current,
-                      scoreUnit: event.target.value as RuleScoreUnit,
-                    }))
-                  }
-                >
-                  {scoreUnitOptions.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
           </div>
           {createMatchResult ? (
             <div className="rule-related-existing">
@@ -3026,6 +2974,7 @@ export function RuleLibraryPage() {
                 match={createMatchResult}
                 resolution={createResolution}
                 onResolutionChange={setCreateResolution}
+                showStatusTag
               />
             </div>
           ) : null}
@@ -3201,6 +3150,10 @@ export function RuleLibraryPage() {
                           item.value === 'per_unit'
                             ? current.scoreValue
                             : undefined,
+                        scoreUnit:
+                          item.value === 'per_unit'
+                            ? '次'
+                            : undefined,
                         enabled:
                           item.value === 'unset' ? false : current.enabled,
                       }))
@@ -3214,7 +3167,11 @@ export function RuleLibraryPage() {
             {editRuleForm.scoreMode === 'fixed' ||
             editRuleForm.scoreMode === 'per_unit' ? (
               <label className="form-field">
-                <span>扣分值</span>
+                <span>
+                  {editRuleForm.scoreMode === 'per_unit'
+                    ? '每次扣分（次）'
+                    : '扣分值'}
+                </span>
                 <input
                   className="input"
                   type="number"
@@ -3231,27 +3188,6 @@ export function RuleLibraryPage() {
                     }))
                   }
                 />
-              </label>
-            ) : null}
-            {editRuleForm.scoreMode === 'per_unit' ? (
-              <label className="form-field">
-                <span>计分单位</span>
-                <select
-                  className="select"
-                  value={editRuleForm.scoreUnit}
-                  onChange={(event) =>
-                    setEditRuleForm((current) => ({
-                      ...current,
-                      scoreUnit: event.target.value as RuleScoreUnit,
-                    }))
-                  }
-                >
-                  {scoreUnitOptions.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
               </label>
             ) : null}
           </div>
@@ -3371,21 +3307,7 @@ export function RuleLibraryPage() {
                     />
                   )}
                   {draft.mode === 'per_unit' ? (
-                    <select
-                      className="select"
-                      value={draft.unit}
-                      onChange={(event) =>
-                        updateBatchScoreDraft(draft.ruleId, {
-                          unit: event.target.value as RuleScoreUnit,
-                        })
-                      }
-                    >
-                      {scoreUnitOptions.map((unit) => (
-                        <option key={unit} value={unit}>
-                          {unit}
-                        </option>
-                      ))}
-                    </select>
+                    <span className="muted-text">次</span>
                   ) : (
                     <span className="muted-text">—</span>
                   )}
@@ -3472,14 +3394,11 @@ export function RuleLibraryPage() {
               {importFiles.length === 0 ? (
                 <label className="upload-box rule-pdf-upload">
                   <FileText size={22} />
-                  <span>选择或拖入 PDF、DOCX、XLSX 文件</span>
-                  <em>
-                    单个文件不超过 50MB；PDF/Word 不超过 200 页，Excel
-                    不超过 5000 行
-                  </em>
+                  <span>选择或拖入 PDF、DOCX 文件</span>
+                  <em>单个文件不超过 50MB；PDF/Word 不超过 200 页</em>
                   <input
                     type="file"
-                    accept=".pdf,.docx,.xlsx"
+                    accept=".pdf,.docx"
                     onChange={(event) => {
                       addImportFiles(event.target.files)
                       event.target.value = ''
@@ -3641,11 +3560,7 @@ export function RuleLibraryPage() {
               </div>
               <div className="rule-preview-header">
                 <strong>规则核对</strong>
-                <em>
-                  {isImportRecognizing
-                    ? '识别中'
-                    : `${parsedRules.length} 条规则`}
-                </em>
+                <em>{`${parsedRules.length} 条规则`}</em>
               </div>
               {parsedRules.length === 0 ? (
                 <div className="notice">
@@ -3841,18 +3756,21 @@ export function RuleLibraryPage() {
                                     'unset'
                                   >,
                                   rule.scoreValue ?? 1,
-                                  rule.scoreUnit ?? '次',
                                 )
                               }
                             >
                               <option value="fixed">固定扣分</option>
-                              <option value="per_unit">按量扣分</option>
+                              <option value="per_unit">按出现次数扣分</option>
                               <option value="none">不计分</option>
                             </select>
                           </label>
                           {editScoreMode !== 'none' ? (
                             <label>
-                              <span>扣分值</span>
+                              <span>
+                                {editScoreMode === 'per_unit'
+                                  ? '每次扣分（次）'
+                                  : '扣分值'}
+                              </span>
                               <input
                                 className="input"
                                 type="number"
@@ -3866,33 +3784,9 @@ export function RuleLibraryPage() {
                                     event.target.value === ''
                                       ? undefined
                                       : Number(event.target.value),
-                                    rule.scoreUnit ?? '次',
                                   )
                                 }
                               />
-                            </label>
-                          ) : null}
-                          {editScoreMode === 'per_unit' ? (
-                            <label>
-                              <span>计分单位</span>
-                              <select
-                                className="select"
-                                value={rule.scoreUnit ?? '次'}
-                                onChange={(event) =>
-                                  updateParsedRuleScore(
-                                    index,
-                                    'per_unit',
-                                    rule.scoreValue,
-                                    event.target.value as RuleScoreUnit,
-                                  )
-                                }
-                              >
-                                {scoreUnitOptions.map((unit) => (
-                                  <option key={unit} value={unit}>
-                                    {unit}
-                                  </option>
-                                ))}
-                              </select>
                             </label>
                           ) : null}
                         </div>
