@@ -1621,6 +1621,8 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                       <th>科室</th>
                       <th>{doctorColumnLabel}</th>
                       <th>整改轮次</th>
+                      <th>本轮质控得分</th>
+                      <th>本轮高危问题数</th>
                       <th>标注问题数</th>
                       <th>整改状态</th>
                       <th>本轮意见时间</th>
@@ -1653,6 +1655,8 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                           <td>{patientByLsh.get(message.lsh)?.dept ?? '-'}</td>
                           <td>{message.doctorName}</td>
                           <td>第 {message.roundNo} 轮</td>
+                          <td>{message.qcScore ?? '-'}</td>
+                          <td>{message.qcHighCount ?? '-'}</td>
                           <td>{countMarkedIssues(message)}</td>
                           <td>
                             <StatusTag
@@ -2580,12 +2584,13 @@ export function DoctorRecordPage() {
   const rectificationEditable = relatedRound?.status === '待整改' && !isArchived
   const roundIssues = (() => {
     if (!relatedRound) return []
-    const scoped = relatedRound.issueIds?.length
+    const roundIssueIds = relatedRound.qcIssueIds ?? relatedRound.issueIds
+    const scoped = roundIssueIds
       ? managementIssues.filter((issue) =>
-          relatedRound.issueIds?.includes(issue.id),
+          roundIssueIds.includes(issue.id),
         )
       : managementIssues
-    return [...(scoped.length > 0 ? scoped : managementIssues)].sort((a, b) => {
+    return [...scoped].sort((a, b) => {
       const severityOrder =
         Number(b.severity === 'high') - Number(a.severity === 'high')
       if (severityOrder !== 0) return severityOrder

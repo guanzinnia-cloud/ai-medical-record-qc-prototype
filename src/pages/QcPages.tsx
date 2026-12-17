@@ -2299,7 +2299,7 @@ export function QcScheduledRunPage() {
                 <th>患者</th>
                 <th>科室</th>
                 <th>医师</th>
-                <th>病历质控状态</th>
+                <th>质控状态</th>
                 <th>失败原因</th>
                 <th>质控得分</th>
                 <th>高危问题数</th>
@@ -2438,6 +2438,13 @@ function roundStatusLabel(status: RectificationMessage['status']) {
   return status
 }
 
+function roundQcStatusLabel(status?: RectificationMessage['qcStatus']) {
+  if (status === 'queued') return '排队中'
+  if (status === 'running') return '质控中'
+  if (status === 'failed') return '质控失败'
+  return '已完成'
+}
+
 function latestRounds(messages: RectificationMessage[]) {
   const byLsh = new Map<string, RectificationMessage>()
   messages
@@ -2547,7 +2554,7 @@ function QcQueuePage({
   const savedQueue = queueKey ? readQueueState(queueKey) : undefined
   const savedParams = savedQueue?.params ?? {}
   const initialParam = (name: string, fallback = '') =>
-    savedParams[name] ?? searchParams.get(name) ?? fallback
+    searchParams.get(name) ?? savedParams[name] ?? fallback
   const canOperate = can(
     type === 'outpatient' ? 'qc.outpatient.operate' : 'qc.inpatient.operate',
   )
@@ -2560,6 +2567,9 @@ function QcQueuePage({
   const initialRectifySub = initialParam('sub', 'review')
   const [rectifySub, setRectifySub] = useState<RectifySubTab>(
     initialRectifySub === 'pending' ? 'pending' : 'review',
+  )
+  const [rectifyQcFilter, setRectifyQcFilter] = useState(
+    initialParam('rectifyQc', 'all'),
   )
   const [searchByTab, setSearchByTab] = useState(() =>
     perQcTab(activeTab, initialParam('q'), ''),
@@ -2683,6 +2693,7 @@ function QcQueuePage({
         archiveTo: archiveDateTo,
         archiveScoreMin,
         archiveScoreMax,
+        rectifyQc: rectifyQcFilter,
         page: String(recordPage),
         issuePage: String(issuePage),
         rectifyPage: String(rectifyPage),
@@ -2710,6 +2721,7 @@ function QcQueuePage({
     archiveDateTo,
     archiveScoreMin,
     archiveScoreMax,
+    rectifyQcFilter,
     recordPage,
     issuePage,
     rectifyPage,
@@ -2990,7 +3002,12 @@ function QcQueuePage({
       return Array.from(latestByLsh.values())
         .filter((message) => {
           const record = records.find((item) => item.lsh === message.lsh)
-          return Boolean(record && matchesKeywordAndDept(record))
+          return Boolean(
+            record &&
+              matchesKeywordAndDept(record) &&
+              (rectifyQcFilter === 'all' ||
+                (message.qcStatus ?? 'done') === rectifyQcFilter),
+          )
         })
         .filter((message) =>
           rectifySub === 'pending'
@@ -3012,6 +3029,7 @@ function QcQueuePage({
       deptFilter,
       doctorFilter,
       rectifySub,
+      rectifyQcFilter,
     ],
   )
   const archivedRecords = useMemo(
@@ -3061,6 +3079,7 @@ function QcQueuePage({
     archiveScoreMin,
     archiveScoreMax,
     rectifySub,
+    rectifyQcFilter,
     type,
   ])
 
@@ -3171,6 +3190,8 @@ function QcQueuePage({
         setIssueSeverity('all')
         setIssueSubmitFrom('')
         setIssueSubmitTo('')
+      } else if (activeTab === 'rectify') {
+        setRectifyQcFilter('all')
       } else if (activeTab === 'archiveReady') {
         setScoreMin('')
         setScoreMax('')
@@ -3253,6 +3274,7 @@ function QcQueuePage({
       archiveTo: archiveDateTo,
       archiveScoreMin,
       archiveScoreMax,
+      rectifyQc: rectifyQcFilter,
       page: String(recordPage),
       issuePage: String(issuePage),
       rectifyPage: String(rectifyPage),
@@ -3567,12 +3589,28 @@ function QcQueuePage({
             </>
           ) : activeTab === 'rectify' ? (
             <>
+              <select
+                className="select"
+                value={rectifyQcFilter}
+                onChange={(event) => {
+                  setRectifyQcFilter(event.target.value)
+                  setRectifyPage(1)
+                }}
+                aria-label="质控状态"
+              >
+                <option value="all">全部状态</option>
+                <option value="queued">排队中</option>
+                <option value="running">质控中</option>
+                <option value="done">已完成</option>
+                <option value="failed">质控失败</option>
+              </select>
               <button
                 className="btn filter-reset"
                 type="button"
                 onClick={() => {
                   setSearch('')
                   setDeptFilter('all')
+                  setRectifyQcFilter('all')
                 }}
               >
                 重置
@@ -4054,10 +4092,13 @@ function QcQueuePage({
                       <th>科室</th>
                       <th>{doctorLabel}</th>
                       <th>整改轮次</th>
-                      <th>标注问题数</th>
+                      <th>本轮质控得分</th>
+                      <th>本轮高危问题数</th>
+                      <th>本轮标注问题数</th>
                       <th>轮次状态</th>
                       {rectifySub === 'review' ? (
                         <>
+                          <th>质控状态</th>
                           <th>医生整改时间</th>
                           <th>医生整改说明</th>
                         </>
@@ -4071,6 +4112,7 @@ function QcQueuePage({
                     {pagedRectify.map((message) => {
                       const record = records.find((item) => item.lsh === message.lsh)
                       const feedback = rectificationRoundIntro(message, scopedMessages)
+                      const roundQcStatus = message.qcStatus ?? 'done'
                       return (
                         <tr key={message.id} data-row-lsh={message.lsh}>
                           <td>
@@ -4090,10 +4132,15 @@ function QcQueuePage({
                           <td>{record?.dept ?? '-'}</td>
                           <td>{message.doctorName}</td>
                           <td>第 {message.roundNo} 轮</td>
+                          <td>{message.qcScore ?? '-'}</td>
+                          <td>{message.qcHighCount ?? '-'}</td>
                           <td>{countMarkedIssues(message)}</td>
                           <td><StatusTag value={roundStatusLabel(message.status)} /></td>
                           {rectifySub === 'review' ? (
                             <>
+                              <td>
+                                <StatusTag value={roundQcStatusLabel(roundQcStatus)} />
+                              </td>
                               <td>{message.doctorSubmitTime ?? '-'}</td>
                               <td>{message.doctorNote ?? '-'}</td>
                             </>
@@ -4118,9 +4165,17 @@ function QcQueuePage({
                               <button
                                 className="btn sm primary"
                                 type="button"
-                                disabled={!canOperate}
+                                disabled={
+                                  !canOperate || roundQcStatus !== 'done'
+                                }
                                 title={
-                                  !canOperate ? '当前角色仅可查看' : undefined
+                                  !canOperate
+                                    ? '当前角色仅可查看'
+                                    : roundQcStatus === 'failed'
+                                      ? '智能质控失败，请重试后再复核'
+                                      : roundQcStatus !== 'done'
+                                        ? '智能质控进行中，完成后可复核'
+                                        : undefined
                                 }
                                 onClick={() =>
                                   openRecord(message.lsh, 'review', {
@@ -4131,19 +4186,7 @@ function QcQueuePage({
                                 复核
                               </button>
                             )}
-                            {record &&
-                            (record.qcStatus === 'queued' ||
-                              record.qcStatus === 'running') ? (
-                              <button
-                                className="btn sm action-cancel-btn"
-                                type="button"
-                                disabled={!canOperate}
-                                onClick={() => setCancelQcTarget(record)}
-                              >
-                                <XCircle size={12} />
-                                取消质控
-                              </button>
-                            ) : record?.qcStatus === 'failed' ? (
+                            {roundQcStatus === 'failed' && record ? (
                               <button
                                 className="btn sm warning"
                                 type="button"
@@ -4779,27 +4822,44 @@ export function QcRecordPage() {
     !round &&
     (['rectification', 'review'].includes(context) || qcCompletedHere)
   const recordLocked = patient?.archiveStatus === 'archived'
+  const roundQcStatus = round?.qcStatus ?? 'done'
+  const roundQcScanning =
+    roundQcStatus === 'queued' || roundQcStatus === 'running'
+  const roundQcFailed = roundQcStatus === 'failed'
   const qcScanning =
-    patient?.qcStatus === 'running' || patient?.qcStatus === 'queued'
-  const reviewDecisionBlocked = Boolean(patient && patient.qcStatus !== 'done')
+    patient?.qcStatus === 'running' ||
+    patient?.qcStatus === 'queued' ||
+    roundQcScanning
+  const reviewDecisionBlocked = Boolean(
+    patient &&
+      (patient.qcStatus !== 'done' ||
+        (round?.status === '已整改待复核' && roundQcStatus !== 'done')),
+  )
   const reviewDecisionBlockedReason = !patient
     ? undefined
-    : qcScanning
-      ? '智能质控进行中，完成后可复核'
-      : patient.qcStatus === 'failed'
+    : round?.status === '已整改待复核' && roundQcStatus !== 'done'
+      ? roundQcFailed
         ? '智能质控失败，请重试后再复核'
-        : patient.qcStatus === 'cancelled'
-          ? '智能质控已取消，请重新发起后再复核'
-          : undefined
+        : '智能质控进行中，完成后可复核'
+      : qcScanning
+        ? '智能质控进行中，完成后可复核'
+        : patient.qcStatus === 'failed'
+          ? '智能质控失败，请重试后再复核'
+          : patient.qcStatus === 'cancelled'
+            ? '智能质控已取消，请重新发起后再复核'
+            : undefined
   const canRunManagementQc = Boolean(
     patient &&
       canOperate &&
       !qcSubmitting &&
+      !roundQcScanning &&
       canRerunManagementQc(patient, round),
   )
   const qcLockedReason = recordLocked
     ? '病历已归档'
-    : patient?.qcStatus === 'queued' || patient?.qcStatus === 'running'
+    : patient?.qcStatus === 'queued' ||
+        patient?.qcStatus === 'running' ||
+        roundQcScanning
       ? '智能质控运行中'
       : round?.status === '待整改'
         ? '医生整改中，暂不可发起智能质控'
@@ -4818,10 +4878,11 @@ export function QcRecordPage() {
         : 'readonly'
   const roundIssues = (() => {
     if (!round) return [...issues]
-    const scoped = round.issueIds?.length
-      ? issues.filter((issue) => round.issueIds?.includes(issue.id))
+    const roundIssueIds = round.qcIssueIds ?? round.issueIds
+    const scoped = roundIssueIds
+      ? issues.filter((issue) => roundIssueIds.includes(issue.id))
       : issues
-    return [...(scoped.length > 0 ? scoped : issues)].sort(
+    return [...scoped].sort(
       (a, b) =>
         Number(b.severity === 'high') - Number(a.severity === 'high'),
     )
@@ -4836,6 +4897,13 @@ export function QcRecordPage() {
   const selectedDoc = documents.find((doc) => doc.id === selectedDocId)
   const highCount = roundIssues.filter((issue) => issue.severity === 'high').length
   const reviewCount = roundIssues.filter((issue) => issue.severity === 'review').length
+  const displayedScore = round
+    ? roundQcStatus === 'done'
+      ? round.qcScore ?? '-'
+      : '-'
+    : patient?.qcStatus === 'done'
+      ? patient.score ?? '-'
+      : '-'
   const canEditNote = actionMode !== 'readonly'
   const canMark = actionMode !== 'readonly'
 
@@ -5022,11 +5090,7 @@ export function QcRecordPage() {
                 <span>需复核</span>
               </div>
               <div className="quality-metric green">
-                <strong>
-                  {patient.qcStatus === 'done'
-                    ? patient.score ?? '-'
-                    : '-'}
-                </strong>
+                <strong>{displayedScore}</strong>
                 <span>质控得分</span>
               </div>
             </div>

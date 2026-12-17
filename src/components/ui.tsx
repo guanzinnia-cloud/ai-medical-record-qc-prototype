@@ -114,6 +114,7 @@ export function StatusTag({ value }: { value: string }) {
     if (value === '已整改待复核') return 'blue'
     if (value === '已退回') return 'red'
     if (value.startsWith('已取消')) return 'gray'
+    if (['排队中', '质控中'].includes(value)) return 'gray'
     if (value.startsWith('待复核') || value.startsWith('待整改')) return 'orange'
     if (value.startsWith('已归档')) return 'green'
     if (value.startsWith('已提交')) return 'blue'
@@ -126,7 +127,7 @@ export function StatusTag({ value }: { value: string }) {
       return 'red'
     }
     if (
-      ['需复核', '待处理', '整改中', '运行中', '排队中', '质控中', '部分失败'].includes(
+      ['需复核', '待处理', '整改中', '运行中', '部分失败'].includes(
         value,
       )
     ) {

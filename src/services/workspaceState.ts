@@ -93,8 +93,8 @@ export function qcQueuePath(
   options?: { sub?: 'pending' | 'review'; focusLsh?: string; view?: 'issues' },
 ): string {
   const params = new URLSearchParams({ tab: queue })
-  if (queue === 'rectify') {
-    params.set('sub', options?.sub ?? 'review')
+  if (queue === 'rectify' && options?.sub) {
+    params.set('sub', options.sub)
   }
   if (queue === 'archiveReady' && options?.view === 'issues') {
     params.set('view', 'issues')

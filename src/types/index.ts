@@ -367,6 +367,11 @@ export interface RectificationMessage {
   doctorSubmitTime?: string
   doctorNote?: string
   markedIssueIds?: string[]
+  qcStatus?: 'queued' | 'running' | 'done' | 'failed'
+  qcScore?: number
+  qcHighCount?: number
+  qcTaskId?: string
+  qcIssueIds?: string[]
   closedAt?: string
   issueStates?: Record<
     string,

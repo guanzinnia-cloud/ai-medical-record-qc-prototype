@@ -750,7 +750,7 @@ function applyMessageOverrides(messages: RectificationMessage[]): RectificationM
       Boolean(message.id && !knownIds.has(message.id) && message.roundId && message.lsh),
     )
     .map(normalizeRectificationMessage)
-  return [...merged, ...added]
+  return [...merged, ...added].map(withLegacyRoundQcSnapshot)
 }
 
 function normalizeRectificationMessage(
@@ -774,6 +774,23 @@ function writeMessageOverride(id: string, patch: Partial<RectificationMessage>) 
   current[id] = { ...current[id], ...patch }
   localStorage.setItem(MESSAGE_OVERRIDE_KEY, JSON.stringify(current))
   window.dispatchEvent(new CustomEvent('qc:messages-changed'))
+}
+
+function writeRoundQcState(
+  roundId: string | undefined,
+  patch: Partial<
+    Pick<
+      RectificationMessage,
+      'qcStatus' | 'qcScore' | 'qcHighCount' | 'qcTaskId' | 'qcIssueIds'
+    >
+  >,
+) {
+  if (!roundId) return
+  const round = applyMessageOverrides(rectificationMessages).find(
+    (item) => item.roundId === roundId,
+  )
+  if (!round) return
+  writeMessageOverride(round.id, patch)
 }
 
 function notifyMessagesChanged() {
@@ -801,6 +818,10 @@ function createRound(
     markedIssueIds: string[]
     sourceRoundId?: string
     feedbackTime?: string
+    qcStatus?: RectificationMessage['qcStatus']
+    qcScore?: number
+    qcHighCount?: number
+    qcIssueIds?: string[]
   },
   existing: RectificationMessage[],
 ): RectificationMessage {
@@ -821,6 +842,10 @@ function createRound(
     sourceRoundId: source.sourceRoundId,
     issueIds: source.issueIds,
     markedIssueIds: source.markedIssueIds,
+    qcStatus: source.qcStatus,
+    qcScore: source.qcScore,
+    qcHighCount: source.qcHighCount,
+    qcIssueIds: source.qcIssueIds,
   }
 }
 
@@ -1195,16 +1220,50 @@ function loadManagementIssuesForPatient(
   return restored
 }
 
+function withLegacyRoundQcSnapshot(
+  message: RectificationMessage,
+): RectificationMessage {
+  if (message.qcStatus) return message
+  const patient = patientVisits.find((item) => item.lsh === message.lsh)
+  if (!patient) return message
+  const current = applyPatientOverride(patient)
+  const issueIdSet = new Set(message.issueIds ?? [])
+  const knownById = new Map(
+    [...qcIssues, ...readCreatedIssues()].map((issue) => [issue.id, issue]),
+  )
+  let issues = Array.from(issueIdSet)
+    .map((issueId) => knownById.get(issueId))
+    .filter((issue): issue is QcIssue => Boolean(issue))
+  if (issues.length === 0) {
+    issues = loadManagementIssuesForPatient(message.lsh, current)
+  }
+  const currentRules = readRuleCatalog()
+  const decorated = decorateIssueDeductions(
+    cloneIssues(issues),
+    currentRules,
+    true,
+  )
+  return {
+    ...message,
+    qcStatus: 'done',
+    qcScore: calculateQcScore(decorated, currentRules),
+    qcHighCount: decorated.filter((issue) => issue.severity === 'high').length,
+    qcIssueIds: issues.map((issue) => issue.id),
+  }
+}
+
 function beginQcTask(
   lsh: string,
   triggerType: 'doctor' | 'realtime_batch',
+  options?: { roundId?: string; session?: AuthSession },
 ): {
   task: QcTask
   completion: Promise<QcRunResult>
 } {
-  const session = requireSession()
+  const session = options?.session ?? requireSession()
   const scenario = readScenario()
   const isManagementTask = triggerType === 'realtime_batch'
+  const roundId = options?.roundId
   const patient = patientVisits.find((item) => item.lsh === lsh)
   if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
   const current = isManagementTask
@@ -1241,6 +1300,11 @@ function beginQcTask(
         : '该病历正在整改/复核中，不能发起质控',
     )
   }
+  const targetRoundId =
+    roundId ??
+    (isManagementTask && latestRound?.status === '已整改待复核'
+      ? latestRound.roundId
+      : undefined)
 
   const triggerTime = formatDateTime()
   const task: QcTask = {
@@ -1255,9 +1319,17 @@ function beginQcTask(
     triggerTime,
     highCount: 0,
     issueCount: 0,
+    roundId: targetRoundId,
     recordVersion: current.submissionVersion ?? 1,
   }
   writeCreatedTask(task)
+  writeRoundQcState(targetRoundId, {
+    qcStatus: 'queued',
+    qcScore: undefined,
+    qcHighCount: undefined,
+    qcIssueIds: undefined,
+    qcTaskId: task.id,
+  })
   if (isManagementTask) {
     writePatientOverride(lsh, { qcStatus: 'queued' })
   } else {
@@ -1283,10 +1355,30 @@ function beginQcTask(
     window.setTimeout(() => {
       const runningTask = applyTaskOverrides(qcTasks).find((item) => item.id === task.id)
       if (!runningTask || runningTask.status === 'cancelled') {
+        writeTaskOverride(task.id, {
+          status: 'failed',
+          cancelReason: '质控任务已停止',
+          failureReasonCode: 'other',
+        })
+        if (isManagementTask) {
+          writePatientOverride(lsh, { qcStatus: 'failed' })
+        }
+        writeRoundQcState(targetRoundId, {
+          qcStatus: 'failed',
+          qcScore: undefined,
+          qcHighCount: undefined,
+          qcIssueIds: undefined,
+        })
+        invalidateRecordContext(lsh)
+        notifyQcDataChanged()
         reject(new ApiError('STATE_INVALID', '质控任务已取消'))
         return
       }
       writeTaskOverride(task.id, { status: 'running' })
+      writeRoundQcState(targetRoundId, {
+        qcStatus: 'running',
+        qcTaskId: task.id,
+      })
       if (isManagementTask) {
         writePatientOverride(lsh, { qcStatus: 'running' })
       } else {
@@ -1299,6 +1391,7 @@ function beginQcTask(
           savedAt: formatDateTime(),
         })
       }
+        invalidateRecordContext(lsh)
       notifyQcDataChanged()
 
       window.setTimeout(() => {
@@ -1313,6 +1406,31 @@ function beginQcTask(
           (isManagementTask && latestPatient.submitStatus !== 'submitted') ||
           (latestPatient.submissionVersion ?? 1) !== task.recordVersion
         ) {
+          const reason =
+            latestPatient.archiveStatus === 'archived'
+              ? '病历已归档，本次质控已停止'
+              : latestPatient.submissionVersion !== task.recordVersion
+                ? '病历版本已变化，本次质控结果已丢弃'
+                : '病历当前不可质控'
+          writeTaskOverride(task.id, {
+            status: 'failed',
+            cancelReason: reason,
+            failureReasonCode:
+              latestPatient.submissionVersion !== task.recordVersion
+                ? 'version_changed'
+                : 'other',
+          })
+          if (isManagementTask) {
+            writePatientOverride(lsh, { qcStatus: 'failed' })
+          }
+          writeRoundQcState(targetRoundId, {
+            qcStatus: 'failed',
+            qcScore: undefined,
+            qcHighCount: undefined,
+            qcIssueIds: undefined,
+          })
+          invalidateRecordContext(lsh)
+          notifyQcDataChanged()
           reject(new ApiError('STATE_INVALID', '病历版本已变化，本次质控结果已丢弃'))
           return
         }
@@ -1365,6 +1483,13 @@ function beginQcTask(
           highCount: result.high,
           issueCount: result.issues.length,
         })
+        writeRoundQcState(targetRoundId, {
+          qcStatus: 'done',
+          qcScore: result.score,
+          qcHighCount: result.high,
+          qcIssueIds: result.issues.map((issue) => issue.id),
+          qcTaskId: task.id,
+        })
         invalidateRecordContext(lsh)
         appendAudit('完成智能质控', lsh, session.user.name, session.user.roleName)
         notifyQcDataChanged()
@@ -1388,6 +1513,10 @@ function resumeQcTask(
     )
     if (!runningTask || runningTask.status !== 'queued') return
     writeTaskOverride(task.id, { status: 'running' })
+    writeRoundQcState(task.roundId, {
+      qcStatus: 'running',
+      qcTaskId: task.id,
+    })
     if (isManagementTask) {
       writePatientOverride(task.lsh, { qcStatus: 'running' })
     } else {
@@ -1433,6 +1562,12 @@ function resumeQcTask(
             latest.submissionVersion !== task.recordVersion
               ? 'version_changed'
               : 'other',
+        })
+        writeRoundQcState(task.roundId, {
+          qcStatus: 'failed',
+          qcScore: undefined,
+          qcHighCount: undefined,
+          qcIssueIds: undefined,
         })
         if (isManagementTask) {
           writePatientOverride(task.lsh, { qcStatus: 'failed' })
@@ -1491,6 +1626,13 @@ function resumeQcTask(
         highCount: result.high,
         issueCount: result.issues.length,
         cancelReason: undefined,
+      })
+      writeRoundQcState(task.roundId, {
+        qcStatus: 'done',
+        qcScore: result.score,
+        qcHighCount: result.high,
+        qcIssueIds: result.issues.map((issue) => issue.id),
+        qcTaskId: task.id,
       })
       invalidateRecordContext(task.lsh)
       appendAudit(
@@ -2041,6 +2183,13 @@ export const dataService = {
           failureReasonCode: undefined,
           cancelledAt: undefined,
         }
+        writeRoundQcState(task.roundId, {
+          qcStatus: 'queued',
+          qcScore: undefined,
+          qcHighCount: undefined,
+          qcIssueIds: undefined,
+          qcTaskId: task.id,
+        })
         if (isDoctorTask) {
           writeDoctorQcResult({
             ...getDoctorQcResult(patient),
@@ -2071,6 +2220,12 @@ export const dataService = {
         } else if (patient) {
           writePatientOverride(task.lsh, { qcStatus: 'cancelled' })
         }
+        writeRoundQcState(task.roundId, {
+          qcStatus: 'failed',
+          qcScore: undefined,
+          qcHighCount: undefined,
+          qcIssueIds: undefined,
+        })
       }
       writeTaskOverride(taskId, patch)
       invalidateRecordContext(task.lsh)
@@ -2201,6 +2356,10 @@ export const dataService = {
           note: note.trim(),
           issueIds,
           markedIssueIds: validMarkedIssueIds,
+          qcStatus: 'done',
+          qcScore: patient.score,
+          qcHighCount: patient.highCount,
+          qcIssueIds: issueIds,
         },
         messages,
       )
@@ -2252,10 +2411,33 @@ export const dataService = {
         ),
       }
       writeMessageOverride(message.id, patch)
+      let latest: RectificationMessage = { ...message, ...patch }
+      try {
+        const { completion } = beginQcTask(message.lsh, 'realtime_batch', {
+          roundId: message.roundId,
+          session,
+        })
+        completion.catch(() => undefined)
+        latest =
+          applyMessageOverrides(rectificationMessages).find(
+            (item) => item.id === message.id,
+          ) ?? latest
+      } catch {
+        writeRoundQcState(message.roundId, {
+          qcStatus: 'failed',
+          qcScore: undefined,
+          qcHighCount: undefined,
+          qcIssueIds: undefined,
+        })
+        latest =
+          applyMessageOverrides(rectificationMessages).find(
+            (item) => item.id === message.id,
+          ) ?? latest
+      }
       invalidateRecordContext(message.lsh)
       appendAudit('提交整改', message.roundId, session.user.name, session.user.roleName)
       notifyQcDataChanged()
-      return { ...message, ...patch }
+      return latest
     })
   },
 
@@ -2273,6 +2455,9 @@ export const dataService = {
       if (!message) throw new ApiError('NOT_FOUND', '整改消息不存在')
       if (message.status !== '已整改待复核') {
         throw new ApiError('STATE_INVALID', '当前整改轮次不可复核')
+      }
+      if ((message.qcStatus ?? 'done') !== 'done') {
+        throw new ApiError('STATE_INVALID', '本轮质控尚未完成，不能复核')
       }
       const reviewedAt = nowText()
       const patch = {
@@ -2295,9 +2480,10 @@ export const dataService = {
         const latestIssues = current
           ? loadManagementIssuesForPatient(message.lsh, current)
           : []
-        const latestIssueIds = latestIssues.map((issue) => issue.id)
+        const latestIssueIds = message.qcIssueIds ?? latestIssues.map((issue) => issue.id)
         const issueIds =
-          latestIssueIds.length > 0 ? latestIssueIds : message.issueIds ?? []
+          message.qcIssueIds ??
+          (latestIssueIds.length > 0 ? latestIssueIds : message.issueIds ?? [])
         const validIssueIds = new Set(issueIds)
         const nextMarkedIssueIds = Array.from(
           new Set(
@@ -2320,6 +2506,12 @@ export const dataService = {
             markedIssueIds: nextMarkedIssueIds,
             sourceRoundId: message.roundId,
             feedbackTime: reviewedAt,
+            qcStatus: 'done',
+            qcScore: message.qcScore ?? current?.score,
+            qcHighCount:
+              message.qcHighCount ??
+              latestIssues.filter((issue) => issue.severity === 'high').length,
+            qcIssueIds: issueIds,
           },
           messages,
         )
