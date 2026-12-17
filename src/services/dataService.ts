@@ -63,6 +63,7 @@ import { authService } from './authService'
 import { formatDateTime } from './dateTime'
 import { ensureIssueTargetMetadata } from './issueTargets'
 import { inferRuleModifyMode } from './ruleModifyMode'
+import { inferRuleSeverity } from './ruleSeverity'
 import { matchRule } from './ruleMatching'
 import {
   calculateQcScore,
@@ -134,11 +135,371 @@ function writeHisDocumentVersion(lsh: string, docId: string, version: number) {
   localStorage.setItem(HIS_DOCUMENT_VERSIONS_KEY, JSON.stringify(current))
 }
 
+const HIS_DOCUMENT_CONTENT_KEY = 'qc_mock_his_document_content_v1'
+const DOCTOR_QC_FINGERPRINT_KEY = 'qc_mock_doctor_qc_fingerprints_v1'
+const PATIENT_LEASE_KEY = 'qc_mock_patient_leases_v1'
+const DOCTOR_SAVED_SNAPSHOT_KEY = 'qc_mock_document_saved_v1'
+const DOCTOR_DRAFT_SNAPSHOT_KEY = 'qc_mock_server_document_draft_v1'
+const DOCTOR_LOCAL_BACKUP_KEY = 'qc_mock_document_local_backup_v1'
+const DOCTOR_SAVE_META_KEY = 'qc_mock_document_save_meta_v1'
+
+type StoredDocumentValues = Record<string, Record<string, string>>
+
+interface StoredDocumentSaveMeta {
+  mode: 'draft' | 'saved'
+  savedAt: string
+  hisSyncedAt?: string
+  hisSyncFailed?: boolean
+  hisVersion?: number
+  hisVersions?: Record<string, number>
+}
+
+interface DoctorDraftSyncResult {
+  synced: boolean
+  changed: boolean
+  conflict?: boolean
+  syncedAt?: string
+  hisVersions: Record<string, number>
+}
+
+interface PatientLeaseSnapshot {
+  ownerId: string
+  userId: string
+  userName: string
+  roleName: string
+  acquiredAt: number
+  expiresAt: number
+}
+
+function readStoredJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw == null ? fallback : (JSON.parse(raw) as T)
+  } catch {
+    return fallback
+  }
+}
+
+function readHisDocumentContent(): Record<string, StoredDocumentValues> {
+  return readStoredJson(HIS_DOCUMENT_CONTENT_KEY, {})
+}
+
+function writeHisDocumentContent(lsh: string, snapshot: StoredDocumentValues) {
+  const current = readHisDocumentContent()
+  current[lsh] = snapshot
+  localStorage.setItem(HIS_DOCUMENT_CONTENT_KEY, JSON.stringify(current))
+}
+
+function readDoctorPendingSnapshot(lsh: string): StoredDocumentValues | undefined {
+  const backup = readStoredJson<Record<string, StoredDocumentValues>>(
+    DOCTOR_LOCAL_BACKUP_KEY,
+    {},
+  )[lsh]
+  if (backup) return backup
+  const draft = readStoredJson<Record<string, StoredDocumentValues>>(
+    DOCTOR_DRAFT_SNAPSHOT_KEY,
+    {},
+  )[lsh]
+  if (draft) return draft
+  const meta = readStoredJson<Record<string, StoredDocumentSaveMeta>>(
+    DOCTOR_SAVE_META_KEY,
+    {},
+  )[lsh]
+  if (!meta?.hisSyncFailed && meta?.hisSyncedAt) return undefined
+  return readStoredJson<Record<string, StoredDocumentValues>>(
+    DOCTOR_SAVED_SNAPSHOT_KEY,
+    {},
+  )[lsh]
+}
+
+function snapshotDocuments(documents: DocumentNode[]): StoredDocumentValues {
+  return Object.fromEntries(
+    documents.map((document) => [
+      document.id,
+      Object.fromEntries(
+        document.fields.map((field) => [field.key, field.value]),
+      ),
+    ]),
+  )
+}
+
+function applyStoredDocumentSnapshot(
+  documents: DocumentNode[],
+  snapshot?: StoredDocumentValues,
+): DocumentNode[] {
+  if (!snapshot) return documents
+  return documents.map((document) => {
+    const values = snapshot[document.id]
+    if (!values) return document
+    return {
+      ...document,
+      fields: document.fields.map((field) =>
+        field.key in values ? { ...field, value: values[field.key] } : field,
+      ),
+    }
+  })
+}
+
+function normalizeDocumentFieldValue(value: string) {
+  return value.trim().replace(/\s+/g, ' ')
+}
+
+function documentContentSignature(documents: DocumentNode[]) {
+  return documents
+    .map((document) => ({
+      id: document.id,
+      name: document.name,
+      category: document.category,
+      module: document.module,
+      contextKind: document.contextKind,
+      fields: document.fields
+        .map((field) => [
+          field.key,
+          normalizeDocumentFieldValue(field.value),
+        ])
+        .sort(([left], [right]) => String(left).localeCompare(String(right))),
+    }))
+    .sort((left, right) => left.id.localeCompare(right.id))
+}
+
+function hashDocumentSignature(signature: unknown) {
+  const value = JSON.stringify(signature)
+  let first = 0x811c9dc5
+  let second = 0x9e3779b9
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    first = Math.imul(first ^ code, 0x01000193)
+    second = Math.imul(second ^ code, 0x85ebca6b)
+    second ^= second >>> 13
+  }
+  return `${(first >>> 0).toString(16).padStart(8, '0')}${(
+    second >>> 0
+  )
+    .toString(16)
+    .padStart(8, '0')}`
+}
+
+function documentContentFingerprint(documents: DocumentNode[]) {
+  return hashDocumentSignature(documentContentSignature(documents))
+}
+
+function getHisDocumentsForPatient(patient: PatientVisit) {
+  const base = getDocumentNodes(
+    patient.lsh,
+    patient.historyAvailable,
+    patient.visitType,
+  )
+  return applyStoredDocumentSnapshot(
+    base,
+    readHisDocumentContent()[patient.lsh],
+  )
+}
+
+function readDoctorQcFingerprints(): Record<string, string> {
+  return readStoredJson(DOCTOR_QC_FINGERPRINT_KEY, {})
+}
+
+function rememberDoctorQcFingerprint(lsh: string, fingerprint: string) {
+  const current = readDoctorQcFingerprints()
+  current[lsh] = fingerprint
+  localStorage.setItem(DOCTOR_QC_FINGERPRINT_KEY, JSON.stringify(current))
+}
+
+function updateStoredDocumentSnapshot(
+  lsh: string,
+  snapshot: StoredDocumentValues,
+  meta: StoredDocumentSaveMeta,
+) {
+  const saved = readStoredJson<Record<string, StoredDocumentValues>>(
+    DOCTOR_SAVED_SNAPSHOT_KEY,
+    {},
+  )
+  saved[lsh] = snapshot
+  localStorage.setItem(DOCTOR_SAVED_SNAPSHOT_KEY, JSON.stringify(saved))
+  const drafts = readStoredJson<Record<string, StoredDocumentValues>>(
+    DOCTOR_DRAFT_SNAPSHOT_KEY,
+    {},
+  )
+  delete drafts[lsh]
+  localStorage.setItem(DOCTOR_DRAFT_SNAPSHOT_KEY, JSON.stringify(drafts))
+  const backups = readStoredJson<Record<string, StoredDocumentValues>>(
+    DOCTOR_LOCAL_BACKUP_KEY,
+    {},
+  )
+  delete backups[lsh]
+  localStorage.setItem(DOCTOR_LOCAL_BACKUP_KEY, JSON.stringify(backups))
+  const metas = readStoredJson<Record<string, StoredDocumentSaveMeta>>(
+    DOCTOR_SAVE_META_KEY,
+    {},
+  )
+  metas[lsh] = meta
+  localStorage.setItem(DOCTOR_SAVE_META_KEY, JSON.stringify(metas))
+}
+
+function syncDoctorLocalDraftToHis(
+  lsh: string,
+  session: AuthSession,
+  explicitSnapshot?: StoredDocumentValues,
+): DoctorDraftSyncResult {
+  const patient = patientVisits.find((item) => item.lsh === lsh)
+  if (!patient) throw new ApiError('NOT_FOUND', '病历不存在或未同步')
+  const currentPatient = applyDoctorPatientProjection(patient)
+  assertPatientScope(session, currentPatient)
+  if (currentPatient.archiveStatus === 'archived') {
+    throw new ApiError('ARCHIVED', '病历已归档，不能同步 HIS')
+  }
+  const hisDocuments = getHisDocumentsForPatient(patient)
+  const hisVersions = Object.fromEntries(
+    hisDocuments.map((document) => [
+      document.id,
+      getHisDocumentVersion(lsh, document.id),
+    ]),
+  )
+  const snapshot = explicitSnapshot ?? readDoctorPendingSnapshot(lsh)
+  if (!snapshot) {
+    return { synced: true, changed: false, hisVersions }
+  }
+  const localDocuments = applyStoredDocumentSnapshot(hisDocuments, snapshot)
+  if (
+    documentContentFingerprint(localDocuments) ===
+    documentContentFingerprint(hisDocuments)
+  ) {
+    const syncedAt = formatDateTime()
+    updateStoredDocumentSnapshot(lsh, snapshot, {
+      mode: 'saved',
+      savedAt: syncedAt,
+      hisSyncedAt: syncedAt,
+      hisVersions,
+    })
+    return { synced: true, changed: false, syncedAt, hisVersions }
+  }
+
+  const meta = readStoredJson<Record<string, StoredDocumentSaveMeta>>(
+    DOCTOR_SAVE_META_KEY,
+    {},
+  )[lsh]
+  const storedHisVersion = meta?.hisVersion
+  const baseVersions: Record<string, number> =
+    meta?.hisVersions ??
+    (storedHisVersion != null
+      ? Object.fromEntries(
+          hisDocuments.map((document) => [document.id, storedHisVersion]),
+        )
+      : {})
+  const conflict = Object.entries(baseVersions).some(
+    ([docId, baseVersion]) =>
+      getHisDocumentVersion(lsh, docId) > baseVersion,
+  )
+  if (conflict) {
+    appendAudit(
+      'HIS 文书版本冲突',
+      lsh,
+      session.user.name,
+      session.user.roleName,
+    )
+    return {
+      synced: false,
+      changed: true,
+      conflict: true,
+      hisVersions,
+    }
+  }
+
+  const nextVersions = { ...hisVersions }
+  localDocuments.forEach((document) => {
+    const currentVersion = hisVersions[document.id] ?? 1
+    const baseFields = hisDocuments.find((item) => item.id === document.id)
+    if (
+      baseFields &&
+      documentContentFingerprint([baseFields]) ===
+        documentContentFingerprint([document])
+    ) {
+      return
+    }
+    const nextVersion = currentVersion + 1
+    writeHisDocumentVersion(lsh, document.id, nextVersion)
+    nextVersions[document.id] = nextVersion
+  })
+  writeHisDocumentContent(lsh, snapshot)
+  const syncedAt = formatDateTime()
+  updateStoredDocumentSnapshot(lsh, snapshot, {
+    mode: 'saved',
+    savedAt: syncedAt,
+    hisSyncedAt: syncedAt,
+    hisVersions: nextVersions,
+  })
+  invalidateRecordContext(lsh)
+  appendAudit(
+    '同步文书内容至 HIS',
+    `${lsh}（批量同步 ${Object.keys(snapshot).length} 份文书）`,
+    session.user.name,
+    session.user.roleName,
+  )
+  return { synced: true, changed: true, syncedAt, hisVersions: nextVersions }
+}
+
+function readPatientLeases(): Record<string, PatientLeaseSnapshot> {
+  return readStoredJson(PATIENT_LEASE_KEY, {})
+}
+
+function writePatientLeases(leases: Record<string, PatientLeaseSnapshot>) {
+  localStorage.setItem(PATIENT_LEASE_KEY, JSON.stringify(leases))
+}
+
+export function tryAcquirePatientLease(
+  lsh: string,
+  session: AuthSession,
+  ownerId: string,
+): { acquired: boolean; holder?: PatientLeaseSnapshot } {
+  const leases = readPatientLeases()
+  const now = Date.now()
+  const existing = leases[lsh]
+  if (
+    existing &&
+    existing.ownerId !== ownerId &&
+    existing.expiresAt > now
+  ) {
+    return { acquired: false, holder: existing }
+  }
+  const lease: PatientLeaseSnapshot = {
+    ownerId,
+    userId: session.user.id,
+    userName: session.user.name,
+    roleName: session.user.roleName,
+    acquiredAt: existing?.ownerId === ownerId ? existing.acquiredAt : now,
+    expiresAt: now + 30_000,
+  }
+  leases[lsh] = lease
+  writePatientLeases(leases)
+  return { acquired: true, holder: lease }
+}
+
+export function renewPatientLease(lsh: string, ownerId: string) {
+  const leases = readPatientLeases()
+  const existing = leases[lsh]
+  if (!existing || existing.ownerId !== ownerId) return false
+  leases[lsh] = { ...existing, expiresAt: Date.now() + 30_000 }
+  writePatientLeases(leases)
+  return true
+}
+
+export function releasePatientLease(lsh: string, ownerId: string) {
+  const leases = readPatientLeases()
+  if (leases[lsh]?.ownerId !== ownerId) return
+  delete leases[lsh]
+  writePatientLeases(leases)
+}
+
 function normalizeRuleModifyMode(rule: QcRule): QcRule {
   const baseRule = rules.find((item) => item.id === rule.id)
   return {
     ...rule,
     modifyMode: rule.modifyMode ?? baseRule?.modifyMode ?? 'suggest',
+    severity:
+      rule.severity ??
+      baseRule?.severity ??
+      inferRuleSeverity(rule.dimension) ??
+      'review',
   }
 }
 
@@ -182,6 +543,9 @@ function formatRuleScore(
 function validateRuleInput(input: CreateRuleInput, allowUnset = false) {
   if (!input.ruleContent.trim()) {
     throw new ApiError('VALIDATION', '请填写规则内容')
+  }
+  if (input.severity !== 'high' && input.severity !== 'review') {
+    throw new ApiError('VALIDATION', '请选择规则等级')
   }
   if (!input.module.trim()) throw new ApiError('VALIDATION', '请选择所属模块')
   if (!input.recordType.trim()) {
@@ -757,10 +1121,17 @@ function normalizeRectificationMessage(
   message: RectificationMessage,
 ): RectificationMessage {
   const legacyStatus = (message as { status: string }).status
-  if (legacyStatus === '审核通过') {
-    return { ...message, status: '复核通过', reviewResult: '复核通过' }
+  if (
+    legacyStatus === '审核通过' ||
+    legacyStatus === '复核通过' ||
+    legacyStatus === '已整改待复核'
+  ) {
+    if (legacyStatus === '已整改待复核') {
+      return { ...message, status: '已整改待确认' }
+    }
+    return { ...message, status: '确认通过', reviewResult: '确认通过' }
   }
-  if (legacyStatus === '复核退回') {
+  if (legacyStatus === '复核退回' || legacyStatus === '确认退回') {
     return { ...message, status: '已退回', reviewResult: '退回整改' }
   }
   if (message.reviewResult === '退回整改' && legacyStatus !== '已退回') {
@@ -1289,20 +1660,26 @@ function beginQcTask(
   if (
     latestRound &&
     (isManagementTask
-      ? ['待整改', '复核通过']
-      : ['待整改', '已整改待复核', '复核通过']
+      ? ['待整改', '确认通过']
+      : ['待整改', '已整改待确认', '确认通过']
     ).includes(latestRound.status)
   ) {
     throw new ApiError(
       'STATE_INVALID',
       isManagementTask
-        ? '医生待整改或复核已通过，当前不可重新质控'
-        : '该病历正在整改/复核中，不能发起质控',
+        ? '医生待整改或已确认通过，当前不可重新质控'
+        : '该病历正在整改或确认中，不能发起质控',
+    )
+  }
+  if (!isManagementTask) {
+    rememberDoctorQcFingerprint(
+      lsh,
+      documentContentFingerprint(getHisDocumentsForPatient(patient)),
     )
   }
   const targetRoundId =
     roundId ??
-    (isManagementTask && latestRound?.status === '已整改待复核'
+    (isManagementTask && latestRound?.status === '已整改待确认'
       ? latestRound.roundId
       : undefined)
 
@@ -1711,64 +2088,84 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
     (filters.dept === 'all' || patient.dept === filters.dept) &&
     (filters.doctor === 'all' || patient.doctorName === filters.doctor)
 
-  const donePatients = allPatients.filter(
-    (patient) =>
-      isManagementQcPool(patient) &&
-      matchesPatient(patient) &&
-      inOverviewRange(patient.latestQcTime, filters.from, filters.to),
+  const donePatients = Array.from(
+    new Map(
+      allPatients
+        .filter(
+          (patient) =>
+            isManagementQcPool(patient) &&
+            matchesPatient(patient) &&
+            inOverviewRange(patient.latestQcTime, filters.from, filters.to),
+        )
+        .map((patient) => [patient.lsh, patient]),
+    ).values(),
   )
-  const archived = allPatients.filter(
-    (patient) =>
-      isManagementQcPool(patient) &&
-      patient.archiveStatus === 'archived' &&
-      matchesPatient(patient) &&
-      inOverviewRange(patient.archiveTime, filters.from, filters.to),
-  ).length
-
   const patientByLsh = new Map(allPatients.map((patient) => [patient.lsh, patient]))
-  const doneLshSet = new Set(donePatients.map((patient) => patient.lsh))
-  const issueRows = (() => {
-    const seen = new Set<string>()
-    return decorateIssueList(qcIssues)
-      .filter((issue) => doneLshSet.has(issue.lsh))
-      .filter((issue) => {
-        const key = `${issue.lsh}|${issue.ruleCode}|${issue.docId}|${issue.title}`
-        if (seen.has(key)) return false
-        seen.add(key)
-        return true
+  const catalogRules = readRuleCatalog()
+  const ruleByCode = new Map(catalogRules.map((rule) => [rule.ruleCode, rule]))
+  const doneResults = donePatients.map((patient) => {
+    const current = applyPatientOverride(patient)
+    const rawIssues =
+      current.archiveStatus === 'archived'
+        ? getArchivedManagementSnapshot(patient, current).issues
+        : loadManagementIssuesForPatient(patient.lsh, current)
+    const issues = Array.from(
+      new Map(rawIssues.map((issue) => [issue.id, issue])).values(),
+    )
+    const summary = getManagementQcSummary(patient)
+    return {
+      patient,
+      issues,
+      score: summary.score ?? patient.score,
+    }
+  })
+
+  const issueRows: OverviewDashboardData['issueRows'] = []
+  doneResults.forEach(({ patient, issues }) => {
+    issues.forEach((issue) => {
+      const rule = ruleByCode.get(issue.ruleCode)
+      issueRows.push({
+        lsh: issue.lsh,
+        patientName: patient.name,
+        dept: patient.dept,
+        doctorName: patient.doctorName,
+        qcTime: patient.latestQcTime ?? '',
+        visitType: patient.visitType,
+        ruleId: issue.ruleCode || '未映射',
+        issueName: issue.title,
+        severity: issue.severity,
+        module: rule?.module ?? issue.docName ?? '病历文书',
+        recordType:
+          rule?.recordType ??
+          (patient.visitType === 'outpatient' ? '门诊病历' : '住院病历'),
       })
-      .map((issue) => {
-        const patient = patientByLsh.get(issue.lsh)
-        const rule = rules.find((item) => item.ruleCode === issue.ruleCode)
-        return {
-          lsh: issue.lsh,
-          patientName: patient?.name ?? '',
-          dept: patient?.dept ?? '',
-          doctorName: patient?.doctorName ?? '',
-          qcTime: patient?.latestQcTime ?? '',
-          visitType: patient?.visitType ?? 'inpatient',
-          ruleId: issue.ruleCode || '未映射',
-          issueName: rule?.dimension ?? issue.title,
-          module: rule?.module ?? issue.docName ?? '病历文书',
-          recordType:
-            rule?.recordType ??
-            (patient?.visitType === 'outpatient' ? '门诊病历' : '住院病历'),
-        }
-      })
-  })()
+    })
+  })
+
+  const feedbackByRule = new Map<string, number>()
+  readRuleFeedback().forEach((record) => {
+    if (!inOverviewRange(record.time, filters.from, filters.to)) return
+    feedbackByRule.set(
+      record.ruleCode,
+      (feedbackByRule.get(record.ruleCode) ?? 0) + 1,
+    )
+  })
 
   const topRuleMap = new Map<string, OverviewDashboardData['topRules'][number]>()
   issueRows.forEach((issue) => {
-    const key = `${issue.ruleId}|${issue.issueName}`
-    const current = topRuleMap.get(key)
-    if (current) current.count += 1
+    const current = topRuleMap.get(issue.ruleId)
+    if (current) {
+      current.count += 1
+    }
     else {
-      topRuleMap.set(key, {
+      topRuleMap.set(issue.ruleId, {
         ruleId: issue.ruleId,
         issueName: issue.issueName,
+        severity: issue.severity,
         module: issue.module,
         recordType: issue.recordType,
         count: 1,
+        feedbackCount: feedbackByRule.get(issue.ruleId) ?? 0,
       })
     }
   })
@@ -1780,20 +2177,11 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
   overviewDateList(filters.from, filters.to).forEach((date) => {
     bucketMap.set(overviewBucketKey(date, filters.granularity), { issues: 0, high: 0 })
   })
-  const issueSeverityByLsh = new Map<string, { total: number; high: number }>()
-  decorateIssueList(qcIssues).forEach((issue) => {
-    if (!doneLshSet.has(issue.lsh)) return
-    const current = issueSeverityByLsh.get(issue.lsh) ?? { total: 0, high: 0 }
-    current.total += 1
-    if (issue.severity === 'high') current.high += 1
-    issueSeverityByLsh.set(issue.lsh, current)
-  })
-  donePatients.forEach((patient) => {
+  doneResults.forEach(({ patient, issues }) => {
     const key = overviewBucketKey(overviewDateKey(patient.latestQcTime), filters.granularity)
     const current = bucketMap.get(key) ?? { issues: 0, high: 0 }
-    const counts = issueSeverityByLsh.get(patient.lsh)
-    current.issues += counts?.total ?? 0
-    current.high += counts?.high ?? patient.highCount
+    current.issues += issues.length
+    current.high += issues.filter((issue) => issue.severity === 'high').length
     bucketMap.set(key, current)
   })
   const trend = Array.from(bucketMap.entries())
@@ -1804,32 +2192,135 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
       high: value.high,
     }))
 
-  const rounds = applyMessageOverrides(rectificationMessages).filter((message) => {
-    if (!inOverviewRange(message.feedbackTime, filters.from, filters.to)) return false
+  const messages = applyMessageOverrides(rectificationMessages)
+  const messageMatchesPatient = (message: (typeof messages)[number]) => {
     const patient = patientByLsh.get(message.lsh)
-    return (
-      Boolean(patient && isManagementQcPool(patient)) &&
-      (filters.visitType === 'all' || patient?.visitType === filters.visitType) &&
-      (filters.dept === 'all' || patient?.dept === filters.dept) &&
-      (filters.doctor === 'all' || message.doctorName === filters.doctor)
+    return Boolean(patient && matchesPatient(patient))
+  }
+  const latestMessageByLsh = new Map<string, (typeof messages)[number]>()
+  messages
+    .slice()
+    .sort(
+      (a, b) =>
+        b.roundNo - a.roundNo || b.feedbackTime.localeCompare(a.feedbackTime),
+    )
+    .forEach((message) => {
+      if (!latestMessageByLsh.has(message.lsh)) {
+        latestMessageByLsh.set(message.lsh, message)
+      }
+    })
+  const rectifyingLsh = new Set(
+    Array.from(latestMessageByLsh.values())
+      .filter(
+        (message) =>
+          messageMatchesPatient(message) &&
+          ['待整改', '已整改待确认'].includes(message.status),
+      )
+      .map((message) => message.lsh),
+  )
+  allPatients.forEach((patient) => {
+    if (patient.archiveStatus === 'archived') rectifyingLsh.delete(patient.lsh)
+  })
+
+  const passReviewTimes = new Map<string, string>()
+  messages.forEach((message) => {
+    const passed =
+      message.status === '确认通过' ||
+      message.reviewResult === '确认通过'
+    if (!passed || !message.reviewTime) return
+    const existing = passReviewTimes.get(message.lsh)
+    if (!existing || message.reviewTime > existing) {
+      passReviewTimes.set(message.lsh, message.reviewTime)
+    }
+  })
+  allPatients.forEach((patient) => {
+    if (
+      patient.archiveStatus !== 'archived' ||
+      !patient.archiveTime ||
+      !matchesPatient(patient)
+    ) {
+      return
+    }
+    const existing = passReviewTimes.get(patient.lsh)
+    if (!existing || patient.archiveTime > existing) {
+      passReviewTimes.set(patient.lsh, patient.archiveTime)
+    }
+  })
+
+  const passedByEnd = new Set<string>()
+  passReviewTimes.forEach((time, lsh) => {
+    if (time.slice(0, 10) <= filters.to) passedByEnd.add(lsh)
+  })
+
+  const confirmedPassed = new Map<string, number | undefined>()
+  passReviewTimes.forEach((time, lsh) => {
+    const patient = patientByLsh.get(lsh)
+    if (
+      !patient ||
+      !matchesPatient(patient) ||
+      !inOverviewRange(time, filters.from, filters.to)
+    ) {
+      return
+    }
+    confirmedPassed.set(
+      lsh,
+      getManagementQcSummary(patient).score ?? patient.score,
     )
   })
-  const completedRounds = rounds.filter(
-    (message) => message.status === '复核通过' || message.reviewResult === '复核通过',
-  ).length
-  const scores = donePatients
-    .map((patient) => patient.score)
+
+  const enteredRectification = new Set(
+    messages
+      .filter(
+        (message) =>
+          messageMatchesPatient(message) &&
+          inOverviewRange(message.feedbackTime, filters.from, filters.to),
+      )
+      .map((message) => message.lsh),
+  )
+  const completedFromRectification = Array.from(enteredRectification).filter(
+    (lsh) => passedByEnd.has(lsh),
+  )
+  const confirmedLshSet = new Set(confirmedPassed.keys())
+  const interceptedConfirmed = Array.from(confirmedLshSet).filter((lsh) =>
+    messages.some(
+      (message) =>
+        message.lsh === lsh &&
+        (message.reviewResult === '退回整改' || message.status === '已退回'),
+    ),
+  )
+
+  const scores = doneResults
+    .map((result) => result.score)
     .filter((score): score is number => score != null)
+  const passedScores = Array.from(confirmedPassed.values()).filter(
+    (score): score is number => score != null,
+  )
 
   return {
     metrics: {
-      reviewed: donePatients.length,
-      high: donePatients.reduce((sum, patient) => sum + patient.highCount, 0),
+      reviewed: doneResults.length,
+      high: doneResults.reduce(
+        (sum, result) =>
+          sum + result.issues.filter((issue) => issue.severity === 'high').length,
+        0,
+      ),
       avgScore: scores.length
         ? scores.reduce((sum, score) => sum + score, 0) / scores.length
         : null,
-      rectifyRate: rounds.length ? Math.round((completedRounds / rounds.length) * 100) : null,
-      archived,
+      rectifying: rectifyingLsh.size,
+      confirmedPassed: confirmedPassed.size,
+      rectifyRate: enteredRectification.size
+        ? Math.round(
+            (completedFromRectification.length / enteredRectification.size) * 100,
+          )
+        : null,
+      interceptRate: confirmedPassed.size
+        ? Math.round((interceptedConfirmed.length / confirmedPassed.size) * 100)
+        : null,
+      passedAvgScore: passedScores.length
+        ? passedScores.reduce((sum, score) => sum + score, 0) /
+          passedScores.length
+        : null,
     },
     trend,
     topRules,
@@ -1841,6 +2332,10 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
 export const dataService = {
   patientName(lsh: string): string {
     return patientVisits.find((patient) => patient.lsh === lsh)?.name ?? ''
+  },
+
+  scheduledRunName(runId: string): string {
+    return listMergedScheduledRuns().find((run) => run.id === runId)?.runName ?? '批次详情'
   },
 
   async listPatients(): Promise<PatientVisit[]> {
@@ -1945,7 +2440,7 @@ export const dataService = {
       assertPatientScope(session, patient)
       const next = applyPatientOverride(patient)
       assertPatientScope(session, next)
-      return getDocumentNodes(lsh, next.historyAvailable, next.visitType)
+      return getHisDocumentsForPatient(patient)
     })
   },
 
@@ -2003,6 +2498,116 @@ export const dataService = {
 
   async runDoctorQc(lsh: string): Promise<QcRunResult> {
     return beginQcTask(lsh, 'doctor').completion
+  },
+
+  async syncDoctorDraftToHis(
+    lsh: string,
+    snapshot?: StoredDocumentValues,
+  ): Promise<DoctorDraftSyncResult> {
+    const session = requireSession()
+    return simulate(
+      () => syncDoctorLocalDraftToHis(lsh, session, snapshot),
+      { failMode: 'timeout' },
+    )
+  },
+
+  async autoRunDoctorQcOnEntry(): Promise<{
+    triggered: string[]
+    skipped: string[]
+    conflicts: string[]
+  }> {
+    const session = requireSession()
+    return simulate(
+      () => {
+        if (!isDoctorRole(session.user.roleCode)) {
+          return { triggered: [], skipped: [], conflicts: [] }
+        }
+        const messages = applyMessageOverrides(rectificationMessages)
+        const latestRoundByLsh = new Map<string, RectificationMessage>()
+        messages
+          .slice()
+          .sort(
+            (left, right) =>
+              right.roundNo - left.roundNo ||
+              right.feedbackTime.localeCompare(left.feedbackTime),
+          )
+          .forEach((message) => {
+            if (!latestRoundByLsh.has(message.lsh)) {
+              latestRoundByLsh.set(message.lsh, message)
+            }
+          })
+        const pendingPatients = patientVisits
+          .map(applyDoctorPatientProjection)
+          .filter(
+            (patient) =>
+              patient.doctorId === session.user.id &&
+              (!session.user.visitScope ||
+                patient.visitType === session.user.visitScope) &&
+              patient.archiveStatus !== 'archived' &&
+              patient.submitStatus === 'unsubmitted' &&
+              !latestRoundByLsh.has(patient.lsh),
+          )
+        const triggered: string[] = []
+        const skipped: string[] = []
+        const conflicts: string[] = []
+        pendingPatients.forEach((patient) => {
+          try {
+            const syncResult = syncDoctorLocalDraftToHis(
+              patient.lsh,
+              session,
+            )
+            if (!syncResult.synced) {
+              conflicts.push(patient.lsh)
+              return
+            }
+          } catch {
+            skipped.push(patient.lsh)
+            return
+          }
+          const current = applyDoctorPatientProjection(
+            patientVisits.find((item) => item.lsh === patient.lsh)!,
+          )
+          if (
+            current.qcStatus === 'queued' ||
+            current.qcStatus === 'running'
+          ) {
+            skipped.push(patient.lsh)
+            return
+          }
+          const fingerprint = documentContentFingerprint(
+            getHisDocumentsForPatient(
+              patientVisits.find((item) => item.lsh === patient.lsh)!,
+            ),
+          )
+          const previousFingerprint =
+            readDoctorQcFingerprints()[patient.lsh]
+          const changed =
+            !previousFingerprint || previousFingerprint !== fingerprint
+          if (
+            !changed &&
+            (current.qcStatus === 'done' ||
+              current.qcStatus === 'failed' ||
+              current.qcStatus === 'cancelled')
+          ) {
+            skipped.push(patient.lsh)
+            return
+          }
+          try {
+            const { completion } = beginQcTask(
+              patient.lsh,
+              'doctor',
+              { session },
+            )
+            completion.catch(() => undefined)
+            triggered.push(patient.lsh)
+          } catch {
+            skipped.push(patient.lsh)
+          }
+        })
+        return { triggered, skipped, conflicts }
+      },
+      { failMode: 'forbidden' },
+    )
   },
 
   async triggerManagementQcBatch(lshs: string[]): Promise<QcTask[]> {
@@ -2176,6 +2781,14 @@ export const dataService = {
         if ((current.submissionVersion ?? 1) !== (task.recordVersion ?? 1)) {
           throw new ApiError('STATE_INVALID', '病历版本已变化，请重新发起质控')
         }
+        if (isDoctorTask) {
+          rememberDoctorQcFingerprint(
+            task.lsh,
+            documentContentFingerprint(
+              getHisDocumentsForPatient(patient),
+            ),
+          )
+        }
         patch = {
           status: 'queued',
           cancelReason: undefined,
@@ -2286,7 +2899,7 @@ export const dataService = {
         .forEach((message) => latestByLsh.set(message.lsh, message))
       const counts = { outpatient: 0, inpatient: 0 }
       latestByLsh.forEach((message) => {
-        if (message.status !== '已整改待复核') {
+        if (message.status !== '已整改待确认') {
           return
         }
         const visitType =
@@ -2327,16 +2940,16 @@ export const dataService = {
         throw new ApiError('STATE_INVALID', '未完成质控的病历不可发起整改')
       }
       if (note.trim().length < 4) {
-        throw new ApiError('NOTE_REQUIRED', '请填写质控反馈')
+        throw new ApiError('NOTE_REQUIRED', '请填写整改意见')
       }
       const messages = applyMessageOverrides(rectificationMessages)
       const hasActiveRound = messages.some(
         (message) =>
           message.lsh === lsh &&
-          ['待整改', '已整改待复核'].includes(message.status),
+          ['待整改', '已整改待确认'].includes(message.status),
       )
       if (hasActiveRound) {
-        throw new ApiError('STATE_INVALID', '当前已有待整改或待复核轮次')
+        throw new ApiError('STATE_INVALID', '当前已有待整改或待确认轮次')
       }
       const openIssues = loadManagementIssuesForPatient(lsh, patient).filter(
         (issue) => issue.status === 'open',
@@ -2374,7 +2987,7 @@ export const dataService = {
   async submitRectification(
     messageId: string,
     status: RectificationMessage['status'],
-    doctorNote: string,
+    _doctorNote: string,
     issueActions: Array<{
       issueId: string
       action: 'fixed'
@@ -2389,17 +3002,13 @@ export const dataService = {
       if (message.status !== '待整改') {
         throw new ApiError('STATE_INVALID', '当前整改轮次不可重复提交')
       }
-      if (doctorNote.trim().length < 4) {
-        throw new ApiError('NOTE_REQUIRED', '请填写整改说明')
-      }
-      if (status !== '已整改待复核') {
-        throw new ApiError('STATE_INVALID', '当前整改轮次只能提交为已整改待复核')
+      if (status !== '已整改待确认') {
+        throw new ApiError('STATE_INVALID', '当前整改轮次只能提交为已整改待确认')
       }
       const submittedAt = nowText()
       const patch = {
         status,
         doctorSubmitTime: submittedAt,
-        doctorNote: doctorNote.trim(),
         issueStates: Object.fromEntries(
           issueActions.map((action) => [
             action.issueId,
@@ -2443,7 +3052,7 @@ export const dataService = {
 
   async reviewRectification(
     messageId: string,
-    action: '复核通过' | '退回整改',
+    action: '确认通过' | '退回整改',
     note: string,
     markedIssueIds: string[] = [],
   ): Promise<RectificationMessage> {
@@ -2453,20 +3062,23 @@ export const dataService = {
         (item) => item.id === messageId,
       )
       if (!message) throw new ApiError('NOT_FOUND', '整改消息不存在')
-      if (message.status !== '已整改待复核') {
-        throw new ApiError('STATE_INVALID', '当前整改轮次不可复核')
+      if (message.status !== '已整改待确认') {
+        throw new ApiError('STATE_INVALID', '当前整改轮次不可确认')
       }
       if ((message.qcStatus ?? 'done') !== 'done') {
-        throw new ApiError('STATE_INVALID', '本轮质控尚未完成，不能复核')
+        throw new ApiError('STATE_INVALID', '本轮质控尚未完成，不能确认')
+      }
+      if (action === '退回整改' && note.trim().length < 4) {
+        throw new ApiError('NOTE_REQUIRED', '请填写整改意见')
       }
       const reviewedAt = nowText()
       const patch = {
-        status: action === '复核通过' ? ('复核通过' as const) : ('已退回' as const),
+        status: action === '确认通过' ? ('确认通过' as const) : ('已退回' as const),
         reviewResult: action,
         reviewTime: reviewedAt,
         reviewerId: session.user.id,
         reviewer: session.user.name,
-        reviewNote: note.trim() || (action === '复核通过' ? '复核通过' : '退回整改'),
+        reviewNote: note.trim(),
         closedAt: reviewedAt,
       }
       writeMessageOverride(message.id, patch)
@@ -2500,7 +3112,7 @@ export const dataService = {
             doctorId: message.doctorId,
             doctorNo: message.doctorNo,
             doctorName: message.doctorName,
-            // 后续轮次的触发说明统一读取上一轮复核意见，不在新轮次重复写入。
+            // 后续轮次的触发说明统一读取上一轮整改意见，不在新轮次重复写入。
             note: '',
             issueIds,
             markedIssueIds: nextMarkedIssueIds,
@@ -2517,13 +3129,40 @@ export const dataService = {
         )
         writeMessageOverride(next.id, next)
       } else {
-        writePatientOverride(message.lsh, {
-          processStatus: '待处理',
-          archiveSource: 'review_passed',
-        })
+        const base = patientVisits.find((item) => item.lsh === message.lsh)
+        if (base) {
+          const current = applyPatientOverride(base)
+          const confirmedAt = reviewedAt
+          const frozenIssues = cloneIssues(
+            loadManagementIssuesForPatient(message.lsh, current),
+          )
+          writeArchivedQcSnapshot({
+            lsh: message.lsh,
+            taskId: current.qcResultTaskId ?? `confirm-${message.lsh}`,
+            recordVersion:
+              current.qcResultVersion ?? current.submissionVersion ?? 1,
+            score: current.score,
+            highCount: frozenIssues.filter(
+              (issue) => issue.severity === 'high',
+            ).length,
+            reviewCount: frozenIssues.filter(
+              (issue) => issue.severity === 'review',
+            ).length,
+            latestQcTime: current.latestQcTime,
+            archivedAt: confirmedAt,
+            issues: frozenIssues,
+          })
+          writePatientOverride(message.lsh, {
+            archiveStatus: 'archived',
+            processStatus: '已通过',
+            archiveSource: 'review_passed',
+            archiveTime: confirmedAt,
+            archiveOperator: session.user.name,
+          })
+        }
       }
       appendAudit(
-        action === '复核通过' ? '整改复核通过' : '退回整改',
+        action === '确认通过' ? '整改确认通过' : '退回整改',
         message.roundId,
         session.user.name,
         session.user.roleName,
@@ -2947,6 +3586,7 @@ export const dataService = {
         const merged: QcRule = {
           ...previous,
           dimension: ruleContent,
+          severity: input.severity,
           module: input.module,
           recordType: input.recordType,
           sourceCategory: input.sourceCategory.trim(),
@@ -3001,6 +3641,7 @@ export const dataService = {
         importedAt: formatDateTime(),
         ruleCode: nextManualRuleCode(existingRules),
         dimension: ruleContent,
+        severity: input.severity,
         module: input.module,
         recordType: input.recordType,
         businessEvent: '',
@@ -3058,6 +3699,7 @@ export const dataService = {
       const updated: QcRule = {
         ...previous,
         dimension: ruleContent,
+        severity: input.severity,
         module: input.module,
         recordType: input.recordType,
         sourceCategory: input.sourceCategory.trim(),
@@ -3149,6 +3791,12 @@ export const dataService = {
             skipped += 1
             return
           }
+          if (candidate.severity !== 'high' && candidate.severity !== 'review') {
+            throw new ApiError(
+              'VALIDATION',
+              `规则“${candidate.dimension || '未识别'}”未设置等级`,
+            )
+          }
 
           if (decision.resolution === 'merge') {
             const targetId = decision.targetRuleIds[0]
@@ -3163,6 +3811,7 @@ export const dataService = {
             const updated: QcRule = {
               ...previous,
               dimension: candidate.dimension.trim(),
+              severity: candidate.severity,
               module: candidate.module,
               recordType: candidate.recordType,
               businessEvent:
@@ -3205,12 +3854,7 @@ export const dataService = {
             })
           }
 
-          const preferredCode = candidate.ruleCode.trim()
-          const ruleCode =
-            preferredCode &&
-            !nextRules.some((rule) => rule.ruleCode === preferredCode)
-              ? preferredCode
-              : nextManualRuleCode(nextRules)
+          const ruleCode = nextManualRuleCode(nextRules)
           const nextRule: QcRule = {
             ...candidate,
             id: `rule-import-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
@@ -3514,6 +4158,7 @@ export const dataService = {
     options?: {
       baseHisVersion?: number
       idempotencyKey?: string
+      content?: Record<string, string>
     },
   ): Promise<{ syncedAt: string; hisVersion: number }> {
     const session = requireSession()
@@ -3544,6 +4189,17 @@ export const dataService = {
         }
         const nextVersion = currentVersion + 1
         writeHisDocumentVersion(lsh, docId, nextVersion)
+        if (options?.content) {
+          const hisContent = readHisDocumentContent()
+          hisContent[lsh] = {
+            ...(hisContent[lsh] ?? {}),
+            [docId]: { ...options.content },
+          }
+          localStorage.setItem(
+            HIS_DOCUMENT_CONTENT_KEY,
+            JSON.stringify(hisContent),
+          )
+        }
         invalidateRecordContext(lsh)
         appendAudit(
           '同步文书内容至 HIS',
@@ -3607,10 +4263,10 @@ export const dataService = {
       const activeRound = applyMessageOverrides(rectificationMessages).some(
         (message) =>
           message.lsh === lsh &&
-          ['待整改', '已整改待复核'].includes(message.status),
+          ['待整改', '已整改待确认'].includes(message.status),
       )
       if (activeRound) {
-        throw new ApiError('STATE_INVALID', '整改或复核中的病历不可归档')
+        throw new ApiError('STATE_INVALID', '整改或确认中的病历不可归档')
       }
       const latestRound = applyMessageOverrides(rectificationMessages)
         .filter((message) => message.lsh === lsh)
@@ -3640,17 +4296,21 @@ export const dataService = {
       })
       writePatientOverride(lsh, {
         archiveStatus: 'archived',
-        processStatus: '已归档',
+        processStatus: '已通过',
         archiveSource:
           current.archiveSource ??
-          (latestRound?.status === '复核通过' ? 'review_passed' : 'direct'),
+          (latestRound?.status === '确认通过' ? 'review_passed' : 'direct'),
         archiveTime: archivedAt,
         archiveOperator: session.user.name,
       })
       invalidateRecordContext(lsh)
-      appendAudit('电子签名并归档', lsh, session.user.name, session.user.roleName)
+      appendAudit('确认通过病历', lsh, session.user.name, session.user.roleName)
       notifyQcDataChanged()
       return projectPatientForSession(patient, session)
     })
+  },
+
+  async confirmPass(lsh: string): Promise<PatientVisit> {
+    return this.archivePatient(lsh)
   },
 }

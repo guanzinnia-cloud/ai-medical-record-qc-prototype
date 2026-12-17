@@ -1,7 +1,6 @@
 export type DoctorQueueKey =
   | 'pendingSubmit'
   | 'rectification'
-  | 'submitted'
 
 export type QcQueueKey =
   | 'pending'
@@ -22,41 +21,34 @@ const queueState = new Map<string, QueueStateSnapshot>()
 export const DOCTOR_QUEUES: DoctorQueueKey[] = [
   'pendingSubmit',
   'rectification',
-  'submitted',
 ]
 
 export const QC_QUEUES: QcQueueKey[] = [
-  'rectify',
-  'pending',
   'archiveReady',
+  'rectify',
   'archived',
+  'pending',
 ]
 
 export const doctorQueueLabels: Record<DoctorQueueKey, string> = {
   pendingSubmit: '待提交',
-  rectification: '整改与反馈',
-  submitted: '已提交',
+  rectification: '待整改',
 }
 
 export const qcQueueLabels: Record<QcQueueKey, string> = {
   pending: '质控处理',
   issues: '问题明细',
-  rectify: '整改与复核',
-  archiveReady: '待归档',
-  archived: '已归档',
+  rectify: '待整改确认',
+  archiveReady: '待通过确认',
+  archived: '已通过',
 }
 
 export function normalizeDoctorQueue(value: string | null): DoctorQueueKey {
   if (
     value === 'pendingSubmit' ||
-    value === 'rectification' ||
-    value === 'submitted' ||
-    value === 'archiveReady' ||
-    value === 'archived'
+    value === 'rectification'
   ) {
-    return value === 'archiveReady' || value === 'archived'
-      ? 'submitted'
-      : value
+    return value
   }
   return 'pendingSubmit'
 }
@@ -71,7 +63,7 @@ export function normalizeQcQueue(value: string | null): QcQueueKey {
   ) {
     return value
   }
-  return 'pending'
+  return 'archiveReady'
 }
 
 export function inferQcVisitType(lsh: string): QcVisitType {

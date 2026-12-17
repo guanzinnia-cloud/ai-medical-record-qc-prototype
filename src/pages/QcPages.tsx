@@ -1,6 +1,5 @@
 import {
   AlertCircle,
-  Archive,
   ArrowLeft,
   ArrowRight,
   BedDouble,
@@ -17,7 +16,6 @@ import {
   Download,
   Eye,
   FileSearch,
-  FileSignature,
   FileText,
   Import,
   ListChecks,
@@ -57,14 +55,18 @@ import {
   StatusTag,
   TablePagination,
 } from '../components/ui'
-import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
 import { EvidenceList } from '../components/EvidenceList'
 import { FieldHistoryValue } from '../components/FieldHistoryValue'
 import { QcFailureReasonTag } from '../components/QcFailureReason'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { QcScanOverlay } from '../components/QcScanOverlay'
 import { RectificationTimeline } from '../components/RectificationTimeline'
-import { dataService } from '../services/dataService'
+import {
+  dataService,
+  releasePatientLease,
+  renewPatientLease,
+  tryAcquirePatientLease,
+} from '../services/dataService'
 import { formatDateTime } from '../services/dateTime'
 import {
   ensurePrototypeFieldHistory,
@@ -113,6 +115,48 @@ import type {
   ScheduledRun,
   ScheduledTask,
 } from '../types'
+
+const QC_REVIEW_DRAFT_STORE = 'qc_mock_management_review_draft_v1'
+
+interface QcReviewDraft {
+  markedIssueIds: string[]
+  feedbackNote: string
+}
+
+function readQcReviewDraft(key: string): QcReviewDraft | undefined {
+  try {
+    const all = JSON.parse(
+      localStorage.getItem(QC_REVIEW_DRAFT_STORE) ?? '{}',
+    ) as Record<string, QcReviewDraft>
+    return all[key]
+  } catch {
+    return undefined
+  }
+}
+
+function writeQcReviewDraft(key: string, draft: QcReviewDraft) {
+  try {
+    const all = JSON.parse(
+      localStorage.getItem(QC_REVIEW_DRAFT_STORE) ?? '{}',
+    ) as Record<string, QcReviewDraft>
+    all[key] = draft
+    localStorage.setItem(QC_REVIEW_DRAFT_STORE, JSON.stringify(all))
+  } catch {
+    // Draft recovery is best-effort; the saved round remains authoritative.
+  }
+}
+
+function clearQcReviewDraft(key: string) {
+  try {
+    const all = JSON.parse(
+      localStorage.getItem(QC_REVIEW_DRAFT_STORE) ?? '{}',
+    ) as Record<string, QcReviewDraft>
+    delete all[key]
+    localStorage.setItem(QC_REVIEW_DRAFT_STORE, JSON.stringify(all))
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
 
 function PageHeading({
   title,
@@ -936,6 +980,7 @@ export function QcScheduledPage() {
   const activeView: 'runs' | 'tasks' =
     rawView === 'tasks' ? 'tasks' : 'runs'
   const scheduleFilter = searchParams.get('schedule') ?? 'all'
+  const runStatusFilter = searchParams.get('runStatus') ?? 'all'
   const [runDateFrom, setRunDateFrom] = useState(
     () => searchParams.get('runDateFrom') ?? formatDateInput(startOfCurrentWeek()),
   )
@@ -1007,6 +1052,16 @@ export function QcScheduledPage() {
     if (value === 'all') next.delete('schedule')
     else next.set('schedule', value)
     next.delete('focusRun')
+    setSearchParams(next, { replace: true })
+    setRunPagination((current) => ({ ...current, page: 1 }))
+  }
+
+  const updateRunStatusFilter = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'all') next.delete('runStatus')
+    else next.set('runStatus', value)
+    next.delete('focusRun')
+    next.set('page', '1')
     setSearchParams(next, { replace: true })
     setRunPagination((current) => ({ ...current, page: 1 }))
   }
@@ -1195,6 +1250,7 @@ export function QcScheduledPage() {
   const sortedRuns = runs
     .filter((run) => {
       if (scheduleFilter !== 'all' && run.scheduleId !== scheduleFilter) return false
+      if (runStatusFilter !== 'all' && run.status !== runStatusFilter) return false
       const runDate = (run.startedAt || run.scheduledAt).slice(0, 10)
       if (runDateFrom && runDate < runDateFrom) return false
       if (runDateTo && runDate > runDateTo) return false
@@ -1257,7 +1313,16 @@ export function QcScheduledPage() {
         ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }, 80)
     return () => window.clearTimeout(timer)
-  }, [activeView, focusRunId, loading, runPage, scheduleFilter, runDateFrom, runDateTo])
+  }, [
+    activeView,
+    focusRunId,
+    loading,
+    runPage,
+    scheduleFilter,
+    runStatusFilter,
+    runDateFrom,
+    runDateTo,
+  ])
 
   if (loading) return <LoadingState label="正在加载定时批量质控" />
   if (error) return <ErrorState description={error} onRetry={load} />
@@ -1277,6 +1342,19 @@ export function QcScheduledPage() {
               {Array.from(scheduleFilterOptions.entries()).map(([id, name]) => (
                 <option key={id} value={id}>
                   {name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="select"
+              value={runStatusFilter}
+              onChange={(event) => updateRunStatusFilter(event.target.value)}
+              aria-label="筛选批次状态"
+            >
+              <option value="all">全部批次状态</option>
+              {Object.entries(scheduledRunStatusLabel).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </select>
@@ -1396,6 +1474,9 @@ export function QcScheduledPage() {
                                     pageSize: String(runPagination.pageSize),
                                     focusRun: run.id,
                                   })
+                                  if (runStatusFilter !== 'all') {
+                                    params.set('runStatus', runStatusFilter)
+                                  }
                                   if (runDateFrom) {
                                     params.set('runDateFrom', runDateFrom)
                                   }
@@ -1982,8 +2063,8 @@ export function QcScheduledPage() {
                 <span
                   className="rule-help"
                   tabIndex={0}
-                  title="仅自动质控同时满足以下条件的病历：医生已提交、尚未归档、未进入整改或复核、当前未质控，且没有排队中或质控中的任务。"
-                  aria-label="仅自动质控同时满足以下条件的病历：医生已提交、尚未归档、未进入整改或复核、当前未质控，且没有排队中或质控中的任务。"
+                  title="仅自动质控同时满足以下条件的病历：医生已提交、尚未归档、未进入整改或确认、当前未质控，且没有排队中或质控中的任务。"
+                  aria-label="仅自动质控同时满足以下条件的病历：医生已提交、尚未归档、未进入整改或确认、当前未质控，且没有排队中或质控中的任务。"
                 >
                   <CircleHelp size={14} />
                 </span>
@@ -2180,7 +2261,7 @@ export function QcScheduledRunPage() {
             onClick={() => navigate(returnTo || '/qc/scheduled-tasks')}
           >
             <ArrowLeft size={14} />
-            返回运行看板
+            返回定时质控任务
           </button>
         }
       />
@@ -2459,7 +2540,7 @@ function latestRounds(messages: RectificationMessage[]) {
 function isActiveRound(message?: RectificationMessage) {
   return Boolean(
     message &&
-      ['待整改', '已整改待复核'].includes(message.status),
+      ['待整改', '已整改待确认'].includes(message.status),
   )
 }
 
@@ -2905,7 +2986,7 @@ function QcQueuePage({
     () =>
       new Set(
         Array.from(latestByLsh.values())
-          .filter((message) => message.status === '复核通过')
+          .filter((message) => message.status === '确认通过')
           .map((message) => message.lsh),
       ),
     [latestByLsh],
@@ -3012,7 +3093,7 @@ function QcQueuePage({
         .filter((message) =>
           rectifySub === 'pending'
             ? message.status === '待整改'
-            : message.status === '已整改待复核',
+            : message.status === '已整改待确认',
         )
         .sort((a, b) =>
           (firstFeedbackByLsh.get(b.lsh) ?? b.feedbackTime).localeCompare(
@@ -3159,7 +3240,7 @@ function QcQueuePage({
                     message &&
                       (rectifySub === 'pending'
                         ? message.status === '待整改'
-                        : message.status === '已整改待复核'),
+                        : message.status === '已整改待确认'),
                   )
                 })()
               : activeTab === 'archiveReady'
@@ -3387,19 +3468,19 @@ function QcQueuePage({
     }
   }
 
-  const archive = async () => {
+  const confirmSelectedPass = async () => {
     if (!canOperate || !archiveTargets.length) return
     try {
       for (const record of archiveTargets) {
-        await dataService.archivePatient(record.lsh)
+        await dataService.confirmPass(record.lsh)
       }
-      push(`已完成电子签名并归档 ${archiveTargets.length} 份病历`)
+      push(`已确认通过 ${archiveTargets.length} 份病历`)
       setArchiveTargets([])
       setSelected([])
       setBatchMode(null)
       load(true)
     } catch (reason) {
-      push(reason instanceof Error ? reason.message : '归档失败')
+      push(reason instanceof Error ? reason.message : '确认通过失败')
     }
   }
 
@@ -3412,7 +3493,7 @@ function QcQueuePage({
   const qcEligibleRecords = selectedRecords.filter((record) =>
     canRerunManagementQc(record, latestByLsh.get(record.lsh)),
   )
-  const archiveEligibleRecords = selectedRecords.filter(
+  const confirmEligibleRecords = selectedRecords.filter(
     (record) =>
       canArchiveManagementRecord(record, latestByLsh.get(record.lsh)),
   )
@@ -3430,10 +3511,10 @@ function QcQueuePage({
         : ''
   const rectifyMessages = Array.from(latestByLsh.values())
   const rectifyTotalCount = rectifyMessages.filter((message) =>
-    ['待整改', '已整改待复核'].includes(message.status),
+    ['待整改', '已整改待确认'].includes(message.status),
   ).length
   const rectifyReviewCount = rectifyMessages.filter(
-    (message) => message.status === '已整改待复核',
+    (message) => message.status === '已整改待确认',
   ).length
   const rectifyPendingCount = rectifyTotalCount - rectifyReviewCount
   return (
@@ -3626,7 +3707,7 @@ function QcQueuePage({
                   min="0"
                   max="100"
                   placeholder="最低"
-                  aria-label="待归档最低得分"
+                  aria-label="待通过确认最低得分"
                   value={scoreMin}
                   onChange={(event) => setScoreMin(event.target.value)}
                 />
@@ -3637,7 +3718,7 @@ function QcQueuePage({
                   min="0"
                   max="100"
                   placeholder="最高"
-                  aria-label="待归档最高得分"
+                  aria-label="待通过确认最高得分"
                   value={scoreMax}
                   onChange={(event) => setScoreMax(event.target.value)}
                 />
@@ -3685,12 +3766,12 @@ function QcQueuePage({
           ) : activeTab === 'archived' ? (
             <>
               <div className="filter-date-range">
-                <span>归档时间</span>
+                <span>通过时间</span>
                 <input
                   className="input"
                   type="date"
-                  aria-label="归档时间起"
-                  title="按归档时间筛选"
+                  aria-label="通过时间起"
+                  title="按通过时间筛选"
                   value={archiveDateFrom}
                   onChange={(event) => setArchiveDateFrom(event.target.value)}
                 />
@@ -3698,8 +3779,8 @@ function QcQueuePage({
                 <input
                   className="input"
                   type="date"
-                  aria-label="归档时间止"
-                  title="按归档时间筛选"
+                  aria-label="通过时间止"
+                  title="按通过时间筛选"
                   value={archiveDateTo}
                   onChange={(event) => setArchiveDateTo(event.target.value)}
                 />
@@ -3712,7 +3793,7 @@ function QcQueuePage({
                   min="0"
                   max="100"
                   placeholder="最低"
-                  aria-label="归档最低得分"
+                  aria-label="已通过最低得分"
                   value={archiveScoreMin}
                   onChange={(event) => setArchiveScoreMin(event.target.value)}
                 />
@@ -3723,7 +3804,7 @@ function QcQueuePage({
                   min="0"
                   max="100"
                   placeholder="最高"
-                  aria-label="归档最高得分"
+                  aria-label="已通过最高得分"
                   value={archiveScoreMax}
                   onChange={(event) => setArchiveScoreMax(event.target.value)}
                 />
@@ -3798,7 +3879,7 @@ function QcQueuePage({
                   disabled={!canOperate}
                   title={
                     batchMode === 'archive' && selectedRecords.length === 0
-                      ? '再次点击退出批量归档'
+                      ? '再次点击退出批量通过确认'
                       : undefined
                   }
                   onClick={() => {
@@ -3807,17 +3888,17 @@ function QcQueuePage({
                       setSelected([])
                       return
                     }
-                    if (archiveEligibleRecords.length > 0) {
-                      setArchiveTargets(archiveEligibleRecords)
+                    if (confirmEligibleRecords.length > 0) {
+                      setArchiveTargets(confirmEligibleRecords)
                       return
                     }
                     setBatchMode(null)
                   }}
                 >
-                  <Archive size={14} />
-                  批量归档
-                  {batchMode === 'archive' && archiveEligibleRecords.length > 0
-                    ? `（${archiveEligibleRecords.length}）`
+                  <CheckCircle2 size={14} />
+                  批量通过确认
+                  {batchMode === 'archive' && confirmEligibleRecords.length > 0
+                    ? `（${confirmEligibleRecords.length}）`
                     : ''}
                 </button>
               )}
@@ -4069,7 +4150,7 @@ function QcQueuePage({
                 type="button"
                 onClick={() => setRectifySub('review')}
               >
-                待复核
+                待确认
                 <span className="tab-count-inline tab-count-inline-alert">
                   （{rectifyReviewCount}）
                 </span>
@@ -4099,12 +4180,11 @@ function QcQueuePage({
                       {rectifySub === 'review' ? (
                         <>
                           <th>质控状态</th>
-                          <th>医生整改时间</th>
-                          <th>医生整改说明</th>
+                          <th>本轮医生整改时间</th>
                         </>
                       ) : null}
-                      <th>本轮意见时间</th>
-                      <th>本轮意见</th>
+                      <th>本轮整改意见时间</th>
+                      <th>本轮整改意见</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -4148,14 +4228,10 @@ function QcQueuePage({
                                 <StatusTag value={roundQcStatusLabel(roundQcStatus)} />
                               </td>
                               <td>{message.doctorSubmitTime ?? '-'}</td>
-                              <td>{message.doctorNote ?? '-'}</td>
                             </>
                           ) : null}
                           <td>{feedback.time}</td>
-                          <td>
-                            <strong>{feedback.label}：</strong>
-                            {feedback.text || '-'}
-                          </td>
+                          <td>{feedback.text || '-'}</td>
                           <td className="actions" data-ann="qc-record-rectify-row-actions">
                             {rectifySub === 'pending' ? (
                               <button
@@ -4178,9 +4254,9 @@ function QcQueuePage({
                                   !canOperate
                                     ? '当前角色仅可查看'
                                     : roundQcStatus === 'failed'
-                                      ? '智能质控失败，请重试后再复核'
+                                      ? '智能质控失败，请重试后再确认'
                                       : roundQcStatus !== 'done'
-                                        ? '智能质控进行中，完成后可复核'
+                                        ? '智能质控进行中，完成后可确认'
                                         : undefined
                                 }
                                 onClick={() =>
@@ -4189,7 +4265,7 @@ function QcQueuePage({
                                   })
                                 }
                               >
-                                复核
+                                确认
                               </button>
                             )}
                             {roundQcStatus === 'failed' && record ? (
@@ -4229,7 +4305,7 @@ function QcQueuePage({
                       <th>
                         <input
                           type="checkbox"
-                          aria-label="选择当前页可批量归档病历"
+                          aria-label="选择当前页可批量通过确认病历"
                           disabled={
                             batchMode !== 'archive' ||
                             !pagedArchiveReady.some(canSelectForBatch)
@@ -4267,22 +4343,20 @@ function QcQueuePage({
                       <th>科室</th>
                       <th>{doctorLabel}</th>
                       <th>提交时间</th>
+                      <th>最新质控时间</th>
                       <th>质控得分</th>
                       <th>高危</th>
-                      <th>复核意见</th>
                       <th>操作</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pagedArchiveReady.map((record) => {
-                      const latestRound = latestByLsh.get(record.lsh)
-                      const reviewPassed = latestRound?.status === '复核通过'
                       return (
                         <tr key={record.lsh} data-row-lsh={record.lsh}>
                           <td>
                             <input
                               type="checkbox"
-                              aria-label={`选择${record.name}归档`}
+                              aria-label={`选择${record.name}确认通过`}
                               checked={selected.includes(record.lsh)}
                               disabled={!canSelectForBatch(record)}
                               onChange={() => toggle(record.lsh)}
@@ -4292,7 +4366,7 @@ function QcQueuePage({
                             <button
                               className="record-link"
                               type="button"
-                              onClick={() => openRecord(record.lsh, 'view')}
+                              onClick={() => openRecord(record.lsh, 'review')}
                             >
                               {record.lsh}
                             </button>
@@ -4301,7 +4375,7 @@ function QcQueuePage({
                             <button
                               className="record-link"
                               type="button"
-                              onClick={() => openRecord(record.lsh, 'view')}
+                              onClick={() => openRecord(record.lsh, 'review')}
                             >
                               {record.name}
                             </button>
@@ -4309,42 +4383,35 @@ function QcQueuePage({
                           <td>{record.dept}</td>
                           <td>{record.doctorName}</td>
                           <td>{record.submitTime ?? '-'}</td>
+                          <td>{latestQcTimeLabel(record)}</td>
                           <td>{record.score ?? '-'}</td>
                           <td>
                             <span className="tag red">{record.highCount}</span>
                           </td>
-                          <td
-                            style={{
-                              maxWidth: 240,
-                              whiteSpace: 'normal',
-                              wordBreak: 'break-word',
-                            }}
-                          >
-                            {reviewPassed ? latestRound?.reviewNote ?? '-' : '-'}
-                          </td>
                           <td className="actions" data-ann="qc-record-archive-ready-row-actions">
-                            {!reviewPassed ? (
-                              <button
-                                className="btn sm action-process-btn"
-                                type="button"
-                                disabled={!canOperate}
-                                title={!canOperate ? '当前角色仅可查看' : undefined}
-                                onClick={() => openRecord(record.lsh, 'rectification')}
-                              >
-                                整改处理
-                              </button>
-                            ) : null}
+                            <button
+                              className="btn sm action-process-btn"
+                              type="button"
+                              disabled={!canOperate}
+                              title={!canOperate ? '当前角色仅可查看' : undefined}
+                              onClick={() => openRecord(record.lsh, 'rectification')}
+                            >
+                              整改处理
+                            </button>
                             <button
                               className="btn sm action-archive-btn"
                               type="button"
                               disabled={
                                 !canOperate ||
-                                !canArchiveManagementRecord(record, latestRound)
+                                !canArchiveManagementRecord(
+                                  record,
+                                  latestByLsh.get(record.lsh),
+                                )
                               }
                               onClick={() => setArchiveTargets([record])}
                             >
-                              <Archive size={12} />
-                              提交归档
+                              <CheckCircle2 size={12} />
+                              确认通过
                             </button>
                           </td>
                         </tr>
@@ -4377,8 +4444,8 @@ function QcQueuePage({
                       <th>质控得分</th>
                       <th>高危</th>
                       <th>最新质控时间</th>
-                      <th>归档时间</th>
-                      <th>归档人</th>
+                      <th>通过时间</th>
+                      <th>确认人</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -4459,28 +4526,24 @@ function QcQueuePage({
         </div>
       </ConfirmDialog>
 
-      <ElectronicSignatureModal
+      <ConfirmDialog
         open={archiveTargets.length > 0}
-        action="archive-records"
-        actionLabel="归档"
-        signerName={session?.user.name ?? '-'}
-        signerRole={session?.user.roleName}
-        recordIds={archiveTargets.map((record) => record.lsh)}
-        details={[
-          { label: '签名事项', value: '归档病历' },
-          { label: '归档病历', value: `${archiveTargets.length} 份` },
-        ]}
-        records={archiveTargets.map((record) => ({
-          name: record.name,
-          lsh: record.lsh,
-          dept: record.dept,
-          doctorName: record.doctorName,
-        }))}
-        onClose={() => {
-          setArchiveTargets([])
-        }}
-        onSigned={archive}
-      />
+        title={archiveTargets.length > 1 ? '批量通过确认' : '确认通过'}
+        confirmText="确认通过"
+        onCancel={() => setArchiveTargets([])}
+        onConfirm={() => void confirmSelectedPass()}
+      >
+        <div className="confirm-summary">
+          <div>
+            <span>本次操作</span>
+            <strong>{archiveTargets.length} 份病历</strong>
+          </div>
+          <div>
+            <span>结果</span>
+            <strong>确认通过后直接进入“已通过”。</strong>
+          </div>
+        </div>
+      </ConfirmDialog>
 
       <QcEvidencePanel issue={evidenceIssue} onClose={() => setEvidenceIssue(null)} />
     </div>
@@ -4634,13 +4697,48 @@ export function QcRecordPage() {
   const [confirm, setConfirm] = useState<
     'return' | 'reject' | 'approve' | null
   >(null)
-  const [signArchiveOpen, setSignArchiveOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [qcSubmitting, setQcSubmitting] = useState(false)
   const [qcCompletedHere, setQcCompletedHere] = useState(false)
   const [fieldHistoryTick, setFieldHistoryTick] = useState(0)
+  const leaseOwnerIdRef = useRef(
+    `qc:${session?.user.id ?? 'anonymous'}:${Date.now()}:${Math.random()
+      .toString(36)
+      .slice(2)}`,
+  )
+  const [leaseHolder, setLeaseHolder] = useState<string | null>(null)
+  const [leaseGranted, setLeaseGranted] = useState(false)
+  const [leaseRetry, setLeaseRetry] = useState(0)
+
+  useEffect(() => {
+    if (!session || !lsh) return
+    if (patient?.archiveStatus === 'archived') {
+      setLeaseHolder(null)
+      setLeaseGranted(true)
+      return
+    }
+    const result = tryAcquirePatientLease(
+      lsh,
+      session,
+      leaseOwnerIdRef.current,
+    )
+    if (!result.acquired) {
+      setLeaseHolder(result.holder?.userName ?? '其他用户')
+      setLeaseGranted(false)
+      return
+    }
+    setLeaseHolder(null)
+    setLeaseGranted(true)
+    const timer = window.setInterval(() => {
+      renewPatientLease(lsh, leaseOwnerIdRef.current)
+    }, 10_000)
+    return () => {
+      window.clearInterval(timer)
+      releasePatientLease(lsh, leaseOwnerIdRef.current)
+    }
+  }, [lsh, leaseRetry, patient?.archiveStatus, session])
 
   const load = (silent = false) => {
     if (!silent) {
@@ -4667,16 +4765,25 @@ export function QcRecordPage() {
           (roundId || taskId ? undefined : nextRounds[0])
         if (!silent) {
           const validIssueIds = new Set(nextIssues.map((issue) => issue.id))
+          const draft = readQcReviewDraft(
+            `${lsh}::${round?.roundId ?? 'pending-confirm'}`,
+          )
+          const initialMarked =
+            round?.status === '待整改'
+              ? round.markedIssueIds ?? []
+              : round?.status === '已整改待确认'
+                ? []
+                : round?.markedIssueIds ?? []
           setMarkedIssueIds(
             Array.from(
               new Set(
-                (round?.markedIssueIds ?? []).filter((issueId) =>
+                (draft?.markedIssueIds ?? initialMarked).filter((issueId) =>
                   validIssueIds.has(issueId),
                 ),
               ),
             ),
           )
-          setFeedbackNote('')
+          setFeedbackNote(draft?.feedbackNote ?? '')
         }
       })
       .catch((reason) => {
@@ -4709,12 +4816,28 @@ export function QcRecordPage() {
       fieldKey: target.fieldKey,
       severity: target.severity,
     })
-    if (context === 'rectification') {
+    const activeRound =
+      rounds.find((item) => item.roundId === roundId) ??
+      (roundId || taskId ? undefined : rounds[0])
+    const draft = readQcReviewDraft(
+      `${lsh}::${activeRound?.roundId ?? 'pending-confirm'}`,
+    )
+    if (context === 'rectification' && !draft) {
       setMarkedIssueIds((current) =>
         current.includes(issue.id) ? current : [...current, issue.id],
       )
     }
-  }, [focusIssueId, issues, context, loading, documents])
+  }, [
+    focusIssueId,
+    issues,
+    context,
+    loading,
+    documents,
+    rounds,
+    roundId,
+    taskId,
+    lsh,
+  ])
 
   useEffect(() => {
     setQcCompletedHere(false)
@@ -4771,6 +4894,9 @@ export function QcRecordPage() {
 
   const runManagementQc = async () => {
     if (!patient || !canRunManagementQc) return
+    clearQcReviewDraft(`${lsh}::${round?.roundId ?? 'pending-confirm'}`)
+    setMarkedIssueIds([])
+    setFeedbackNote('')
     setQcSubmitting(true)
     setPatient((current) =>
       current ? { ...current, qcStatus: 'running' } : current,
@@ -4813,6 +4939,7 @@ export function QcRecordPage() {
   const round =
     rounds.find((item) => item.roundId === roundId) ??
     (roundId || taskId ? undefined : rounds[0])
+  const reviewDraftKey = `${lsh}::${round?.roundId ?? 'pending-confirm'}`
   const canOperate = Boolean(
     patient &&
       can(
@@ -4822,11 +4949,13 @@ export function QcRecordPage() {
       ),
   )
   const reviewableRound = Boolean(
-    round && round.status === '已整改待复核',
+    round && round.status === '已整改待确认',
   )
-  const canFirstReturn =
+  const canReviewWithoutRound = Boolean(
     !round &&
-    (['rectification', 'review'].includes(context) || qcCompletedHere)
+      patient?.qcStatus === 'done' &&
+      (['rectification', 'review'].includes(context) || qcCompletedHere),
+  )
   const recordLocked = patient?.archiveStatus === 'archived'
   const roundQcStatus = round?.qcStatus ?? 'done'
   const roundQcScanning =
@@ -4839,20 +4968,20 @@ export function QcRecordPage() {
   const reviewDecisionBlocked = Boolean(
     patient &&
       (patient.qcStatus !== 'done' ||
-        (round?.status === '已整改待复核' && roundQcStatus !== 'done')),
+        (round?.status === '已整改待确认' && roundQcStatus !== 'done')),
   )
   const reviewDecisionBlockedReason = !patient
     ? undefined
-    : round?.status === '已整改待复核' && roundQcStatus !== 'done'
+    : round?.status === '已整改待确认' && roundQcStatus !== 'done'
       ? roundQcFailed
-        ? '智能质控失败，请重试后再复核'
-        : '智能质控进行中，完成后可复核'
+        ? '智能质控失败，请重试后再确认'
+        : '智能质控进行中，完成后可确认'
       : qcScanning
-        ? '智能质控进行中，完成后可复核'
+        ? '智能质控进行中，完成后可确认'
         : patient.qcStatus === 'failed'
-          ? '智能质控失败，请重试后再复核'
+          ? '智能质控失败，请重试后再确认'
           : patient.qcStatus === 'cancelled'
-            ? '智能质控已取消，请重新发起后再复核'
+            ? '智能质控已取消，请重新发起后再确认'
             : undefined
   const canRunManagementQc = Boolean(
     patient &&
@@ -4862,26 +4991,24 @@ export function QcRecordPage() {
       canRerunManagementQc(patient, round),
   )
   const qcLockedReason = recordLocked
-    ? '病历已归档'
+    ? '病历已通过'
     : patient?.qcStatus === 'queued' ||
         patient?.qcStatus === 'running' ||
         roundQcScanning
       ? '智能质控运行中'
       : round?.status === '待整改'
         ? '医生整改中，暂不可发起智能质控'
-        : round?.status === '复核通过'
-          ? '本轮已复核通过'
+        : round?.status === '确认通过'
+          ? '本轮已确认通过'
           : !canOperate
             ? '当前角色仅可查看'
             : ''
   const actionMode: 'return' | 'review' | 'readonly' = !canOperate
     || recordLocked
     ? 'readonly'
-    : reviewableRound
+    : reviewableRound || canReviewWithoutRound
       ? 'review'
-      : canFirstReturn && patient?.qcStatus === 'done'
-        ? 'return'
-        : 'readonly'
+      : 'readonly'
   const roundIssues = (() => {
     if (!round) return [...issues]
     const roundIssueIds = round.qcIssueIds ?? round.issueIds
@@ -4914,6 +5041,20 @@ export function QcRecordPage() {
   const canMark = actionMode !== 'readonly'
 
   useEffect(() => {
+    if (loading || actionMode === 'readonly') return
+    writeQcReviewDraft(reviewDraftKey, {
+      markedIssueIds,
+      feedbackNote,
+    })
+  }, [
+    loading,
+    actionMode,
+    reviewDraftKey,
+    markedIssueIds,
+    feedbackNote,
+  ])
+
+  useEffect(() => {
     if (!focusIssueId) return
     const timer = window.setTimeout(() => {
       document
@@ -4938,12 +5079,10 @@ export function QcRecordPage() {
   const submit = async () => {
     if (!canOperate) return
     if (
-      (confirm === 'approve' ||
-        confirm === 'reject' ||
-        confirm === 'return') &&
+      (confirm === 'reject' || confirm === 'return') &&
       feedbackNote.trim().length < 4
     ) {
-      push('请填写复核意见或质控反馈')
+      push('请填写整改意见')
       return
     }
     setSubmitting(true)
@@ -4955,14 +5094,18 @@ export function QcRecordPage() {
           effectiveMarkedIssueIds,
         )
         push('已退回医生整改')
-      } else if (confirm === 'approve' && round) {
-        await dataService.reviewRectification(
-          round.id,
-          '复核通过',
-          feedbackNote,
-          effectiveMarkedIssueIds,
-        )
-        push('复核通过，病历已进入待归档')
+      } else if (confirm === 'approve') {
+        if (round) {
+          await dataService.reviewRectification(
+            round.id,
+            '确认通过',
+            feedbackNote,
+            effectiveMarkedIssueIds,
+          )
+        } else {
+          await dataService.confirmPass(lsh)
+        }
+        push('确认通过，病历已进入已通过')
       } else if (confirm === 'reject' && round) {
         await dataService.reviewRectification(
           round.id,
@@ -4972,10 +5115,11 @@ export function QcRecordPage() {
         )
         push('已退回整改并生成新一轮次')
       }
+      clearQcReviewDraft(reviewDraftKey)
       setConfirm(null)
       if (isQueueNavigation) {
         if (confirm === 'approve') {
-          finishQueueFlow('archiveReady')
+          finishQueueFlow('archived')
         } else {
           finishQueueFlow('rectify', 'pending')
         }
@@ -4986,7 +5130,7 @@ export function QcRecordPage() {
         `/qc/${patient?.visitType === 'outpatient' ? 'outpatient' : 'inpatient'}`
       if (confirm === 'approve') {
         const target = new URL(backPath, window.location.origin)
-        target.searchParams.set('tab', 'archiveReady')
+        target.searchParams.set('tab', 'archived')
         target.searchParams.set('focusLsh', lsh)
         navigate(`${target.pathname}${target.search}`)
       } else {
@@ -5001,6 +5145,14 @@ export function QcRecordPage() {
 
   if (loading) return <LoadingState label="正在加载病历质控详情" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
+  if (!leaseGranted && leaseHolder) {
+    return (
+      <ErrorState
+        description={`该病历正在由${leaseHolder}编辑或确认，请稍后再试`}
+        onRetry={() => setLeaseRetry((current) => current + 1)}
+      />
+    )
+  }
 
   return (
     <div className="page-stack record-page">
@@ -5186,20 +5338,13 @@ export function QcRecordPage() {
 
             {canEditNote ? (
               <label className="form-field" style={{ marginTop: 10 }}>
-                <span>
-                  {actionMode === 'return' ? '质控反馈' : '复核意见'}{' '}
-                  <span style={{ color: 'var(--danger)' }}>*</span>
-                </span>
+                <span>整改意见</span>
                 <textarea
                   className="input"
                   data-ann="qc-record-feedback-note"
                   style={{ minHeight: 84, padding: 9 }}
                   value={feedbackNote}
-                  placeholder={
-                    actionMode === 'return'
-                      ? '请填写质控反馈'
-                      : '请填写复核意见'
-                  }
+                  placeholder="退回整改时必填"
                   onChange={(event) => setFeedbackNote(event.target.value)}
                 />
               </label>
@@ -5208,46 +5353,18 @@ export function QcRecordPage() {
             </div>
             {actionMode !== 'readonly' ? (
               <div className="rectify-footer" data-ann="qc-record-decision-actions">
-              {actionMode === 'return' ? (
-                <button
-                  className="btn danger"
-                  data-ann="qc-record-return-submit"
-                  type="button"
-                  disabled={feedbackNote.trim().length < 4 || roundIssues.length === 0}
-                  onClick={() => setConfirm('return')}
-                >
-                  退回整改
-                </button>
-              ) : null}
               {actionMode === 'review' ? (
                 <>
                   <button
                     className="btn primary"
                     data-ann="qc-record-approve"
                     type="button"
-                    disabled={
-                      feedbackNote.trim().length < 4 ||
-                      reviewDecisionBlocked
-                    }
+                    disabled={reviewDecisionBlocked}
                     title={reviewDecisionBlockedReason}
                     onClick={() => setConfirm('approve')}
                   >
                     <CheckCircle2 size={13} />
-                    复核通过
-                  </button>
-                  <button
-                    className="btn primary"
-                    data-ann="qc-record-archive"
-                    type="button"
-                    disabled={
-                      feedbackNote.trim().length < 4 ||
-                      reviewDecisionBlocked
-                    }
-                    title={reviewDecisionBlockedReason}
-                    onClick={() => setSignArchiveOpen(true)}
-                  >
-                    <Archive size={13} />
-                    复核通过并归档
+                    确认通过
                   </button>
                   <button
                     className="btn danger"
@@ -5258,7 +5375,7 @@ export function QcRecordPage() {
                       reviewDecisionBlocked
                     }
                     title={reviewDecisionBlockedReason}
-                    onClick={() => setConfirm('reject')}
+                    onClick={() => setConfirm(round ? 'reject' : 'return')}
                   >
                     <XCircle size={13} />
                     退回整改
@@ -5275,10 +5392,8 @@ export function QcRecordPage() {
         open={Boolean(confirm)}
         title={
           confirm === 'approve'
-            ? '确认复核通过'
-            : confirm === 'reject'
-              ? '确认再次退回整改'
-              : '确认退回整改'
+            ? '确认通过'
+            : '确认退回整改'
         }
         confirmText={submitting ? '提交中' : '确认'}
         danger={confirm === 'return' || confirm === 'reject'}
@@ -5294,7 +5409,7 @@ export function QcRecordPage() {
             <span>本轮操作</span>
             <strong>
               {confirm === 'approve'
-                ? '复核通过后病历进入“质控与归档 → 待归档”，可继续电子签名归档。'
+                ? '确认通过后直接进入“已通过”，最终质控结果将冻结。'
                 : '生成本轮整改要求，历史轮次保留。'}
             </strong>
           </div>
@@ -5304,44 +5419,6 @@ export function QcRecordPage() {
           </div>
         </div>
       </ConfirmDialog>
-
-      <ElectronicSignatureModal
-        open={signArchiveOpen}
-        action="review-and-archive"
-        actionLabel="归档"
-        signerName={session?.user.name ?? '-'}
-        signerRole={session?.user.roleName}
-        recordIds={[lsh]}
-        details={[
-          { label: '签名事项', value: '复核通过并归档' },
-          { label: '病历', value: `${patient.name} · ${patient.lsh}` },
-        ]}
-        onClose={() => setSignArchiveOpen(false)}
-        onSigned={async () => {
-          if (!canOperate) return
-          if (!round) return
-          await dataService.reviewRectification(
-            round.id,
-            '复核通过',
-            feedbackNote,
-            effectiveMarkedIssueIds,
-          )
-          await dataService.archivePatient(lsh)
-          push('复核通过并已归档')
-          setSignArchiveOpen(false)
-          if (isQueueNavigation) {
-            finishQueueFlow('archived')
-            return
-          }
-          const backPath =
-            returnTo ||
-            `/qc/${patient.visitType === 'outpatient' ? 'outpatient' : 'inpatient'}`
-          const target = new URL(backPath, window.location.origin)
-          target.searchParams.set('tab', 'archived')
-          target.searchParams.set('focusLsh', lsh)
-          navigate(`${target.pathname}${target.search}`)
-        }}
-      />
 
       <QcEvidencePanel
         issue={evidenceIssue}

@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ClipboardCheck,
   FileText,
-  FileSignature,
   LocateFixed,
   Mic,
   Pause,
@@ -40,14 +39,19 @@ import {
   StatusTag,
   TablePagination,
 } from '../components/ui'
-import { ElectronicSignatureModal } from '../components/ElectronicSignatureModal'
 import { EvidenceList } from '../components/EvidenceList'
 import { QcFailureReasonTag } from '../components/QcFailureReason'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { QcScanOverlay } from '../components/QcScanOverlay'
 import { RectificationTimeline } from '../components/RectificationTimeline'
 import { ApiError } from '../services/apiClient'
-import { dataService, type ManagementQcSummary } from '../services/dataService'
+import {
+  dataService,
+  releasePatientLease,
+  renewPatientLease,
+  tryAcquirePatientLease,
+  type ManagementQcSummary,
+} from '../services/dataService'
 import {
   canRunDoctorQc,
   countMarkedIssues,
@@ -215,6 +219,36 @@ const DOCUMENT_LOCAL_BACKUP_STORE = 'qc_mock_document_local_backup_v1'
 const DOCUMENT_SAVE_META_STORE = 'qc_mock_document_save_meta_v1'
 const AUTO_SAVE_IDLE_MS = 8000
 const AUTO_SAVE_MAX_MS = 60000
+const DOCTOR_RECTIFY_ACTION_STORE = 'qc_mock_doctor_rectification_actions_v1'
+
+function readDoctorRectificationActionDraft(
+  roundId: string,
+): Record<string, 'fixed'> {
+  try {
+    const all = JSON.parse(
+      localStorage.getItem(DOCTOR_RECTIFY_ACTION_STORE) ?? '{}',
+    ) as Record<string, Record<string, 'fixed'>>
+    return all[roundId] ?? {}
+  } catch {
+    return {}
+  }
+}
+
+function writeDoctorRectificationActionDraft(
+  roundId: string,
+  actions: Record<string, 'fixed'>,
+) {
+  try {
+    const all = JSON.parse(
+      localStorage.getItem(DOCTOR_RECTIFY_ACTION_STORE) ?? '{}',
+    ) as Record<string, Record<string, 'fixed'>>
+    if (Object.keys(actions).length === 0) delete all[roundId]
+    else all[roundId] = actions
+    localStorage.setItem(DOCTOR_RECTIFY_ACTION_STORE, JSON.stringify(all))
+  } catch {
+    // Draft recovery is best-effort; the submitted round remains authoritative.
+  }
+}
 
 type DocumentValues = Record<string, Record<string, string>>
 type VisitDocumentSnapshot = Record<string, DocumentValues>
@@ -225,6 +259,7 @@ interface DocumentSaveMeta {
   hisSyncedAt?: string
   hisSyncFailed?: boolean
   hisVersion?: number
+  hisVersions?: Record<string, number>
 }
 
 type DocumentSaveMetaMap = Record<string, DocumentSaveMeta>
@@ -259,14 +294,18 @@ function readDocumentSnapshot(key: string): VisitDocumentSnapshot {
   }
 }
 
-function writeDocumentSnapshot(key: string, lsh: string, documents: DocumentNode[]) {
-  const all = readDocumentSnapshot(key)
-  all[lsh] = Object.fromEntries(
+function documentsToSnapshot(documents: DocumentNode[]): DocumentValues {
+  return Object.fromEntries(
     documents.map((doc) => [
       doc.id,
       Object.fromEntries(doc.fields.map((field) => [field.key, field.value])),
     ]),
   )
+}
+
+function writeDocumentSnapshot(key: string, lsh: string, documents: DocumentNode[]) {
+  const all = readDocumentSnapshot(key)
+  all[lsh] = documentsToSnapshot(documents)
   localStorage.setItem(key, JSON.stringify(all))
 }
 
@@ -293,6 +332,27 @@ function readDocumentSaveMeta(lsh: string): DocumentSaveMeta | undefined {
 function writeDocumentSaveMeta(lsh: string, meta: DocumentSaveMeta) {
   const all = readDocumentSaveMetas()
   localStorage.setItem(DOCUMENT_SAVE_META_STORE, JSON.stringify({ ...all, [lsh]: meta }))
+}
+
+function rememberLocalDraftBaseline(
+  lsh: string,
+  baseVersions: Record<string, number>,
+) {
+  const currentMeta = readDocumentSaveMeta(lsh)
+  if (
+    currentMeta?.hisVersions ||
+    currentMeta?.hisVersion != null ||
+    Object.keys(baseVersions).length === 0
+  ) {
+    return
+  }
+  writeDocumentSaveMeta(lsh, {
+    mode: 'draft',
+    savedAt: currentMeta?.savedAt ?? currentClockText(),
+    hisSyncedAt: currentMeta?.hisSyncedAt,
+    hisVersion: Math.max(1, ...Object.values(baseVersions)),
+    hisVersions: { ...baseVersions },
+  })
 }
 
 function currentClockText() {
@@ -368,25 +428,17 @@ function doctorQcTimeLabel(patient: PatientVisit) {
 
 type DoctorPatientSort =
   | 'visitTime'
-  | 'submitTime'
-  | 'archiveTime'
   | 'latestQc'
   | 'scoreAsc'
   | 'highDesc'
-type DoctorListTab = 'pendingSubmit' | 'rectification' | 'submitted'
-type DoctorArchiveFilter = 'all' | 'ready' | 'archived'
+type DoctorListTab = 'pendingSubmit' | 'rectification'
 
 function normalizeDoctorListTab(value: string | null): DoctorListTab {
   if (
     value === 'pendingSubmit' ||
-    value === 'rectification' ||
-    value === 'submitted' ||
-    value === 'archiveReady' ||
-    value === 'archived'
+    value === 'rectification'
   ) {
-    return value === 'archiveReady' || value === 'archived'
-      ? 'submitted'
-      : value
+    return value
   }
   return 'pendingSubmit'
 }
@@ -403,13 +455,6 @@ function groupRectificationMessages(messages: RectificationMessage[]) {
       latestByLsh.set(message.lsh, message)
     })
   return latestByLsh
-}
-
-const rectificationStatusPriority: Record<RectificationMessage['status'], number> = {
-  待整改: 0,
-  已整改待复核: 1,
-  复核通过: 2,
-  已退回: 3,
 }
 
 const doctorQcStatusFilters: Array<'all' | PatientVisit['qcStatus']> = [
@@ -448,16 +493,6 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
   const [search, setSearch] = useState(initialParam('q'))
   const [scoreMin, setScoreMin] = useState(initialParam('scoreMin'))
   const [scoreMax, setScoreMax] = useState(initialParam('scoreMax'))
-  const [rectificationStatus, setRectificationStatus] = useState<
-    'all' | '待整改' | '已整改待复核' | '已退回'
-  >(() => {
-    const initial = initialParam('rectificationStatus', 'all')
-    return initial === '待整改' ||
-      initial === '已整改待复核' ||
-      initial === '已退回'
-      ? initial
-      : 'all'
-  })
   const [rectificationPage, setRectificationPage] = useState(
     Math.max(1, Number(initialParam('rectificationPage', '1')) || 1),
   )
@@ -470,55 +505,27 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
       ? (initial as 'all' | PatientVisit['qcStatus'])
       : 'all'
   })
-  const [archiveStatus, setArchiveStatus] = useState<DoctorArchiveFilter>(() => {
-    const rawTab = searchParams.get('tab')
-    if (rawTab === 'archived') return 'archived'
-    if (rawTab === 'archiveReady') return 'ready'
-    const initial = initialParam('archive', 'all')
-    return initial === 'ready' || initial === 'archived' ? initial : 'all'
-  })
   const [visitDateFrom, setVisitDateFrom] = useState(initialParam('from'))
   const [visitDateTo, setVisitDateTo] = useState(initialParam('to'))
   const [sort, setSort] = useState<DoctorPatientSort>(() => {
-    const initial = initialParam(
-      'sort',
-      listTab === 'submitted' ? 'submitTime' : 'visitTime',
-    )
-    return initial === 'submitTime' ||
-      initial === 'archiveTime' ||
-      initial === 'latestQc' ||
+    const initial = initialParam('sort', 'visitTime')
+    return initial === 'latestQc' ||
       initial === 'scoreAsc' ||
       initial === 'highDesc'
       ? initial
-      : listTab === 'submitted'
-        ? 'submitTime'
-        : 'visitTime'
+      : 'visitTime'
   })
-  const [submitDateFrom, setSubmitDateFrom] = useState(
-    initialParam('submitFrom'),
-  )
-  const [submitDateTo, setSubmitDateTo] = useState(
-    initialParam('submitTo'),
-  )
-  const [archiveDateFrom, setArchiveDateFrom] = useState(
-    initialParam('archiveFrom'),
-  )
-  const [archiveDateTo, setArchiveDateTo] = useState(
-    initialParam('archiveTo'),
-  )
   const [rowSelectionByTab, setRowSelectionByTab] = useState<
     Record<DoctorListTab, Record<string, boolean>>
   >({
     pendingSubmit: {},
     rectification: {},
-    submitted: {},
   })
   const [batchModeByTab, setBatchModeByTab] = useState<
-    Record<DoctorListTab, 'submit' | 'qc' | null>
+    Record<DoctorListTab, 'qc' | null>
   >({
     pendingSubmit: null,
     rectification: null,
-    submitted: null,
   })
   const rowSelection = rowSelectionByTab[listTab]
   const batchMode = batchModeByTab[listTab]
@@ -533,14 +540,13 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
         typeof updater === 'function' ? updater(current[listTab]) : updater,
     }))
   }
-  const setBatchMode = (value: 'submit' | 'qc' | null) => {
+  const setBatchMode = (value: 'qc' | null) => {
     setBatchModeByTab((current) => ({ ...current, [listTab]: value }))
   }
   const [pagination, setPagination] = useState(() => ({
     pageIndex: Math.max(0, (Number(initialParam('page', '1')) || 1) - 1),
     pageSize: Number(initialParam('pageSize')) || defaultPatientPageSize(),
   }))
-  const [batchSubmitOpen, setBatchSubmitOpen] = useState(false)
   const [batchQcOpen, setBatchQcOpen] = useState(false)
   const [cancelTaskTarget, setCancelTaskTarget] = useState<QcTask | null>(null)
   const tableWrapRef = useRef<HTMLDivElement>(null)
@@ -549,13 +555,8 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
     scoreMin,
     scoreMax,
     qcStatus,
-    archiveStatus,
     visitDateFrom,
     visitDateTo,
-    submitDateFrom,
-    submitDateTo,
-    archiveDateFrom,
-    archiveDateTo,
   ].join('|')
   const previousFilterSignatureRef = useRef(filterSignature)
   const pageResetSignature = [filterSignature, sort].join('|')
@@ -633,7 +634,7 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
   const isEligibleForBatch = (
     patient: PatientVisit,
     tab: DoctorListTab = listTab,
-    mode: 'submit' | 'qc' | null = batchMode,
+    mode: 'qc' | null = batchMode,
   ) => {
     if (
       tab !== 'pendingSubmit' ||
@@ -645,9 +646,6 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
       return false
     }
     const status = resolveDoctorMainStatus(patient, latestRoundByLsh.get(patient.lsh))
-    if (mode === 'submit') {
-      return status === '未提交'
-    }
     return (
       status === '未提交' &&
       canRunDoctorQc(patient, latestRoundByLsh.get(patient.lsh))
@@ -661,7 +659,6 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
       for (const tab of [
         'pendingSubmit',
         'rectification',
-        'submitted',
       ] as DoctorListTab[]) {
         const mode = batchModeByTab[tab]
         const selection = current[tab]
@@ -688,19 +685,6 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
         (!visitDateTo || date <= visitDateTo)
       )
     }
-    const matchesSubmitDate = (patient: PatientVisit) => {
-      if (!submitDateFrom && !submitDateTo) return true
-      const date = patient.submitTime?.slice(0, 10) ?? ''
-      return Boolean(date) &&
-        (!submitDateFrom || date >= submitDateFrom) &&
-        (!submitDateTo || date <= submitDateTo)
-    }
-    const matchesArchiveDate = (patient: PatientVisit) => {
-      if (!archiveDateFrom && !archiveDateTo) return true
-      const date = patient.archiveTime?.slice(0, 10) ?? ''
-      return Boolean(date) && (!archiveDateFrom || date >= archiveDateFrom) &&
-        (!archiveDateTo || date <= archiveDateTo)
-    }
     const matchesScore = (patient: PatientVisit) => {
       if (listTab !== 'pendingSubmit' || (!scoreMin && !scoreMax)) return true
       if (patient.score == null) return false
@@ -717,45 +701,21 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
           patient.name.toLowerCase().includes(keyword) ||
           patient.lsh.toLowerCase().includes(keyword)
         const matchesListTab =
-          listTab === 'pendingSubmit'
-            ? patient.archiveStatus !== 'archived' &&
-              doctorStatusLabel(patient, latestRound) === '未提交'
-            : patient.submitStatus === 'submitted' &&
-              (patient.archiveStatus === 'archived' ||
-                !latestRound ||
-                latestRound.status === '复核通过')
-        const matchesArchiveStatus =
-          listTab !== 'submitted' ||
-          archiveStatus === 'all' ||
-          (archiveStatus === 'archived'
-            ? patient.archiveStatus === 'archived'
-            : patient.archiveStatus !== 'archived')
+          listTab === 'pendingSubmit' &&
+          patient.archiveStatus !== 'archived' &&
+          doctorStatusLabel(patient, latestRound) === '未提交'
         return (
           matchesKeyword &&
           matchesListTab &&
-          matchesArchiveStatus &&
           matchesScore(patient) &&
           (qcStatus === 'all' || patient.qcStatus === qcStatus) &&
-          (listTab === 'submitted'
-            ? archiveStatus === 'archived'
-              ? matchesArchiveDate(patient)
-              : matchesSubmitDate(patient)
-            : matchesVisitDate(patient))
+          matchesVisitDate(patient)
         )
       })
       .sort((a, b) => {
-        if (sort === 'archiveTime') {
-          return (b.archiveTime ?? '').localeCompare(a.archiveTime ?? '')
-        }
         if (sort === 'latestQc') {
           return (
             (b.latestQcTime ?? '').localeCompare(a.latestQcTime ?? '') ||
-            b.visitTime.localeCompare(a.visitTime)
-          )
-        }
-        if (sort === 'submitTime') {
-          return (
-            (b.submitTime ?? '').localeCompare(a.submitTime ?? '') ||
             b.visitTime.localeCompare(a.visitTime)
           )
         }
@@ -772,17 +732,12 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
     latestRoundByLsh,
     search,
     listTab,
-    archiveStatus,
     qcStatus,
     visitDateFrom,
     visitDateTo,
-    submitDateFrom,
-    submitDateTo,
     scoreMin,
     scoreMax,
     sort,
-    archiveDateFrom,
-    archiveDateTo,
   ])
 
   const scopedRectificationRows = useMemo(
@@ -792,42 +747,27 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
         return Boolean(
           patient &&
             patient.archiveStatus !== 'archived' &&
-            message.status !== '复核通过',
+            message.status === '待整改',
         )
       }),
     [latestRoundByLsh, patientByLsh],
   )
   const filteredRectificationRows = useMemo(() => {
     const keyword = search.trim().toLowerCase()
-    const sortTime = (message: RectificationMessage) => {
-      if (message.status === '待整改') {
-        return message.reviewTime ?? message.feedbackTime
-      }
-      if (message.status === '复核通过') {
-        return (
-          message.reviewTime ??
-          message.doctorSubmitTime ??
-          message.feedbackTime
-        )
-      }
-      return message.doctorSubmitTime ?? message.feedbackTime
-    }
     return scopedRectificationRows
       .filter(
         (message) =>
-          (!keyword ||
-            message.patientName.toLowerCase().includes(keyword) ||
-            message.lsh.toLowerCase().includes(keyword)) &&
-          (rectificationStatus === 'all' ||
-            message.status === rectificationStatus),
+          !keyword ||
+          message.patientName.toLowerCase().includes(keyword) ||
+          message.lsh.toLowerCase().includes(keyword),
       )
       .sort(
         (a, b) =>
-          rectificationStatusPriority[a.status] -
-            rectificationStatusPriority[b.status] ||
-          sortTime(b).localeCompare(sortTime(a)),
+          rectificationRoundIntro(b, messages).time.localeCompare(
+            rectificationRoundIntro(a, messages).time,
+          ),
       )
-  }, [scopedRectificationRows, search, rectificationStatus])
+  }, [scopedRectificationRows, search, messages])
   const rectificationPageCount = Math.max(
     1,
     Math.ceil(filteredRectificationRows.length / rectificationPageSize),
@@ -838,7 +778,7 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
   )
   useEffect(() => {
     setRectificationPage(1)
-  }, [search, rectificationStatus])
+  }, [search])
   useEffect(() => {
     setRectificationPage((current) =>
       Math.min(current, rectificationPageCount),
@@ -853,15 +793,9 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
         scoreMin,
         scoreMax,
         qc: qcStatus,
-        archive: archiveStatus,
         from: visitDateFrom,
         to: visitDateTo,
-        submitFrom: submitDateFrom,
-        submitTo: submitDateTo,
         sort,
-        archiveFrom: archiveDateFrom,
-        archiveTo: archiveDateTo,
-        rectificationStatus,
         rectificationPage: String(rectificationPage),
         rectificationPageSize: String(rectificationPageSize),
         page: String(pagination.pageIndex + 1),
@@ -874,15 +808,9 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
     scoreMin,
     scoreMax,
     qcStatus,
-    archiveStatus,
     visitDateFrom,
     visitDateTo,
-    submitDateFrom,
-    submitDateTo,
     sort,
-    archiveDateFrom,
-    archiveDateTo,
-    rectificationStatus,
     rectificationPage,
     rectificationPageSize,
     pagination.pageIndex,
@@ -896,15 +824,9 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
       scoreMin,
       scoreMax,
       qc: qcStatus,
-      archive: archiveStatus,
       from: visitDateFrom,
       to: visitDateTo,
-      submitFrom: submitDateFrom,
-      submitTo: submitDateTo,
       sort,
-      archiveFrom: archiveDateFrom,
-      archiveTo: archiveDateTo,
-      rectificationStatus,
       rectificationPage: String(rectificationPage),
       rectificationPageSize: String(rectificationPageSize),
       page: String(pagination.pageIndex + 1),
@@ -966,33 +888,16 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                   doctorStatusLabel(patient, latestRound) === '未提交'
                 )
               }
-              return (
-                patient.submitStatus === 'submitted' &&
-                (patient.archiveStatus === 'archived' ||
-                  !latestRound ||
-                  latestRound.status === '复核通过')
-              )
+              return false
             })
       const resetKey = `${listTab}:${focusLsh}`
       if (!targetInQueue || focusResetRef.current === resetKey) return
       focusResetRef.current = resetKey
       setSearch('')
-      if (listTab === 'rectification') {
-        setRectificationStatus('all')
-      } else if (listTab === 'submitted') {
-        setArchiveStatus('all')
-        setArchiveDateFrom('')
-        setArchiveDateTo('')
-        setSubmitDateFrom('')
-        setSubmitDateTo('')
-        setQcStatus('all')
-        setSort('submitTime')
-      } else {
+      if (listTab === 'pendingSubmit') {
         setQcStatus('all')
         setVisitDateFrom('')
         setVisitDateTo('')
-        setSubmitDateFrom('')
-        setSubmitDateTo('')
         setScoreMin('')
         setScoreMax('')
       }
@@ -1091,35 +996,6 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
         header: visitTimeLabel,
         cell: (info) => info.getValue(),
       }),
-      ...(listTab !== 'pendingSubmit'
-        ? [
-            columnHelper.accessor('submitTime', {
-              header: '提交时间',
-              cell: (info) => info.getValue() ?? '-',
-            }),
-          ]
-        : []),
-      ...(listTab === 'submitted'
-        ? [
-            columnHelper.display({
-              id: 'archiveStatus',
-              header: '归档状态',
-              cell: ({ row }) => (
-                <StatusTag
-                  value={
-                    row.original.archiveStatus === 'archived'
-                      ? '已归档'
-                      : '待归档'
-                  }
-                />
-              ),
-            }),
-            columnHelper.accessor('archiveTime', {
-              header: '归档时间',
-              cell: (info) => info.getValue() ?? '-',
-            }),
-          ]
-        : []),
       columnHelper.accessor('qcStatus', {
         header: listTab === 'pendingSubmit' ? '自检状态' : '质控状态',
         cell: (info) => {
@@ -1153,11 +1029,11 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
           ]
         : []),
       columnHelper.accessor('latestQcTime', {
-        header: listTab === 'pendingSubmit' ? '最新自检时间' : '最新质控时间',
+        header: '最新自检时间',
         cell: ({ row }) => doctorQcTimeLabel(row.original),
       }),
       columnHelper.accessor('score', {
-        header: listTab === 'pendingSubmit' ? '自检得分' : '质控得分',
+        header: '自检得分',
         cell: (info) => (info.getValue() ?? '-'),
       }),
       columnHelper.accessor('highCount', {
@@ -1182,7 +1058,7 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                 type="button"
                 onClick={() => openRecord(row.original.lsh)}
               >
-                查看
+                查看质控详情
               </button>
               {listTab === 'pendingSubmit' &&
               row.original.qcStatus === 'failed' &&
@@ -1191,19 +1067,25 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                 <button
                   className="btn sm warning"
                   type="button"
-                  onClick={() => {
-                    void dataService
-                      .updateQcTaskStatus(task.id, 'queued')
-                      .then(() => {
-                        load(true)
-                      })
-                      .catch((reason) =>
-                        push(
-                          reason instanceof Error
-                            ? reason.message
-                            : '重试失败',
-                        ),
+                  onClick={async () => {
+                    try {
+                      const syncResult =
+                        await dataService.syncDoctorDraftToHis(
+                          row.original.lsh,
+                        )
+                      if (!syncResult.synced) {
+                        push('HIS 文书版本已更新，请先重新加载核对')
+                        return
+                      }
+                      await dataService.updateQcTaskStatus(task.id, 'queued')
+                      load(true)
+                    } catch (reason) {
+                      push(
+                        reason instanceof Error
+                          ? reason.message
+                          : '重试失败',
                       )
+                    }
                   }}
                 >
                   <RotateCcw size={12} />
@@ -1258,15 +1140,6 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
 
   const selected = table.getSelectedRowModel().rows
   const selectedPatients = selected.map((row) => row.original)
-  const batchSubmitPatients =
-    listTab === 'pendingSubmit'
-      ? selectedPatients.filter((patient) => {
-          return (
-            resolveDoctorMainStatus(patient, latestRoundByLsh.get(patient.lsh)) ===
-            '未提交'
-          )
-        })
-      : []
   const batchQcPatients = selectedPatients.filter((patient) => {
     const status = resolveDoctorMainStatus(
       patient,
@@ -1278,12 +1151,7 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
       canRunDoctorQc(patient, latestRoundByLsh.get(patient.lsh))
     )
   })
-  const batchTargets =
-    batchMode === 'submit'
-      ? batchSubmitPatients
-      : batchMode === 'qc'
-        ? batchQcPatients
-        : []
+  const batchTargets = batchMode === 'qc' ? batchQcPatients : []
   const batchHint =
     batchMode === null
       ? '请选择批量操作后，再勾选符合条件的病历。'
@@ -1303,116 +1171,7 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          {listTab === 'rectification' ? (
-            <select
-              className="select"
-              data-ann="doctor-rectification-status-filter"
-              value={rectificationStatus}
-              onChange={(event) =>
-                setRectificationStatus(
-                  event.target.value as
-                    | 'all'
-                    | '待整改'
-                    | '已整改待复核'
-                    | '已退回',
-                )
-              }
-              aria-label="整改状态"
-            >
-              <option value="all">全部整改状态</option>
-              <option value="待整改">待整改</option>
-              <option value="已整改待复核">
-                {rectificationStatusLabel('已整改待复核')}
-              </option>
-            </select>
-          ) : listTab === 'submitted' ? (
-            <>
-              <select
-                className="select"
-                data-ann="doctor-patient-archive-status-filter"
-                value={archiveStatus}
-                onChange={(event) =>
-                  setArchiveStatus(event.target.value as DoctorArchiveFilter)
-                }
-                aria-label="归档状态"
-              >
-                <option value="all">全部归档状态</option>
-                <option value="ready">待归档</option>
-                <option value="archived">已归档</option>
-              </select>
-              <select
-                className="select"
-                data-ann="doctor-patient-qc-filter"
-                value={qcStatus}
-                onChange={(event) =>
-                  setQcStatus(event.target.value as 'all' | PatientVisit['qcStatus'])
-                }
-              >
-                <option value="all">全部质控状态</option>
-                <option value="not_run">未质控</option>
-                <option value="queued">排队中</option>
-                <option value="running">质控中</option>
-                <option value="done">已质控</option>
-                <option value="cancelled">已取消</option>
-                <option value="failed">质控失败</option>
-              </select>
-              {archiveStatus === 'archived' ? (
-                <div className="filter-date-range">
-                  <span>归档时间</span>
-                  <input
-                    className="input"
-                    type="date"
-                    aria-label="归档时间起"
-                    title="按归档时间筛选"
-                    value={archiveDateFrom}
-                    onChange={(event) => setArchiveDateFrom(event.target.value)}
-                  />
-                  <span>至</span>
-                  <input
-                    className="input"
-                    type="date"
-                    aria-label="归档时间止"
-                    title="按归档时间筛选"
-                    value={archiveDateTo}
-                    onChange={(event) => setArchiveDateTo(event.target.value)}
-                  />
-                </div>
-              ) : (
-                <div className="filter-date-range">
-                  <span>提交时间</span>
-                  <input
-                    className="input"
-                    type="date"
-                    aria-label="提交时间起"
-                    title="按提交时间筛选"
-                    value={submitDateFrom}
-                    onChange={(event) => setSubmitDateFrom(event.target.value)}
-                  />
-                  <span>至</span>
-                  <input
-                    className="input"
-                    type="date"
-                    aria-label="提交时间止"
-                    title="按提交时间筛选"
-                    value={submitDateTo}
-                    onChange={(event) => setSubmitDateTo(event.target.value)}
-                  />
-                </div>
-              )}
-              <select
-                className="select"
-                value={sort}
-                onChange={(event) => setSort(event.target.value as DoctorPatientSort)}
-                aria-label="排序方式"
-              >
-                <option value="submitTime">按提交时间（最新在前）</option>
-                <option value="archiveTime">按归档时间（最新在前）</option>
-                <option value="latestQc">按最新质控时间</option>
-                <option value="scoreAsc">按质控得分（低分在前）</option>
-                <option value="highDesc">按高危问题（多在前）</option>
-              </select>
-            </>
-          ) : (
+          {listTab === 'rectification' ? null : (
             <>
               <select
                 className="select"
@@ -1494,22 +1253,11 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
             onClick={() => {
               setSearch('')
               if (listTab === 'rectification') {
-                setRectificationStatus('all')
                 setRectificationPage(1)
-              } else if (listTab === 'submitted') {
-                setArchiveStatus('all')
-                setArchiveDateFrom('')
-                setArchiveDateTo('')
-                setSubmitDateFrom('')
-                setSubmitDateTo('')
-                setQcStatus('all')
-                setSort('submitTime')
               } else {
                 setQcStatus('all')
                 setVisitDateFrom('')
                 setVisitDateTo('')
-                setSubmitDateFrom('')
-                setSubmitDateTo('')
                 setScoreMin('')
                 setScoreMax('')
                 setSort('visitTime')
@@ -1532,36 +1280,6 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                 : '未选择病历'}
             </strong>
             <div className="selection-actions">
-              {listTab === 'pendingSubmit' ? (
-                <button
-                  className={`btn sm batch-submit-btn ${batchMode === 'submit' ? 'is-active' : ''}`}
-                  data-ann="doctor-patient-batch-submit"
-                  type="button"
-                  title={
-                    batchMode === 'submit' && batchTargets.length === 0
-                      ? '再次点击退出批量提交'
-                      : undefined
-                  }
-                  onClick={() => {
-                    if (batchMode !== 'submit') {
-                      setBatchMode('submit')
-                      setRowSelection({})
-                      return
-                    }
-                    if (batchSubmitPatients.length > 0) {
-                      setBatchSubmitOpen(true)
-                      return
-                    }
-                    setBatchMode(null)
-                  }}
-                >
-                  <FileSignature size={13} />
-                  批量提交
-                  {batchMode === 'submit' && batchSubmitPatients.length > 0
-                    ? `（${batchSubmitPatients.length}）`
-                    : ''}
-                </button>
-              ) : null}
               <button
                 className={`btn sm batch-qc-btn ${batchMode === 'qc' ? 'is-active' : ''}`}
                 data-ann="doctor-patient-batch-qc"
@@ -1625,10 +1343,9 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                       <th>本轮高危问题数</th>
                       <th>标注问题数</th>
                       <th>整改状态</th>
-                      <th>本轮意见时间</th>
-                      <th>本轮意见</th>
+                      <th>本轮整改意见时间</th>
+                      <th>本轮整改意见</th>
                       <th>医生提交时间</th>
-                      <th>医生整改说明</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -1670,20 +1387,14 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                             />
                           </td>
                           <td>{intro.time}</td>
-                          <td>
-                            <strong>{intro.label}：</strong>
-                            {intro.text || '-'}
-                          </td>
+                          <td>{intro.text || '-'}</td>
                           <td>{message.doctorSubmitTime ?? '-'}</td>
-                          <td>{message.doctorNote ?? '-'}</td>
                           <td
                             className="actions"
                             data-ann="doctor-rectification-row-actions"
                           >
                             <button
-                              className={`btn sm ${
-                                message.status === '待整改' ? 'primary' : ''
-                              }`}
+                              className="btn sm primary"
                               type="button"
                               onClick={() =>
                                 openRecord(message.lsh, {
@@ -1692,7 +1403,7 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                                 })
                               }
                             >
-                              {message.status === '待整改' ? '去整改' : '查看'}
+                              去整改
                             </button>
                           </td>
                         </tr>
@@ -1764,36 +1475,6 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
         )}
       </section>
 
-      <ElectronicSignatureModal
-        open={batchSubmitOpen}
-        action="submit-records"
-        actionLabel="提交"
-        signerName={session?.user.name ?? '-'}
-        signerRole={session?.user.roleName}
-        recordIds={batchSubmitPatients.map((patient) => patient.lsh)}
-        details={[
-          { label: '签名事项', value: '提交病历' },
-          { label: '提交病历', value: `${batchSubmitPatients.length} 份` },
-        ]}
-        records={batchSubmitPatients.map((patient) => ({
-          name: patient.name,
-          lsh: patient.lsh,
-          dept: patient.dept,
-          doctorName: patient.doctorName,
-        }))}
-        onClose={() => setBatchSubmitOpen(false)}
-        onSigned={async () => {
-          for (const patient of batchSubmitPatients) {
-            await dataService.submitPatient(patient.lsh)
-          }
-          push(`已完成 ${batchSubmitPatients.length} 份病历的电子签名并提交`)
-          setBatchSubmitOpen(false)
-          setRowSelection({})
-          setBatchMode(null)
-          load(true)
-        }}
-      />
-
       <ConfirmDialog
         open={batchQcOpen}
         title="批量智能质控"
@@ -1801,6 +1482,17 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
         onCancel={() => setBatchQcOpen(false)}
         onConfirm={async () => {
           try {
+            for (const patient of batchQcPatients) {
+              const syncResult = await dataService.syncDoctorDraftToHis(
+                patient.lsh,
+              )
+              if (!syncResult.synced) {
+                push(
+                  `${patient.lsh} 的 HIS 文书版本已更新，请先重新加载核对`,
+                )
+                return
+              }
+            }
             await dataService.triggerDoctorQcBatch(
               batchQcPatients.map((patient) => patient.lsh),
             )
@@ -2211,7 +1903,6 @@ export function DoctorRecordPage() {
   const refreshHisBaselineRef = useRef(false)
   const autoSaveDraftRef = useRef<() => Promise<boolean>>(async () => false)
   const restoredDraftRef = useRef(false)
-  const [signOpen, setSignOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [conflictOpen, setConflictOpen] = useState(false)
   const [leaveDialog, setLeaveDialog] = useState<
@@ -2222,8 +1913,42 @@ export function DoctorRecordPage() {
   const [rectificationActions, setRectificationActions] = useState<
     Record<string, 'fixed'>
   >({})
-  const [rectificationNote, setRectificationNote] = useState('')
-  const [rectificationSignOpen, setRectificationSignOpen] = useState(false)
+  const leaseOwnerIdRef = useRef(
+    `doctor:${session?.user.id ?? 'anonymous'}:${Date.now()}:${Math.random()
+      .toString(36)
+      .slice(2)}`,
+  )
+  const [leaseHolder, setLeaseHolder] = useState<string | null>(null)
+  const [leaseGranted, setLeaseGranted] = useState(false)
+  const [leaseRetry, setLeaseRetry] = useState(0)
+
+  useEffect(() => {
+    if (!session || !lsh) return
+    if (patient?.archiveStatus === 'archived') {
+      setLeaseHolder(null)
+      setLeaseGranted(true)
+      return
+    }
+    const result = tryAcquirePatientLease(
+      lsh,
+      session,
+      leaseOwnerIdRef.current,
+    )
+    if (!result.acquired) {
+      setLeaseHolder(result.holder?.userName ?? '其他用户')
+      setLeaseGranted(false)
+      return
+    }
+    setLeaseHolder(null)
+    setLeaseGranted(true)
+    const timer = window.setInterval(() => {
+      renewPatientLease(lsh, leaseOwnerIdRef.current)
+    }, 10_000)
+    return () => {
+      window.clearInterval(timer)
+      releasePatientLease(lsh, leaseOwnerIdRef.current)
+    }
+  }, [lsh, leaseRetry, patient?.archiveStatus, session])
 
   const load = (silent = false) => {
     if (!silent) {
@@ -2263,17 +1988,25 @@ export function DoctorRecordPage() {
           const serverDraft = readDocumentSnapshot(SERVER_DOCUMENT_DRAFT_STORE)[lsh]
           const localBackup = readDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE)[lsh]
           const saveMeta = readDocumentSaveMeta(lsh)
-          const currentDocId =
-            selectedDocIdRef.current || nextDocuments[0]?.id || ''
-          const hasLocalState = Boolean(saved || serverDraft || localBackup)
-          const baselineVersion =
-            hisBaseVersionsRef.current[currentDocId] ??
-            nextHisVersions[currentDocId] ??
-            1
+          const pendingSaved = saveMeta?.hisSyncFailed ? saved : undefined
+          const hasLocalState = Boolean(
+            pendingSaved || serverDraft || localBackup,
+          )
+          const hasRecordedVersions = Boolean(
+            saveMeta?.hisVersions &&
+              Object.keys(saveMeta.hisVersions).length > 0,
+          )
           const hisVersionChanged = Boolean(
             hasLocalState &&
-              saveMeta?.hisVersion != null &&
-              baselineVersion > saveMeta.hisVersion,
+              (hasRecordedVersions
+                ? Object.entries(saveMeta?.hisVersions ?? {}).some(
+                    ([docId, baseVersion]) =>
+                      (nextHisVersions[docId] ?? 1) > baseVersion,
+                  )
+                : saveMeta?.hisVersion != null &&
+                  Object.values(nextHisVersions).some(
+                    (currentVersion) => currentVersion > saveMeta.hisVersion!,
+                  )),
           )
           if (hisVersionChanged) {
             setDocuments(nextDocuments)
@@ -2289,7 +2022,7 @@ export function DoctorRecordPage() {
             setConflictOpen(true)
             push('HIS 文书版本已更新，请重新加载最新内容')
           } else {
-            let restored = applyDocumentSnapshot(nextDocuments, saved)
+            let restored = applyDocumentSnapshot(nextDocuments, pendingSaved)
             restored = applyDocumentSnapshot(restored, serverDraft)
             restored = applyDocumentSnapshot(restored, localBackup)
             setDocuments(restored)
@@ -2315,6 +2048,15 @@ export function DoctorRecordPage() {
                 restoredDraftRef.current = true
                 push('已恢复本系统草稿')
               }
+            } else if (pendingSaved) {
+              dirtyRef.current = false
+              setDirty(false)
+              dirtySinceRef.current = null
+              setSaveState({
+                status: 'his_sync_failed',
+                savedAt: saveMeta?.savedAt,
+                message: 'HIS 尚未同步',
+              })
             } else {
               dirtyRef.current = false
               setDirty(false)
@@ -2431,6 +2173,7 @@ export function DoctorRecordPage() {
   useEffect(() => {
     if (loading || !dirty) return
     const timer = window.setTimeout(() => {
+      rememberLocalDraftBaseline(lsh, hisBaseVersionsRef.current)
       writeDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh, documents)
     }, 600)
     return () => window.clearTimeout(timer)
@@ -2439,14 +2182,23 @@ export function DoctorRecordPage() {
   useEffect(() => {
     const flushLocalBackup = () => {
       if (dirtyRef.current) {
+        rememberLocalDraftBaseline(lsh, hisBaseVersionsRef.current)
         writeDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh, documentsRef.current)
+        void autoSaveDraftRef.current()
       }
     }
     const flushWhenHidden = () => {
       if (document.visibilityState === 'hidden') flushLocalBackup()
     }
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!dirtyRef.current) return
+      if (
+        !dirtyRef.current &&
+        !['draft_saved', 'saving_draft', 'his_sync_failed', 'error'].includes(
+          saveStateRef.current.status,
+        )
+      ) {
+        return
+      }
       event.preventDefault()
       event.returnValue = ''
     }
@@ -2585,7 +2337,19 @@ export function DoctorRecordPage() {
     patientRounds.find((message) => message.roundId === requestedRoundId) ??
     (requestedRoundId || taskId ? undefined : patientRounds[0])
   useEffect(() => {
-    setRectificationActions({})
+    if (!relatedRound) {
+      setRectificationActions({})
+      return
+    }
+    const saved = Object.fromEntries(
+      Object.entries(relatedRound.issueStates ?? {})
+        .filter(([, state]) => state.status === 'fixed')
+        .map(([issueId]) => [issueId, 'fixed' as const]),
+    )
+    setRectificationActions({
+      ...saved,
+      ...readDoctorRectificationActionDraft(relatedRound.roundId),
+    })
   }, [relatedRound?.roundId])
   const rectificationEditable = relatedRound?.status === '待整改' && !isArchived
   const roundIssues = (() => {
@@ -2629,7 +2393,7 @@ export function DoctorRecordPage() {
     ['门诊初诊记录', '门诊复诊记录', '门急诊记录'].includes(selectedDoc?.name ?? '')
   const hasActiveRound = Boolean(
     relatedRound &&
-      ['待整改', '已整改待复核'].includes(relatedRound.status),
+      ['待整改', '已整改待确认'].includes(relatedRound.status),
   )
   const managementResultView = Boolean(
     patient &&
@@ -2650,13 +2414,13 @@ export function DoctorRecordPage() {
     (issue) => issue.severity === 'review',
   ).length
   const managementQcDisabledReason = isArchived
-    ? '病历已归档'
+    ? '病历已通过'
     : patient?.qcStatus === 'queued' || patient?.qcStatus === 'running'
       ? '智能质控运行中'
       : relatedRound?.status === '待整改'
         ? '医生整改中，暂不可发起智能质控'
-        : relatedRound?.status === '复核通过'
-          ? '本轮已复核通过'
+        : relatedRound?.status === '确认通过'
+          ? '本轮已确认通过'
           : '仅质控端可发起智能质控'
   const assistTabs = managementResultView
     ? [{ key: 'qc' as const, label: '整改处理' }]
@@ -2705,12 +2469,12 @@ export function DoctorRecordPage() {
     patient && !qcBusy && canRunDoctorQc(patient, relatedRound),
   )
   const qcLockedReason = isArchived
-    ? '病历已归档'
+    ? '病历已通过'
     : qcBusy
       ? '智能质控运行中'
       : relatedRound &&
-          ['待整改', '已整改待复核', '复核通过'].includes(relatedRound.status)
-        ? '当前处于整改或复核流程中'
+          ['待整改', '已整改待确认', '确认通过'].includes(relatedRound.status)
+        ? '当前处于整改或确认流程中'
         : !qcAllowed
           ? '当前状态暂不可发起智能质控'
           : ''
@@ -2929,12 +2693,22 @@ export function DoctorRecordPage() {
         const result = await dataService.saveDocumentDraft(lsh, docId)
         const savedAt = clockText(result.savedAt) || currentClockText()
         const currentMeta = readDocumentSaveMeta(lsh)
+        const baseVersions =
+          currentMeta?.hisVersions ??
+          (Object.keys(hisBaseVersionsRef.current).length > 0
+            ? { ...hisBaseVersionsRef.current }
+            : undefined)
         writeDocumentSnapshot(SERVER_DOCUMENT_DRAFT_STORE, lsh, snapshot)
         writeDocumentSaveMeta(lsh, {
           mode: 'draft',
           savedAt,
           hisSyncedAt: currentMeta?.hisSyncedAt,
-          hisVersion: currentMeta?.hisVersion,
+          hisVersion:
+            currentMeta?.hisVersion ??
+            (baseVersions
+              ? Math.max(1, ...Object.values(baseVersions))
+              : undefined),
+          hisVersions: baseVersions,
         })
         if (editRevisionRef.current === revision) {
           dirtyRef.current = false
@@ -2968,82 +2742,110 @@ export function DoctorRecordPage() {
     if (saveInFlightRef.current) {
       await saveInFlightRef.current.catch(() => undefined)
     }
-    const docId = selectedDocIdRef.current || documentsRef.current[0]?.id
+    const documents = documentsRef.current
+    const docId = selectedDocIdRef.current || documents[0]?.id
     if (!docId) return { saved: false, hisSynced: false }
-    const snapshot = documentsRef.current
+    const snapshot = documents
+    const syncSnapshot = documentsToSnapshot(documents)
     const revision = editRevisionRef.current
-    const baseHisVersion =
-      hisBaseVersionsRef.current[docId] ?? readDocumentSaveMeta(lsh)?.hisVersion ?? 1
-    const idempotencyKey = `${lsh}:${docId}:${revision}:${Date.now()}`
+    const previousMeta = readDocumentSaveMeta(lsh)
+    const baseVersions = Object.fromEntries(
+      documents.map((document) => [
+        document.id,
+        hisBaseVersionsRef.current[document.id] ??
+          previousMeta?.hisVersions?.[document.id] ??
+          previousMeta?.hisVersion ??
+          1,
+      ]),
+    )
+    const baseHisVersion = Math.max(1, ...Object.values(baseVersions))
     setSaving(true)
     const run = (async (): Promise<SaveResult> => {
       try {
         setSaveState({ status: 'saving' })
-        const result = await dataService.saveDocument(lsh, docId)
-        const savedAt = clockText(result.savedAt) || currentClockText()
+        let savedAt = ''
+        for (const document of documents) {
+          const result = await dataService.saveDocument(lsh, document.id)
+          savedAt = clockText(result.savedAt) || savedAt || currentClockText()
+        }
         const changedDuringSave = editRevisionRef.current !== revision
         writeDocumentSnapshot(DOCUMENT_SAVED_STORE, lsh, snapshot)
-        if (!changedDuringSave) {
-          dirtyRef.current = false
-          setDirty(false)
-          dirtySinceRef.current = null
-          clearDocumentSnapshot(SERVER_DOCUMENT_DRAFT_STORE, lsh)
-          clearDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh)
-        }
         writeDocumentSaveMeta(lsh, {
           mode: 'saved',
           savedAt,
           hisVersion: baseHisVersion,
+          hisVersions: baseVersions,
+          hisSyncFailed: true,
         })
         setSaveState({ status: 'saving', savedAt })
         try {
-          const synced = await dataService.syncDocumentContentToHis(lsh, docId, {
-            baseHisVersion,
-            idempotencyKey,
-          })
-          hisBaseVersionsRef.current[docId] = synced.hisVersion
-          const hisSyncedAt = clockText(synced.syncedAt) || currentClockText()
+          const synced = await dataService.syncDoctorDraftToHis(lsh, syncSnapshot)
+          if (!synced.synced) {
+            const message = 'HIS 文书版本已更新，本次内容未覆盖最新版本'
+            if (!changedDuringSave) {
+              setSaveState({
+                status: 'his_sync_failed',
+                savedAt,
+                message,
+              })
+            } else {
+              setSaveState({ status: 'unsaved' })
+            }
+            if (surfaceConflict) setConflictOpen(true)
+            push(message)
+            return {
+              saved: true,
+              hisSynced: false,
+              conflict: Boolean(synced.conflict),
+            }
+          }
+          hisBaseVersionsRef.current = { ...synced.hisVersions }
+          const hisSyncedAt =
+            clockText(synced.syncedAt) ||
+            previousMeta?.hisSyncedAt ||
+            currentClockText()
           if (changedDuringSave) {
             writeDocumentSaveMeta(lsh, {
               mode: 'saved',
               savedAt,
               hisSyncedAt,
-              hisVersion: synced.hisVersion,
+              hisVersion: Math.max(1, ...Object.values(synced.hisVersions)),
+              hisVersions: synced.hisVersions,
             })
             setSaveState({ status: 'unsaved' })
             return { saved: true, hisSynced: true }
           }
+          dirtyRef.current = false
+          setDirty(false)
+          dirtySinceRef.current = null
+          clearDocumentSnapshot(SERVER_DOCUMENT_DRAFT_STORE, lsh)
+          clearDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh)
           writeDocumentSaveMeta(lsh, {
             mode: 'saved',
             savedAt,
             hisSyncedAt,
-            hisVersion: synced.hisVersion,
+            hisVersion: Math.max(1, ...Object.values(synced.hisVersions)),
+            hisVersions: synced.hisVersions,
           })
           setSaveState({ status: 'saved', savedAt, hisSyncedAt })
           if (notify) push('文书已保存并同步 HIS')
           return { saved: true, hisSynced: true }
         } catch (reason) {
           const message = reason instanceof Error ? reason.message : 'HIS 同步失败'
-          const conflict = isHisVersionConflict(reason)
           writeDocumentSaveMeta(lsh, {
             mode: 'saved',
             savedAt,
             hisVersion: baseHisVersion,
+            hisVersions: baseVersions,
             hisSyncFailed: true,
           })
           if (changedDuringSave) {
             setSaveState({ status: 'unsaved' })
-          } else if (conflict) {
-            setSaveState({ status: 'his_sync_failed', savedAt, message })
           } else {
             setSaveState({ status: 'his_sync_failed', savedAt, message })
             push(`文书已保存到本系统，HIS 同步失败：${message}`)
           }
-          if (conflict) {
-            if (surfaceConflict) setConflictOpen(true)
-            push('HIS 文书版本已更新，本次内容未覆盖最新版本')
-          }
-          return { saved: true, hisSynced: false, conflict }
+          return { saved: true, hisSynced: false }
         }
       } catch (reason) {
         const message = reason instanceof Error ? reason.message : '保存失败'
@@ -3371,10 +3173,24 @@ export function DoctorRecordPage() {
   }
 
   useEffect(() => {
-    registerLeaveGuard(async () => {
+    registerLeaveGuard(async (mode = 'his') => {
+      if (mode === 'internal') {
+        if (dirtyRef.current) {
+          rememberLocalDraftBaseline(lsh, hisBaseVersionsRef.current)
+          writeDocumentSnapshot(
+            DOCUMENT_LOCAL_BACKUP_STORE,
+            lsh,
+            documentsRef.current,
+          )
+          await autoSaveDraftRef.current()
+        }
+        return true
+      }
       if (
         !dirtyRef.current &&
-        saveStateRef.current.status !== 'his_sync_failed'
+        !['draft_saved', 'saving_draft', 'his_sync_failed', 'error'].includes(
+          saveStateRef.current.status,
+        )
       ) {
         return true
       }
@@ -3396,19 +3212,15 @@ export function DoctorRecordPage() {
 
   if (loading) return <LoadingState label="正在加载病历" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
+  if (!leaseGranted && leaseHolder) {
+    return (
+      <ErrorState
+        description={`该病历正在由${leaseHolder}编辑，请稍后再试`}
+        onRetry={() => setLeaseRetry((current) => current + 1)}
+      />
+    )
+  }
 
-  const hasActiveRectification = ['待整改', '已整改待复核'].includes(
-    relatedRound?.status ?? '',
-  )
-  const submitDisabledReason = isArchived
-    ? '病历已归档'
-    : qcBusy
-      ? '智能质控运行中'
-      : hasActiveRectification
-        ? '请通过整改消息提交'
-        : patient.submitStatus === 'submitted'
-            ? '已提交，如需修改请联系管理端退回'
-          : ''
   const saveStatusLabel = (() => {
     const savedClock = saveState.savedAt ? ` ${saveState.savedAt}` : ''
     if (saveState.status === 'unsaved') return '未保存'
@@ -3452,7 +3264,6 @@ export function DoctorRecordPage() {
               <span>
                 {patient.sex} · {patient.age}岁
               </span>
-              {patient.bedNo ? <span>{patient.bedNo}</span> : null}
             </div>
           </div>
           <div className="record-main single-pane">
@@ -3525,21 +3336,6 @@ export function DoctorRecordPage() {
                 >
                   {saveButtonLabel}
                 </button>
-                <button
-                  className="btn sm primary"
-                  data-ann="doctor-record-submit-sign"
-                  type="button"
-                  disabled={Boolean(submitDisabledReason)}
-                  title={submitDisabledReason || undefined}
-                  onClick={async () => {
-                    const saveResult = await saveDocuments(false)
-                    if (!saveResult.saved || !saveResult.hisSynced) return
-                    setSignOpen(true)
-                  }}
-                >
-                  <FileSignature size={13} />
-                  提交签名
-                </button>
               </div>
             </div>
             {editing ? (
@@ -3559,15 +3355,11 @@ export function DoctorRecordPage() {
                       field={field}
                       editing={editing && Boolean(selectedDoc.editable)}
                       onChange={(value) => updateField(field.key, value)}
-                      fieldHistory={
-                        relatedRound
-                          ? getFieldModificationHistory(
-                              lsh,
-                              selectedDoc.id,
-                              field.key,
-                            )
-                          : undefined
-                      }
+                      fieldHistory={getFieldModificationHistory(
+                        lsh,
+                        selectedDoc.id,
+                        field.key,
+                      )}
                       highlight={
                         highlight?.docId === selectedDoc?.id && highlight.fieldKey === field.key
                           ? highlight.severity
@@ -3787,7 +3579,7 @@ export function DoctorRecordPage() {
                                   }
                                   title={
                                     isArchived
-                                      ? '病历已归档'
+                                      ? '病历已通过'
                                       : getIssueFixTitle(issue)
                                   }
                                   onClick={() => openIssueFix(issue)}
@@ -3809,7 +3601,7 @@ export function DoctorRecordPage() {
                                   data-ann="doctor-issue-rule-feedback"
                                   type="button"
                                   disabled={isArchived}
-                                  title={isArchived ? '病历已归档' : undefined}
+                                  title={isArchived ? '病历已通过' : undefined}
                                   onClick={() => openFalsePositive(issue)}
                                 >
                                   规则反馈
@@ -3921,21 +3713,6 @@ export function DoctorRecordPage() {
                       </article>
                     )
                   })}
-                    {rectificationEditable ? (
-                      <label className="form-field">
-                        <span>
-                          整改说明 <span style={{ color: 'var(--danger)' }}>*</span>
-                        </span>
-                        <textarea
-                          className="input"
-                          data-ann="doctor-record-rectification-note"
-                          style={{ minHeight: 76, padding: 9 }}
-                          value={rectificationNote}
-                          placeholder="请说明本轮整改处理情况"
-                          onChange={(event) => setRectificationNote(event.target.value)}
-                        />
-                      </label>
-                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -3945,14 +3722,54 @@ export function DoctorRecordPage() {
                     className="btn primary sm"
                     data-ann="doctor-record-submit-rectification"
                     type="button"
-                    disabled={rectificationNote.trim().length < 4}
-                    title={
-                      rectificationNote.trim().length < 4 ? '请填写整改说明' : undefined
-                    }
+                    disabled={saving}
                     onClick={async () => {
+                      if (!relatedRound) return
                       const saveResult = await saveDocuments(false)
                       if (!saveResult.saved || !saveResult.hisSynced) return
-                      setRectificationSignOpen(true)
+                      recordRoundFieldChanges({
+                        lsh,
+                        roundId: relatedRound.roundId,
+                        roundNo: relatedRound.roundNo,
+                        documents,
+                        time: currentClockText(),
+                      })
+                      const issueActions = Object.entries(rectificationActions).map(
+                        ([issueId]) => ({
+                          issueId,
+                          action: 'fixed' as const,
+                        }),
+                      )
+                      try {
+                        const next = await dataService.submitRectification(
+                          relatedRound.id,
+                          '已整改待确认',
+                          '',
+                          issueActions,
+                        )
+                        setMessages((current) =>
+                          current.map((message) =>
+                            message.id === next.id ? next : message,
+                          ),
+                        )
+                        setPatient((current) =>
+                          current
+                            ? { ...current, processStatus: '待处理' }
+                            : current,
+                        )
+                        writeDoctorRectificationActionDraft(
+                          relatedRound.roundId,
+                          {},
+                        )
+                        setRectificationActions({})
+                        push('本轮整改已提交')
+                      } catch (reason) {
+                        push(
+                          reason instanceof Error
+                            ? reason.message
+                            : '本轮整改提交失败',
+                        )
+                      }
                     }}
                   >
                     提交本轮整改
@@ -4168,7 +3985,11 @@ export function DoctorRecordPage() {
           const issue = oneClickIssue
           if (!applyIssueFieldFix(issue)) return
           if (relatedRound && assistTab === 'rectification') {
-            setRectificationActions((current) => ({ ...current, [issue.id]: 'fixed' }))
+            setRectificationActions((current) => {
+              const next = { ...current, [issue.id]: 'fixed' as const }
+              writeDoctorRectificationActionDraft(relatedRound.roundId, next)
+              return next
+            })
           } else {
             try {
               await dataService.updateDoctorIssueStatus(issue.id, 'fixed')
@@ -4393,78 +4214,6 @@ export function DoctorRecordPage() {
         </div>
       </Drawer>
 
-      <ElectronicSignatureModal
-        open={signOpen}
-        action="submit-record"
-        actionLabel="提交"
-        signerName={session?.user.name ?? patient.doctorName}
-        signerRole={session?.user.roleName}
-        recordIds={[lsh]}
-        details={[
-          { label: '签名事项', value: '提交病历' },
-          { label: '病历', value: `${patient.name} · ${patient.lsh}` },
-        ]}
-        onClose={() => setSignOpen(false)}
-        onSigned={async () => {
-          const next = await dataService.submitPatient(lsh)
-          setPatient(next)
-          dirtyRef.current = false
-          setDirty(false)
-          setSignOpen(false)
-          closeWorkspaceDetail(`record:${lsh}`)
-          navigate(doctorQueuePath('submitted', lsh))
-          push('电子签名完成，病历已提交')
-        }}
-      />
-
-      <ElectronicSignatureModal
-        open={rectificationSignOpen}
-        action="submit-rectification"
-        actionLabel="提交"
-        signerName={session?.user.name ?? patient.doctorName}
-        signerRole={session?.user.roleName}
-        recordIds={[lsh]}
-        details={[
-          { label: '签名事项', value: '提交整改' },
-          { label: '病历', value: `${patient.name} · ${patient.lsh}` },
-          { label: '整改说明', value: rectificationNote },
-        ]}
-        onClose={() => setRectificationSignOpen(false)}
-        onSigned={async () => {
-          if (!relatedRound) return
-          recordRoundFieldChanges({
-            lsh,
-            roundId: relatedRound.roundId,
-            roundNo: relatedRound.roundNo,
-            documents,
-            time: currentClockText(),
-          })
-          const nextStatus = '已整改待复核'
-          const issueActions = Object.entries(rectificationActions).map(
-            ([issueId, action]) => ({
-              issueId,
-              action: 'fixed' as const,
-            }),
-          )
-          const next = await dataService.submitRectification(
-            relatedRound.id,
-            nextStatus,
-            rectificationNote,
-            issueActions,
-          )
-          setMessages((current) =>
-            current.map((message) => (message.id === next.id ? next : message)),
-          )
-          setPatient((current) =>
-            current ? { ...current, processStatus: '待处理' } : current,
-          )
-          setRectificationActions({})
-          setRectificationNote('')
-          setRectificationSignOpen(false)
-          push('整改已提交，等待质控复核')
-        }}
-      />
-
       <ConfirmDialog
         open={conflictOpen}
         title="内容已在其他窗口更新"
@@ -4608,15 +4357,15 @@ export function DoctorMessagesPage() {
   const latestByLsh = groupRectificationMessages(messages)
   const statusPriority: Record<RectificationMessage['status'], number> = {
     待整改: 0,
-    已整改待复核: 1,
-    复核通过: 2,
+    已整改待确认: 1,
+    确认通过: 2,
     已退回: 3,
   }
   const sortTime = (message: RectificationMessage) => {
     if (message.status === '待整改') {
       return message.feedbackTime
     }
-    if (message.status === '复核通过') {
+    if (message.status === '确认通过') {
       return message.reviewTime ?? message.doctorSubmitTime ?? message.feedbackTime
     }
     return message.doctorSubmitTime ?? message.feedbackTime
@@ -4693,8 +4442,8 @@ export function DoctorMessagesPage() {
           >
             <option value="all">全部整改状态</option>
             <option value="待整改">待整改</option>
-            <option value="已整改待复核">{rectificationStatusLabel('已整改待复核')}</option>
-            <option value="复核通过">{rectificationStatusLabel('复核通过')}</option>
+            <option value="已整改待确认">{rectificationStatusLabel('已整改待确认')}</option>
+            <option value="确认通过">{rectificationStatusLabel('确认通过')}</option>
           </select>
         </div>
         {loading ? (
@@ -4949,7 +4698,7 @@ export function DoctorTasksPage() {
                             navigate(`/doctor/records/${task.lsh}?${params.toString()}`)
                           }}
                         >
-                          查看
+                查看质控详情
                         </button>
                       ) : null}
                       {task.status === 'queued' || task.status === 'running' ? (

@@ -111,14 +111,18 @@ export function StatusTag({ value }: { value: string }) {
   const className = (() => {
     if (value === '待整改') return 'orange'
     if (value === '待归档') return 'blue'
-    if (value === '已整改待复核') return 'blue'
+    if (value === '已整改待确认') return 'blue'
     if (value === '已退回') return 'red'
     if (value.startsWith('已取消')) return 'gray'
     if (['排队中', '质控中'].includes(value)) return 'gray'
-    if (value.startsWith('待复核') || value.startsWith('待整改')) return 'orange'
+    if (value.startsWith('待确认') || value.startsWith('待整改')) return 'orange'
     if (value.startsWith('已归档')) return 'green'
     if (value.startsWith('已提交')) return 'blue'
-    if (['已归档', '复核通过', '成功', '已质控', '已完成', '已映射', '启用'].includes(value)) {
+    if (
+      ['已归档', '已通过', '确认通过', '成功', '已质控', '已完成', '已映射', '启用'].includes(
+        value,
+      )
+    ) {
       return 'green'
     }
     if (

@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AppProviders'
+import { dataService } from '../services/dataService'
 import {
   getLoginPath,
   isDemoEnvironment,
@@ -245,7 +246,8 @@ export function EmbedEntryPage() {
   useEffect(() => {
     let alive = true
     embedLogin(params)
-      .then(() => {
+      .then(async () => {
+        await dataService.autoRunDoctorQcOnEntry().catch(() => undefined)
         if (!alive) return
         navigate(params.lsh ? `/doctor/records/${params.lsh}` : '/doctor/patients', {
           replace: true,

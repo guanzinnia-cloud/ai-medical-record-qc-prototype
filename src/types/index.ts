@@ -101,6 +101,7 @@ export type ProcessStatus =
   | '编辑中/未提交'
   | '已提交待质控'
   | '待处理'
+  | '已通过'
   | '已归档'
 
 export interface PatientVisit {
@@ -353,10 +354,10 @@ export interface RectificationMessage {
   doctorName: string
   status:
     | '待整改'
-    | '已整改待复核'
-    | '复核通过'
+    | '已整改待确认'
+    | '确认通过'
     | '已退回'
-  reviewResult?: '复核通过' | '退回整改'
+  reviewResult?: '确认通过' | '退回整改'
   sourceRoundId?: string
   sourceTaskId?: string
   issueIds?: string[]
@@ -401,7 +402,7 @@ export interface RuleFeedbackRecord {
   roundId?: string
   roundNo?: number
   reviewNote?: string
-  reviewResult?: '复核通过' | '退回整改'
+  reviewResult?: '确认通过' | '退回整改'
   reviewerId?: string
   reviewer?: string
   reviewedAt?: string
@@ -427,6 +428,7 @@ export interface QcRule {
   updatedAt?: string
   ruleCode: string
   dimension: string
+  severity?: IssueSeverity
   module: string
   recordType: string
   businessEvent?: string
@@ -479,6 +481,7 @@ export type RuleModifyMode = 'one_click' | 'suggest'
 
 export interface CreateRuleInput {
   ruleContent: string
+  severity?: IssueSeverity
   module: string
   recordType: string
   sourceCategory: string
@@ -589,6 +592,7 @@ export interface OverviewIssueRow {
   visitType: VisitType
   ruleId: string
   issueName: string
+  severity: IssueSeverity
   module: string
   recordType: string
 }
@@ -598,16 +602,21 @@ export interface OverviewDashboardData {
     reviewed: number
     high: number
     avgScore: number | null
+    rectifying: number
+    confirmedPassed: number
     rectifyRate: number | null
-    archived: number
+    interceptRate: number | null
+    passedAvgScore: number | null
   }
   trend: Array<{ label: string; issues: number; high: number }>
   topRules: Array<{
     ruleId: string
     issueName: string
+    severity: IssueSeverity
     module: string
     recordType: string
     count: number
+    feedbackCount: number
   }>
   issueRows: OverviewIssueRow[]
   options: {

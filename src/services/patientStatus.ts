@@ -4,16 +4,16 @@ export type DoctorMainStatus =
   | '未提交'
   | '已提交'
   | '待整改'
-  | '待复核'
-  | '复核通过'
+  | '待确认'
+  | '确认通过'
   | '已退回'
   | '已归档'
 export type DoctorStatusLabel =
   | '未提交'
   | '已提交'
   | '待整改'
-  | '已整改待复核'
-  | '复核通过'
+  | '已整改待确认'
+  | '确认通过'
   | '已退回'
   | '已归档'
 
@@ -33,8 +33,8 @@ export function doctorStatusLabel(
   if (latestRound?.status === '待整改') {
     return '待整改'
   }
-  if (latestRound?.status === '已整改待复核') return '已整改待复核'
-  if (latestRound?.status === '复核通过') return '复核通过'
+  if (latestRound?.status === '已整改待确认') return '已整改待确认'
+  if (latestRound?.status === '确认通过') return '确认通过'
   if (latestRound?.status === '已退回') return '已退回'
   if (patient.submitStatus === 'unsubmitted') return '未提交'
   return '已提交'
@@ -45,8 +45,8 @@ export function resolveDoctorMainStatus(
   latestRound?: DoctorStatusRound | null,
 ): DoctorMainStatus {
   const label = doctorStatusLabel(patient, latestRound)
-  if (label === '已整改待复核') {
-    return '待复核'
+  if (label === '已整改待确认') {
+    return '待确认'
   }
   return label
 }
@@ -68,7 +68,7 @@ export function canRerunManagementQc(
     return false
   }
   if (!latestRound) return true
-  return !['待整改', '复核通过'].includes(latestRound.status)
+  return !['待整改', '确认通过'].includes(latestRound.status)
 }
 
 export function canRunDoctorQc(
@@ -79,7 +79,7 @@ export function canRunDoctorQc(
   if (patient.qcStatus === 'queued' || patient.qcStatus === 'running') return false
   return !(
     latestRound &&
-    ['待整改', '已整改待复核', '复核通过'].includes(latestRound.status)
+    ['待整改', '已整改待确认', '确认通过'].includes(latestRound.status)
   )
 }
 
@@ -96,7 +96,7 @@ export function canArchiveManagementRecord(
   }
   return !(
     latestRound &&
-    ['待整改', '已整改待复核'].includes(latestRound.status)
+    ['待整改', '已整改待确认'].includes(latestRound.status)
   )
 }
 
@@ -106,10 +106,10 @@ export function rectificationRoundIntro(
     'lsh' | 'roundNo' | 'sourceRoundId' | 'note' | 'feedbackTime'
   >,
   rounds: RectificationMessage[],
-): { label: '质控反馈' | '复核意见'; text: string; time: string } {
+): { label: '整改意见'; text: string; time: string } {
   if (message.roundNo === 1 || !message.sourceRoundId) {
     return {
-      label: '质控反馈',
+      label: '整改意见',
       text: message.note,
       time: message.feedbackTime,
     }
@@ -123,7 +123,7 @@ export function rectificationRoundIntro(
       (round) => round.lsh === message.lsh && round.roundNo === message.roundNo - 1,
     )
   return {
-    label: '复核意见',
+    label: '整改意见',
     text:
       sourceRound?.reviewNote?.trim() ||
       sourceRound?.note.trim() ||

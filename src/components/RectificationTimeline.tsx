@@ -69,7 +69,7 @@ export function RectificationTimeline({
                 </span>
               </button>
               <StatusTag value={rectificationRoundStatusLabel(round)} />
-              <time title={isFirst ? '本轮发起时间' : '上一轮复核退回时间'}>
+              <time title={isFirst ? '本轮发起时间' : '上一轮退回整改时间'}>
                 {initiatedAt}
               </time>
             </header>
@@ -77,20 +77,13 @@ export function RectificationTimeline({
               <>
                 {intro.text ? (
                   <div className="rectification-history-row">
-                    <span>{isFirst ? '质控反馈' : '复核意见'}</span>
+                    <span>整改意见</span>
                     <p>{intro.text}</p>
-                  </div>
-                ) : null}
-                {round.doctorNote ? (
-                  <div className="rectification-history-row">
-                    <span>整改说明</span>
-                    <p>{round.doctorNote}</p>
-                    <time>{round.doctorSubmitTime ?? '-'}</time>
                   </div>
                 ) : null}
                 {round.reviewNote && !hasNextRound ? (
                   <div className="rectification-history-row">
-                    <span>复核意见</span>
+                    <span>整改意见</span>
                     <p>{round.reviewNote}</p>
                     <time>{round.reviewTime ?? '-'}</time>
                   </div>

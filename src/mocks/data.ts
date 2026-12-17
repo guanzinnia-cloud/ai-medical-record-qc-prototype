@@ -34,6 +34,7 @@ import {
   getStandardDocumentDefinitionByName,
   sortDocumentNodesByCatalog,
 } from '../services/documentCatalog'
+import { inferRuleSeverity } from '../services/ruleSeverity'
 import ruleCatalog from './ruleCatalog.json'
 
 const scoringRules: QcRule[] = (ruleCatalog as QcRule[]).map((rule) => ({
@@ -433,13 +434,16 @@ const seededPatientVisits: PatientVisit[] = [
     doctorId: 'doctor_li',
     doctorName: '李舒然',
     submitStatus: 'submitted',
-    archiveStatus: 'pending',
+    archiveStatus: 'archived',
     qcStatus: 'done',
-    processStatus: '待处理',
+    processStatus: '已通过',
     score: 82,
     highCount: 1,
     reviewCount: 2,
     latestQcTime: '2026-12-03 09:45:12',
+    archiveSource: 'review_passed',
+    archiveTime: '2026-12-04 10:06:18',
+    archiveOperator: '王敏',
     historyAvailable: true,
   },
   {
@@ -578,13 +582,16 @@ const seededPatientVisits: PatientVisit[] = [
     doctorId: 'doctor_sun',
     doctorName: '孙嘉',
     submitStatus: 'submitted',
-    archiveStatus: 'pending',
+    archiveStatus: 'archived',
     qcStatus: 'done',
-    processStatus: '待处理',
+    processStatus: '已通过',
     score: 88,
     highCount: 1,
     reviewCount: 1,
     latestQcTime: '2026-12-06 09:18:22',
+    archiveSource: 'review_passed',
+    archiveTime: '2026-12-06 10:32:06',
+    archiveOperator: '王敏',
     historyAvailable: true,
   },
   {
@@ -722,13 +729,16 @@ const seededPatientVisits: PatientVisit[] = [
     doctorId: 'doctor_li',
     doctorName: '李舒然',
     submitStatus: 'submitted',
-    archiveStatus: 'pending',
+    archiveStatus: 'archived',
     qcStatus: 'done',
-    processStatus: '待处理',
+    processStatus: '已通过',
     score: 86,
     highCount: 1,
     reviewCount: 1,
     latestQcTime: '2026-12-06 09:10:18',
+    archiveSource: 'review_passed',
+    archiveTime: '2026-12-06 11:20:16',
+    archiveOperator: '王敏',
     historyAvailable: true,
   },
   {
@@ -4308,7 +4318,7 @@ function createDemoMessages(
   const doctors = demoDoctorRoster[visitType]
   const statuses: RectificationMessage['status'][] = [
     '待整改',
-    '已整改待复核',
+    '已整改待确认',
   ]
   return demoEligibleIssueIndices()
     .slice(0, limit)
@@ -4679,7 +4689,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
-    status: '已整改待复核',
+    status: '已整改待确认',
     doctorSubmitTime: '2026-12-05 18:20:10',
     doctorNote: '已核对检查结果引用，并补充血压变化说明。',
     issueIds: ['issue-006'],
@@ -4699,7 +4709,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
-    status: '复核通过',
+    status: '确认通过',
     reviewTime: '2026-12-04 10:06:18',
     reviewer: '王敏',
     reviewNote: '整改内容已核对，本轮通过。',
@@ -4737,7 +4747,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_sun',
     doctorNo: 'D100315',
     doctorName: '孙嘉',
-    status: '已整改待复核',
+    status: '已整改待确认',
     doctorSubmitTime: '2026-12-06 12:10:28',
     doctorNote: '已补充心电图结果及处理依据。',
     issueIds: ['issue-022'],
@@ -4868,7 +4878,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_sun',
     doctorNo: 'D100315',
     doctorName: '孙嘉',
-    status: '复核通过',
+    status: '确认通过',
     doctorSubmitTime: '2026-12-06 10:08:42',
     doctorNote: '已核对主诉与现病史时间，并统一为 1 月。',
     reviewTime: '2026-12-06 10:32:06',
@@ -4914,7 +4924,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
-    status: '已整改待复核',
+    status: '已整改待确认',
     doctorSubmitTime: '2026-12-06 14:05:16',
     doctorNote: '已补充脾胃病饮食和复诊要求，并核对出院诊断。',
     sourceRoundId: 'round-025',
@@ -5001,7 +5011,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
-    status: '已整改待复核',
+    status: '已整改待确认',
     doctorSubmitTime: '2026-12-06 16:05:48',
     doctorNote: '已补充抗感染疗程及复查安排。',
     sourceRoundId: 'round-032',
@@ -5047,7 +5057,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
-    status: '复核通过',
+    status: '确认通过',
     doctorSubmitTime: '2026-12-06 10:48:36',
     doctorNote: '已补充病情变化与处理意见的对应说明。',
     reviewTime: '2026-12-06 11:20:16',
@@ -5071,7 +5081,7 @@ export const rectificationMessages: RectificationMessage[] = [
     doctorId: 'doctor_li',
     doctorNo: 'D100238',
     doctorName: '李舒然',
-    status: '复核通过',
+    status: '确认通过',
     doctorSubmitTime: '2026-12-06 13:18:36',
     doctorNote: '已补充空腹及餐后血糖监测结果和出院时血糖水平。',
     reviewTime: '2026-12-06 14:26:08',
@@ -5298,7 +5308,24 @@ export const templates: TemplateItem[] = [
   },
 ]
 
-export const rules: QcRule[] = scoringRules
+const ruleSeverityByCode = new Map<
+  string,
+  NonNullable<QcRule['severity']>
+>()
+qcIssues.forEach((issue) => {
+  if (issue.ruleCode && !ruleSeverityByCode.has(issue.ruleCode)) {
+    ruleSeverityByCode.set(issue.ruleCode, issue.severity)
+  }
+})
+
+export const rules: QcRule[] = scoringRules.map((rule) => ({
+  ...rule,
+  severity:
+    rule.severity ??
+    ruleSeverityByCode.get(rule.ruleCode) ??
+    inferRuleSeverity(rule.dimension) ??
+    'review',
+}))
 
 export const scheduledTasks: ScheduledTask[] = [
   {
@@ -6098,8 +6125,8 @@ export const dictionaryItems: DictionaryItem[] = [
   { id: 'dict-008', category: '修改方式', code: 'suggest', label: '仅建议', sort: 20, enabled: true },
   { id: 'dict-009', category: '修改方式', code: 'readonly', label: '不可修改', sort: 30, enabled: true },
   { id: 'dict-010', category: '整改状态', code: 'todo', label: '待整改', sort: 10, enabled: true },
-  { id: 'dict-011', category: '整改状态', code: 'review', label: '已整改待复核', sort: 20, enabled: true },
-  { id: 'dict-012', category: '整改状态', code: 'pass', label: '复核通过', sort: 30, enabled: true },
+  { id: 'dict-011', category: '整改状态', code: 'review', label: '已整改待确认', sort: 20, enabled: true },
+  { id: 'dict-012', category: '整改状态', code: 'pass', label: '确认通过', sort: 30, enabled: true },
 ]
 
 export const fieldControls: FieldControlRow[] = [

@@ -240,29 +240,21 @@ function calculateDoctorCounts(
       patient.archiveStatus !== 'archived' &&
       doctorStatusLabel(patient, latestByLsh.get(patient.lsh)) === '未提交',
   ).length
-  const submitted = patients.filter(
-    (patient) =>
-      patient.submitStatus === 'submitted' &&
-      (patient.archiveStatus === 'archived' ||
-        !latestByLsh.has(patient.lsh) ||
-        latestByLsh.get(patient.lsh)?.status === '复核通过'),
-  ).length
-  const scopedRounds = Array.from(latestByLsh.values()).filter((message) => {
+  const pendingRectification = Array.from(latestByLsh.values()).filter((message) => {
     const patient = patients.find((item) => item.lsh === message.lsh)
     return Boolean(
       patient &&
         patient.archiveStatus !== 'archived' &&
-        message.status !== '复核通过',
+        message.status === '待整改',
     )
-  })
+  }).length
   return {
     pendingSubmit: { count: pendingSubmit },
     rectification: {
-      count: scopedRounds.length,
-      alert: scopedRounds.filter((message) => message.status === '待整改').length,
+      count: pendingRectification,
+      alert: pendingRectification,
       alertLabel: '待整改',
     },
-    submitted: { count: submitted },
   }
 }
 
@@ -276,12 +268,12 @@ function calculateQcCounts(
   const latestByLsh = latestRoundsByLsh(scopedMessages)
   const activeLsh = new Set(
     Array.from(latestByLsh.values())
-      .filter((message) => ['待整改', '已整改待复核'].includes(message.status))
+      .filter((message) => ['待整改', '已整改待确认'].includes(message.status))
       .map((message) => message.lsh),
   )
   const archiveReadyLsh = new Set(
     Array.from(latestByLsh.values())
-      .filter((message) => message.status === '复核通过')
+      .filter((message) => message.status === '确认通过')
       .map((message) => message.lsh),
   )
   const workbenchRecords = records.filter(
@@ -307,18 +299,18 @@ function calculateQcCounts(
   }).length
   const latestScoped = Array.from(latestByLsh.values())
   const activeRounds = latestScoped.filter((message) =>
-    ['待整改', '已整改待复核'].includes(message.status),
+    ['待整改', '已整改待确认'].includes(message.status),
   )
-  const reviewCount = activeRounds.filter(
-    (message) => message.status === '已整改待复核',
+  const confirmCount = activeRounds.filter(
+    (message) => message.status === '已整改待确认',
   ).length
   return {
     pending: { count: pending },
     issues: { count: issueCount },
     rectify: {
       count: activeRounds.length,
-      alert: reviewCount,
-      alertLabel: '待复核',
+      alert: confirmCount,
+      alertLabel: '待确认',
     },
     archiveReady: { count: archiveReady },
     archived: {
@@ -351,9 +343,10 @@ function resolveNonQueueTab(
   if (scheduledRunMatch) {
     const scheduledMenu = session.menus.find((menu) => menu.key === 'qc-scheduled')
     if (scheduledMenu) {
+      const runId = decodeURIComponent(scheduledRunMatch[1])
       return {
-        key: 'qc-scheduled-detail',
-        label: '批次详情',
+        key: `qc-scheduled-run:${runId}`,
+        label: dataService.scheduledRunName(runId),
         path: `${pathname}${search}`,
         menuKey: scheduledMenu.key,
         closable: true,
@@ -514,6 +507,26 @@ export function Shell() {
         : [],
     [currentTab, tabs],
   )
+  const visibleScheduledTabs = useMemo<WorkspaceTab[]>(() => {
+    if (!currentTab || currentTab.menuKey !== 'qc-scheduled') return []
+    const fixedTab: WorkspaceTab = {
+      key: 'qc-scheduled',
+      label: '定时质控任务',
+      path: '/qc/scheduled-tasks',
+      menuKey: 'qc-scheduled',
+      closable: false,
+    }
+    const details = tabs.filter(
+      (tab) => tab.closable && tab.menuKey === 'qc-scheduled',
+    )
+    if (
+      currentTab.closable &&
+      !details.some((tab) => tab.key === currentTab.key)
+    ) {
+      details.unshift(currentTab)
+    }
+    return [fixedTab, ...details]
+  }, [currentTab, tabs])
 
   useEffect(() => {
     if (!session || !currentTab || !currentTab.closable) return
@@ -630,7 +643,7 @@ export function Shell() {
 
   const guardedNavigate = async (path: string) => {
     if (path === `${location.pathname}${location.search}`) return
-    if (!(await runLeaveGuard())) return
+    if (!(await runLeaveGuard('internal'))) return
     navigate(path)
   }
 
@@ -641,7 +654,7 @@ export function Shell() {
 
   const closeTab = async (tab: WorkspaceTab) => {
     if (!tab.closable) return
-    if (tab.key === currentTab.key && !(await runLeaveGuard())) return
+    if (tab.key === currentTab.key && !(await runLeaveGuard('internal'))) return
     const siblingsBefore = tabs.filter(
       (item) =>
         item.menuKey === tab.menuKey &&
@@ -738,7 +751,7 @@ export function Shell() {
             className="btn sm"
             type="button"
             onClick={async () => {
-              if (!(await runLeaveGuard())) return
+              if (!(await runLeaveGuard('his'))) return
               logout()
               navigate(getLoginPath())
             }}
@@ -774,7 +787,7 @@ export function Shell() {
                   onClick={() => void guardedNavigate(menu.path)}
                 >
                   <span>{menu.label}</span>
-                  {queueContext.workbench === 'management' &&
+                  {menu.queue === 'rectification' ||
                   menu.queue === 'rectify' ? (
                     menu.alert != null ? (
                       <em
@@ -810,6 +823,47 @@ export function Shell() {
               aria-label="工作区页签"
             >
               {visiblePageTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab.key === currentTab.key}
+                  className={`workspace-tab page-tab ${
+                    tab.key === currentTab.key ? 'active' : ''
+                  }`}
+                  onClick={() => openTab(tab)}
+                >
+                  {tab.label}
+                  {tab.closable ? (
+                    <span
+                      className="tab-close"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`关闭 ${tab.label}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        void closeTab(tab)
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.stopPropagation()
+                          void closeTab(tab)
+                        }
+                      }}
+                    >
+                      <X size={12} />
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : visibleScheduledTabs.length > 0 ? (
+            <div
+              className="tabbar page-tabbar"
+              role="tablist"
+              aria-label="工作区页签"
+            >
+              {visibleScheduledTabs.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"

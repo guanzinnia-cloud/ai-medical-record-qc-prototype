@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Area,
   AreaChart,
@@ -110,6 +111,7 @@ function printPdf(html: string) {
 export function QcOverviewPage() {
   const { can } = useAuth()
   const { push } = useToast()
+  const navigate = useNavigate()
   const canOperate = can('qc.overview.operate')
   const today = formatDateInput(new Date())
   const [rangePreset, setRangePreset] = useState<OverviewRangePreset>('7d')
@@ -361,26 +363,48 @@ export function QcOverviewPage() {
       ['质控完成量', source.metrics.reviewed],
       ['高危问题数', source.metrics.high],
       ['平均质控得分', source.metrics.avgScore?.toFixed(1) ?? '-'],
+      ['整改中病历数', source.metrics.rectifying],
+      ['确认通过量', source.metrics.confirmedPassed],
       [
         '整改完成率',
         source.metrics.rectifyRate == null
           ? '-'
           : `${source.metrics.rectifyRate}%`,
       ],
-      ['归档完成量', source.metrics.archived],
+      [
+        '整改拦截率',
+        source.metrics.interceptRate == null
+          ? '-'
+          : `${source.metrics.interceptRate}%`,
+      ],
+      [
+        '已通过病历平均分',
+        source.metrics.passedAvgScore?.toFixed(1) ?? '-',
+      ],
       [],
       ['趋势粒度', exportGranularityLabel],
       ['时间', '问题总数', '高危问题数'],
       ...source.trend.map((item) => [item.label, item.issues, item.high]),
       [],
-      ['排名', '规则ID', '问题名称', '所属模块', '适用病历类型', '命中次数'],
+      [
+        '排名',
+        '规则ID',
+        '问题名称',
+        '等级',
+        '所属模块',
+        '适用病历类型',
+        '命中次数',
+        '反馈数',
+      ],
       ...source.topRules.map((rule, index) => [
         index + 1,
         rule.ruleId,
         rule.issueName,
+        rule.severity === 'high' ? '高危' : '需复核',
         rule.module,
         rule.recordType,
         rule.count,
+        rule.feedbackCount,
       ]),
     ]
   }
@@ -398,13 +422,24 @@ export function QcOverviewPage() {
       ['质控完成量', source.metrics.reviewed],
       ['高危问题数', source.metrics.high],
       ['平均质控得分', source.metrics.avgScore?.toFixed(1) ?? '-'],
+      ['整改中病历数', source.metrics.rectifying],
+      ['确认通过量', source.metrics.confirmedPassed],
       [
         '整改完成率',
         source.metrics.rectifyRate == null
           ? '-'
           : `${source.metrics.rectifyRate}%`,
       ],
-      ['归档完成量', source.metrics.archived],
+      [
+        '整改拦截率',
+        source.metrics.interceptRate == null
+          ? '-'
+          : `${source.metrics.interceptRate}%`,
+      ],
+      [
+        '已通过病历平均分',
+        source.metrics.passedAvgScore?.toFixed(1) ?? '-',
+      ],
     ]
       .map(
         ([label, value]) =>
@@ -420,11 +455,11 @@ export function QcOverviewPage() {
     const topRuleRowsHtml = source.topRules
       .map(
         (rule, index) =>
-          `<tr><td>${index + 1}</td><td>${escapeHtml(rule.ruleId)}</td><td>${escapeHtml(rule.issueName)}</td><td>${escapeHtml(rule.module)}</td><td>${escapeHtml(rule.recordType)}</td><td>${rule.count}</td></tr>`,
+          `<tr><td>${index + 1}</td><td>${escapeHtml(rule.ruleId)}</td><td>${escapeHtml(rule.issueName)}</td><td>${rule.severity === 'high' ? '高危' : '需复核'}</td><td>${escapeHtml(rule.module)}</td><td>${escapeHtml(rule.recordType)}</td><td>${rule.count}</td><td>${rule.feedbackCount}</td></tr>`,
       )
       .join('')
     const reportTitle = '质控分析报表'
-    const reportBody = `<h2>质控指标</h2><div class="metrics">${metricsHtml}</div><h2>质控问题趋势（${escapeHtml(exportGranularityLabel)}）</h2><table><thead><tr><th>时间</th><th>问题总数</th><th>高危问题数</th></tr></thead><tbody>${trendRowsHtml}</tbody></table><h2>高频问题 TOP50</h2><table><thead><tr><th>排名</th><th>规则ID</th><th>问题名称</th><th>所属模块</th><th>适用病历类型</th><th>命中次数</th></tr></thead><tbody>${topRuleRowsHtml}</tbody></table>`
+    const reportBody = `<h2>质控指标</h2><div class="metrics">${metricsHtml}</div><h2>质控问题趋势（${escapeHtml(exportGranularityLabel)}）</h2><table><thead><tr><th>时间</th><th>问题总数</th><th>高危问题数</th></tr></thead><tbody>${trendRowsHtml}</tbody></table><h2>高频问题 TOP50</h2><table><thead><tr><th>排名</th><th>规则ID</th><th>问题名称</th><th>等级</th><th>所属模块</th><th>适用病历类型</th><th>命中次数</th><th>反馈数</th></tr></thead><tbody>${topRuleRowsHtml}</tbody></table>`
     return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${reportTitle}</title><style>@page{size:A4;margin:12mm}body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:32px;color:#1f2329}h1{font-size:22px;margin:0 0 6px}h2{font-size:15px;margin:24px 0 8px}p{color:#666;font-size:12px}.scope{display:flex;gap:16px;flex-wrap:wrap;color:#666;font-size:12px}.scope strong{color:#1f2329}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}th,td{padding:8px 10px;border-bottom:1px solid #e9edf3;text-align:left}th{background:#f5f7fa}.metrics{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.metric{border:1px solid #e9edf3;border-radius:8px;padding:10px 14px;min-width:120px}.metric span{display:block;color:#888;font-size:11px}.metric strong{display:block;font-size:20px;margin-top:4px}@media print{body{padding:0}}</style></head><body><h1>病历智能质控系统 · ${reportTitle}</h1><div class="scope">${scopeHtml}<span>导出时间：<strong>${formatDateTime()}</strong></span></div>${reportBody}</body></html>`
   }
 
@@ -593,31 +628,47 @@ export function QcOverviewPage() {
       <div className="metric-grid overview-kpi-grid" data-ann="qc-overview-kpis">
         <div
           className="metric-card"
-          title="管理端质控池内、当前筛选周期内最近一次最终质控完成的已提交病历数。"
+          title="统计周期内至少完成 1 次管理端质控的去重病历数，同一病历多次质控只计 1 次。"
         >
           <span>质控完成量</span>
           <strong>{data.metrics.reviewed}</strong>
-          <small>周期内完成质控</small>
+          <small>周期内至少完成1次管理端质控的去重病历数</small>
         </div>
         <div
           className="metric-card danger"
-          title="管理端质控池当前最新结果中的高危问题总数。"
+          title="对纳入质控完成量的病历，每份只取最新一次质控结果的高危问题数求和。"
         >
           <span>高危问题数</span>
           <strong>{data.metrics.high}</strong>
-          <small>周期内新发现</small>
+          <small>质控完成量中各病历最新结果的高危问题数合计</small>
         </div>
         <div
           className="metric-card success"
-          title="当前筛选周期内完成质控病历最近一次最终质控得分的平均值，未计分病历不参与统计。"
+          title="纳入质控完成量的病历，每份取最新一次质控得分求平均；无得分不计入分母。"
         >
           <span>平均质控得分</span>
           <strong>{data.metrics.avgScore?.toFixed(1) ?? '-'}</strong>
-          <small>周期内完成病历</small>
+          <small>质控完成量中各病历最新质控得分的平均值</small>
         </div>
         <div
           className="metric-card warning"
-          title="当前筛选周期内复核通过的整改轮次数 ÷ 进入整改的轮次数。"
+          title="当前处于待整改或待整改确认状态的病历数；不受所选日期范围影响，仍受就诊类型、科室、医师筛选影响。"
+        >
+          <span>整改中病历数</span>
+          <strong>{data.metrics.rectifying}</strong>
+          <small>当前待整改或待整改确认病历数，不随日期范围变化</small>
+        </div>
+        <div
+          className="metric-card"
+          title="按确认通过时间落在统计周期内的去重病历数；直接通过和整改后通过均计入。"
+        >
+          <span>确认通过量</span>
+          <strong>{data.metrics.confirmedPassed}</strong>
+          <small>周期内确认通过的去重病历数，含直接通过</small>
+        </div>
+        <div
+          className="metric-card warning"
+          title="周期内进入整改的去重病历数为分母，其中截至周期末已确认通过的去重病历数为分子；同一病历只计 1 次。"
         >
           <span>整改完成率</span>
           <strong>
@@ -625,15 +676,27 @@ export function QcOverviewPage() {
               ? '-'
               : `${data.metrics.rectifyRate}%`}
           </strong>
-          <small>复核通过 / 进入整改</small>
+          <small>周期内进入整改且截至周期末已确认通过 ÷ 周期内进入整改</small>
         </div>
         <div
-          className="metric-card"
-          title="管理端质控池内、当前筛选周期内完成归档的病历数。"
+          className="metric-card danger"
+          title="周期内确认通过病历中，确认通过前至少被退回整改 1 次的去重病历数 ÷ 周期内确认通过病历数。"
         >
-          <span>归档完成量</span>
-          <strong>{data.metrics.archived}</strong>
-          <small>周期内完成归档</small>
+          <span>整改拦截率</span>
+          <strong>
+            {data.metrics.interceptRate == null
+              ? '-'
+              : `${data.metrics.interceptRate}%`}
+          </strong>
+          <small>周期内确认通过前曾退回整改 ÷ 周期内确认通过病历数</small>
+        </div>
+        <div
+          className="metric-card success"
+          title="周期内确认通过病历，取最终冻结质控得分求平均；无得分不计入分母。"
+        >
+          <span>已通过病历平均分</span>
+          <strong>{data.metrics.passedAvgScore?.toFixed(1) ?? '-'}</strong>
+          <small>周期内确认通过病历最终冻结质控得分的平均值</small>
         </div>
       </div>
 
@@ -643,7 +706,7 @@ export function QcOverviewPage() {
             <div>
               <div className="panel-title">质控问题趋势</div>
               <div className="panel-subtitle">
-                按当前筛选条件聚合问题总数与高危问题数
+                质控完成量内每份病历最新结果，按质控完成时间聚合问题总数与高危问题数
               </div>
             </div>
             <div className="segmented small">
@@ -717,7 +780,7 @@ export function QcOverviewPage() {
             <div>
               <div className="panel-title">高频问题 TOP50</div>
               <div className="panel-subtitle">
-                按最新一轮质控结果统计；同一病历同一规则同一文书同一问题仅计 1 次
+                质控完成量内每份病历最新结果的规则命中实例数，反馈数按统计周期统计
               </div>
             </div>
             <button
@@ -738,9 +801,11 @@ export function QcOverviewPage() {
                   <th>排名</th>
                   <th>规则ID</th>
                   <th>问题名称</th>
+                  <th>等级</th>
                   <th>所属模块</th>
                   <th>适用病历类型</th>
                   <th>命中次数</th>
+                  <th>反馈数</th>
                 </tr>
               </thead>
               <tbody>
@@ -755,9 +820,39 @@ export function QcOverviewPage() {
                     <td className="strong overview-rule-name" title={rule.issueName}>
                       {rule.issueName}
                     </td>
+                    <td>
+                      <span
+                        className={`tag ${
+                          rule.severity === 'high' ? 'red' : 'orange'
+                        }`}
+                      >
+                        {rule.severity === 'high' ? '高危' : '需复核'}
+                      </span>
+                    </td>
                     <td>{rule.module}</td>
                     <td>{rule.recordType}</td>
                     <td className="strong">{rule.count}</td>
+                    <td>
+                      {rule.feedbackCount > 0 ? (
+                        <button
+                          className="link-btn"
+                          type="button"
+                          onClick={() =>
+                            navigate(
+                              `/qc/rules?tab=feedback&rule=${encodeURIComponent(
+                                rule.ruleId,
+                              )}&from=${encodeURIComponent(
+                                dateFrom,
+                              )}&to=${encodeURIComponent(dateTo)}`,
+                            )
+                          }
+                        >
+                          {rule.feedbackCount}
+                        </button>
+                      ) : (
+                        <span className="muted-text">0</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

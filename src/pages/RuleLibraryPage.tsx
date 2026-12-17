@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth, useToast } from '../app/AppProviders'
 import {
   ConfirmDialog,
@@ -35,8 +36,10 @@ import {
 } from '../services/ruleScoring'
 import { inferRuleModifyMode } from '../services/ruleModifyMode'
 import { matchRule } from '../services/ruleMatching'
+import { inferRuleSeverity } from '../services/ruleSeverity'
 import type {
   CreateRuleInput,
+  IssueSeverity,
   QcRule,
   RuleFeedbackRecord,
   RuleImportDecision,
@@ -197,6 +200,7 @@ function normalizeSourceCategory(value?: string): RuleSourceCategory {
 function emptyCreateRuleForm(): CreateRuleInput {
   return {
     ruleContent: '',
+    severity: undefined,
     module: '',
     recordType: '',
     sourceCategory: '',
@@ -211,6 +215,7 @@ function ruleToEditForm(rule: QcRule): UpdateRuleInput {
   const resolved = resolveRuleScore(rule)
   return {
     ruleContent: rule.dimension,
+    severity: rule.severity,
     module: rule.module,
     recordType: rule.recordType,
     sourceCategory: rule.sourceCategory ?? '',
@@ -267,6 +272,11 @@ function normalizeRule(rule: QcRule, baseRules: QcRule[] = []): QcRule {
   return {
     ...rule,
     dimension: rule.dimension.replace(/（新增）$/g, ''),
+    severity:
+      rule.severity ??
+      baseRule?.severity ??
+      inferRuleSeverity(rule.dimension) ??
+      'review',
     sourceCategory,
     sourceFile,
     modifyMode: rule.modifyMode ?? baseRule?.modifyMode ?? 'suggest',
@@ -355,7 +365,7 @@ function ImportMatchBlock({
         ) : null}
         {match.status === 'duplicate' ? (
           <span className="rule-match-resolution">
-            默认合并到 {match.rules[0].ruleCode}，保留 1 条
+            保存时更新已有规则 {match.rules[0].ruleCode}
           </span>
         ) : null}
       </div>
@@ -560,6 +570,7 @@ function buildPreviewRules(fileName: string, sourceRules: QcRule[]): QcRule[] {
       ...template,
       id: `import-${kind}-${Date.now()}-${index + 1}`,
       ruleCode: `IMP-${String((seed % 9000) + 1000)}-${index + 1}`,
+      severity: inferRuleSeverity(patch.dimension ?? template.dimension),
       businessEvent: '',
       source,
       sourceCategory: '',
@@ -650,6 +661,7 @@ function buildPreviewRules(fileName: string, sourceRules: QcRule[]): QcRule[] {
     }),
     candidate('new', 8, 'XLS-0110', {
       dimension: '会诊记录未记录会诊医师职称',
+      severity: undefined,
       module: '会诊记录',
       recordType: '住院病历',
       scoreMode: 'unset',
@@ -674,6 +686,7 @@ function previewRequiredComplete(rule: QcRule) {
   return Boolean(
     rule.ruleCode.trim() &&
       rule.dimension.trim() &&
+      (rule.severity === 'high' || rule.severity === 'review') &&
       rule.module.trim() &&
       rule.recordType.trim() &&
       rule.score.trim() &&
@@ -811,6 +824,7 @@ function downloadCsv(filename: string, rows: Array<Array<string | number>>) {
 export function RuleLibraryPage() {
   const { can } = useAuth()
   const { push } = useToast()
+  const [searchParams] = useSearchParams()
   const canOperate = can('qc.rules.operate')
   const today = formatDateInput(new Date())
   const [activeTab, setActiveTab] = useState<'rules' | 'feedback'>('rules')
@@ -822,6 +836,9 @@ export function RuleLibraryPage() {
   const [sourceFilter, setSourceFilter] = useState('all')
   const [recordTypeFilter, setRecordTypeFilter] = useState('all')
   const [moduleFilter, setModuleFilter] = useState('all')
+  const [severityFilter, setSeverityFilter] = useState<
+    'all' | IssueSeverity
+  >('all')
   const [enabledFilter, setEnabledFilter] = useState('all')
   const [sortBy, setSortBy] = useState<RuleSort>('imported_desc')
   const [sourceCategoryOptions, setSourceCategoryOptions] = useState<
@@ -834,6 +851,8 @@ export function RuleLibraryPage() {
   const [feedbackVisitTypeFilter, setFeedbackVisitTypeFilter] =
     useState<FeedbackVisitType>('all')
   const [feedbackDeptFilter, setFeedbackDeptFilter] = useState('all')
+  const [feedbackDateFrom, setFeedbackDateFrom] = useState('')
+  const [feedbackDateTo, setFeedbackDateTo] = useState('')
   const [feedbackProcessFilter, setFeedbackProcessFilter] =
     useState<FeedbackProcessFilter>('all')
   const [feedbackBatchMode, setFeedbackBatchMode] = useState(false)
@@ -904,6 +923,18 @@ export function RuleLibraryPage() {
   useEffect(load, [])
 
   useEffect(() => {
+    const tab = searchParams.get('tab')
+    const ruleCode = searchParams.get('rule')
+    const from = searchParams.get('from')
+    const to = searchParams.get('to')
+    if (tab === 'feedback') setActiveTab('feedback')
+    if (ruleCode) setFeedbackRuleFilter(ruleCode)
+    if (from) setFeedbackDateFrom(from)
+    if (to) setFeedbackDateTo(to)
+    if (tab === 'feedback' || ruleCode || from || to) setFeedbackPage(1)
+  }, [searchParams])
+
+  useEffect(() => {
     setCreateMatchResult(null)
     setCreateResolution('create')
     setCreateError('')
@@ -952,6 +983,7 @@ export function RuleLibraryPage() {
       createForm.scoreValue > 0)
   const createValid =
     Boolean(createForm.ruleContent.trim()) &&
+    (createForm.severity === 'high' || createForm.severity === 'review') &&
     Boolean(createForm.module) &&
     Boolean(createForm.recordType) &&
     createScoreValid
@@ -1011,7 +1043,13 @@ export function RuleLibraryPage() {
           return
         }
         load(true)
-        push(createResolution === 'merge' ? '规则已合并' : '规则已新增')
+        push(
+          createResolution === 'replace'
+            ? '已保留新规则'
+            : createResolution === 'merge'
+              ? '已更新重复规则'
+              : '规则已新增',
+        )
         closeCreateRule()
       })
       .catch((reason) => {
@@ -1026,6 +1064,8 @@ export function RuleLibraryPage() {
       editRuleForm.scoreValue > 0)
   const editValid =
     Boolean(editRuleForm.ruleContent.trim()) &&
+    (editRuleForm.severity === 'high' ||
+      editRuleForm.severity === 'review') &&
     Boolean(editRuleForm.module) &&
     Boolean(editRuleForm.recordType) &&
     editScoreValid
@@ -1139,6 +1179,8 @@ export function RuleLibraryPage() {
           (recordTypeFilter === 'all' ||
             rule.recordType === recordTypeFilter) &&
           (moduleFilter === 'all' || rule.module === moduleFilter) &&
+          (severityFilter === 'all' ||
+            rule.severity === severityFilter) &&
           (enabledFilter === 'all' ||
             rule.enabled === (enabledFilter === 'enabled')),
       )
@@ -1177,6 +1219,7 @@ export function RuleLibraryPage() {
     moduleFilter,
     recordTypeFilter,
     search,
+    severityFilter,
     sourceFilter,
     sortBy,
   ])
@@ -1197,6 +1240,8 @@ export function RuleLibraryPage() {
         (feedbackVisitTypeFilter === 'all' ||
           feedbackVisitType(record.lsh) === feedbackVisitTypeFilter) &&
         (feedbackDeptFilter === 'all' || record.dept === feedbackDeptFilter) &&
+        (!feedbackDateFrom || record.time.slice(0, 10) >= feedbackDateFrom) &&
+        (!feedbackDateTo || record.time.slice(0, 10) <= feedbackDateTo) &&
         (feedbackProcessFilter === 'all' ||
           (feedbackProcessFilter === 'processed'
             ? Boolean(record.processed)
@@ -1205,6 +1250,8 @@ export function RuleLibraryPage() {
   }, [
     feedback,
     feedbackDeptFilter,
+    feedbackDateFrom,
+    feedbackDateTo,
     feedbackProcessFilter,
     feedbackRuleFilter,
     feedbackSearch,
@@ -1649,6 +1696,25 @@ export function RuleLibraryPage() {
     )
   }
 
+  const updateParsedRuleSeverity = (
+    index: number,
+    severity: IssueSeverity,
+  ) => {
+    const targetRule = parsedRules[index]
+    if (targetRule) {
+      setImportResolutions((current) => {
+        const next = { ...current }
+        delete next[targetRule.id]
+        return next
+      })
+    }
+    setParsedRules((current) =>
+      current.map((rule, ruleIndex) =>
+        ruleIndex === index ? { ...rule, severity } : rule,
+      ),
+    )
+  }
+
   const updateParsedRuleEnabled = (index: number, enabled: boolean) => {
     setParsedRules((current) =>
       current.map((rule, ruleIndex) =>
@@ -1774,7 +1840,13 @@ export function RuleLibraryPage() {
       (rule) => decisions[rule.id].resolution !== 'keep_existing',
     )
     if (effectiveRules.length === 0) return
-    if (effectiveRules.some((rule) => !previewRequiredComplete(rule))) return
+    if (
+      effectiveRules.some(
+        (rule) => rule.severity !== 'high' && rule.severity !== 'review',
+      )
+    ) {
+      return
+    }
     const batches = importFiles
       .map((item) => ({
         sourceCategory: item.sourceCategory,
@@ -1898,16 +1970,18 @@ export function RuleLibraryPage() {
   const canStartRecognition =
     importFiles.some((item) => item.uploadStatus === 'uploaded') &&
     importPhase === 'uploaded'
-  const importCandidatesComplete = parsedRuleRows.every(
-    ({ rule, status }) => {
+  const importMissingSeverityNumbers = parsedRuleRows
+    .filter(({ rule, status }) => {
       const resolution =
         importResolutions[rule.id] ?? defaultImportResolution(status)
-      return (
+      return !(
         (status === 'conflict' && resolution === 'keep_existing') ||
-        previewRequiredComplete(rule)
+        rule.severity === 'high' ||
+        rule.severity === 'review'
       )
-    },
-  )
+    })
+    .map(({ index }) => index + 1)
+    .sort((left, right) => left - right)
   const importCandidateCount = parsedRuleRows.filter(({ rule, status }) => {
     const resolution =
       importResolutions[rule.id] ?? defaultImportResolution(status)
@@ -1918,7 +1992,7 @@ export function RuleLibraryPage() {
     !isImportRecognizing &&
     importFiles.length > 0 &&
     importCandidateCount > 0 &&
-    importCandidatesComplete
+    importMissingSeverityNumbers.length === 0
   const filteredEnabledCount = filtered.filter((rule) => rule.enabled).length
   const editingRule = editingRuleId
     ? activeRules.find((rule) => rule.id === editingRuleId)
@@ -2010,6 +2084,27 @@ export function RuleLibraryPage() {
                 </option>
               ))}
             </select>
+            <input
+              className="input"
+              type="date"
+              aria-label="反馈开始日期"
+              value={feedbackDateFrom}
+              onChange={(event) => {
+                setFeedbackDateFrom(event.target.value)
+                setFeedbackPage(1)
+              }}
+            />
+            <span className="muted-text">至</span>
+            <input
+              className="input"
+              type="date"
+              aria-label="反馈结束日期"
+              value={feedbackDateTo}
+              onChange={(event) => {
+                setFeedbackDateTo(event.target.value)
+                setFeedbackPage(1)
+              }}
+            />
             <select
               className="select"
               value={feedbackProcessFilter}
@@ -2059,16 +2154,6 @@ export function RuleLibraryPage() {
                 >
                   <CheckCircle2 size={14} />
                   标记为已处理
-                </button>
-                <button
-                  className="btn sm"
-                  type="button"
-                  onClick={() => {
-                    setFeedbackBatchMode(false)
-                    setFeedbackSelected([])
-                  }}
-                >
-                  退出批量处理
                 </button>
               </div>
               <span className="selection-hint">仅可勾选未处理反馈</span>
@@ -2564,6 +2649,21 @@ export function RuleLibraryPage() {
           </select>
           <select
             className="select"
+            value={severityFilter}
+            onChange={(event) => {
+              setSeverityFilter(
+                event.target.value as 'all' | IssueSeverity,
+              )
+              setPage(1)
+            }}
+            aria-label="规则等级"
+          >
+            <option value="all">全部等级</option>
+            <option value="high">高危</option>
+            <option value="review">需复核</option>
+          </select>
+          <select
+            className="select"
             value={enabledFilter}
             onChange={(event) => {
               setEnabledFilter(event.target.value)
@@ -2594,6 +2694,7 @@ export function RuleLibraryPage() {
               setSourceFilter('all')
               setRecordTypeFilter('all')
               setModuleFilter('all')
+              setSeverityFilter('all')
               setEnabledFilter('all')
               setSortBy('imported_desc')
               setPage(1)
@@ -2634,6 +2735,7 @@ export function RuleLibraryPage() {
                 <tr>
                   <th>规则ID</th>
                   <th>规则内容</th>
+                  <th>等级</th>
                   <th>来源类型</th>
                   <th>来源名称</th>
                   <th>所属模块</th>
@@ -2651,6 +2753,19 @@ export function RuleLibraryPage() {
                       <td className="strong">{rule.ruleCode}</td>
                       <td className="rule-dimension-cell">
                         <span title={rule.dimension}>{rule.dimension}</span>
+                      </td>
+                      <td>
+                        {rule.severity ? (
+                          <span
+                            className={`tag ${
+                              rule.severity === 'high' ? 'red' : 'orange'
+                            }`}
+                          >
+                            {rule.severity === 'high' ? '高危' : '需复核'}
+                          </span>
+                        ) : (
+                          <span className="muted-text">待设置</span>
+                        )}
                       </td>
                       <td>
                         {rule.sourceCategory?.trim() ? (
@@ -2793,13 +2908,7 @@ export function RuleLibraryPage() {
               disabled={!createValid}
               onClick={submitCreateRule}
             >
-              {createMatchResult
-                ? createResolution === 'keep_existing'
-                  ? '保留已有规则'
-                  : createResolution === 'merge'
-                    ? '保存并合并'
-                    : '保存并新增'
-                : '保存'}
+              保存
             </button>
           </>
         }
@@ -2818,9 +2927,31 @@ export function RuleLibraryPage() {
                   setCreateForm((current) => ({
                     ...current,
                     ruleContent: event.target.value,
+                    severity:
+                      current.severity ??
+                      inferRuleSeverity(event.target.value),
                   }))
                 }
               />
+            </label>
+            <label className="form-field">
+              <span>
+                等级<span className="required-mark">*</span>
+              </span>
+              <select
+                className="select"
+                value={createForm.severity ?? ''}
+                onChange={(event) =>
+                  setCreateForm((current) => ({
+                    ...current,
+                    severity: event.target.value as IssueSeverity,
+                  }))
+                }
+              >
+                <option value="">请选择</option>
+                <option value="high">高危</option>
+                <option value="review">需复核</option>
+              </select>
             </label>
             <div className="form-field full">
               <span>来源类型</span>
@@ -3047,6 +3178,25 @@ export function RuleLibraryPage() {
                   }))
                 }
               />
+            </label>
+            <label className="form-field">
+              <span>
+                等级<span className="required-mark">*</span>
+              </span>
+              <select
+                className="select"
+                value={editRuleForm.severity ?? ''}
+                onChange={(event) =>
+                  setEditRuleForm((current) => ({
+                    ...current,
+                    severity: event.target.value as IssueSeverity,
+                  }))
+                }
+              >
+                <option value="">请选择</option>
+                <option value="high">高危</option>
+                <option value="review">需复核</option>
+              </select>
             </label>
             <div className="form-field full">
               <span>来源类型</span>
@@ -3364,6 +3514,14 @@ export function RuleLibraryPage() {
         onClose={requestCloseImport}
         footer={
           <>
+            {importPhase === 'preview' &&
+            importMissingSeverityNumbers.length > 0 ? (
+              <span className="rule-import-missing-hint">
+                {importMissingSeverityNumbers
+                  .map((number) => `第${number}条需选择等级`)
+                  .join('、')}
+              </span>
+            ) : null}
             <button
               className="btn"
               type="button"
@@ -3702,6 +3860,29 @@ export function RuleLibraryPage() {
                             />
                           </label>
                           <label>
+                            <span>等级</span>
+                            <select
+                              className="select"
+                              value={rule.severity ?? ''}
+                              onChange={(event) =>
+                                updateParsedRuleSeverity(
+                                  index,
+                                  event.target.value as IssueSeverity,
+                                )
+                              }
+                            >
+                              <option value="">未识别</option>
+                              <option value="high">高危</option>
+                              <option value="review">需复核</option>
+                            </select>
+                            {rule.severity !== 'high' &&
+                            rule.severity !== 'review' ? (
+                              <small className="rule-preview-field-error">
+                                需选择等级
+                              </small>
+                            ) : null}
+                          </label>
+                          <label>
                             <span>规则ID</span>
                             <input
                               className="input"
@@ -3814,6 +3995,16 @@ export function RuleLibraryPage() {
                             <span>{rule.ruleCode || '未识别'}</span>
                           </div>
                           <div>
+                            <em>等级</em>
+                            <span>
+                              {rule.severity === 'high'
+                                ? '高危'
+                                : rule.severity === 'review'
+                                  ? '需复核'
+                                  : '未识别'}
+                            </span>
+                          </div>
+                          <div>
                             <em>所属模块</em>
                             <span>{rule.module || '未识别'}</span>
                           </div>
@@ -3879,7 +4070,7 @@ export function RuleLibraryPage() {
           setDeleteIndex(null)
         }}
       >
-        删除后仅移除此条识别候选及其本次核对调整，不导入该条候选；规则库中的已有规则不会被删除。
+        确定删除该条识别结果吗？规则库中的已有规则不受影响。
       </ConfirmDialog>
     </div>
   )
