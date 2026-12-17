@@ -1,8 +1,7 @@
 export type DoctorQueueKey =
   | 'pendingSubmit'
   | 'rectification'
-  | 'archiveReady'
-  | 'archived'
+  | 'submitted'
 
 export type QcQueueKey =
   | 'pending'
@@ -23,13 +22,11 @@ const queueState = new Map<string, QueueStateSnapshot>()
 export const DOCTOR_QUEUES: DoctorQueueKey[] = [
   'pendingSubmit',
   'rectification',
-  'archiveReady',
-  'archived',
+  'submitted',
 ]
 
 export const QC_QUEUES: QcQueueKey[] = [
   'pending',
-  'issues',
   'rectify',
   'archiveReady',
   'archived',
@@ -38,8 +35,7 @@ export const QC_QUEUES: QcQueueKey[] = [
 export const doctorQueueLabels: Record<DoctorQueueKey, string> = {
   pendingSubmit: '待提交',
   rectification: '整改与反馈',
-  archiveReady: '待归档',
-  archived: '已归档',
+  submitted: '已提交',
 }
 
 export const qcQueueLabels: Record<QcQueueKey, string> = {
@@ -54,12 +50,14 @@ export function normalizeDoctorQueue(value: string | null): DoctorQueueKey {
   if (
     value === 'pendingSubmit' ||
     value === 'rectification' ||
+    value === 'submitted' ||
     value === 'archiveReady' ||
     value === 'archived'
   ) {
-    return value
+    return value === 'archiveReady' || value === 'archived'
+      ? 'submitted'
+      : value
   }
-  if (value === 'submitted') return 'archiveReady'
   return 'pendingSubmit'
 }
 
@@ -92,11 +90,14 @@ export function doctorQueuePath(
 export function qcQueuePath(
   type: QcVisitType,
   queue: QcQueueKey,
-  options?: { sub?: 'pending' | 'review'; focusLsh?: string },
+  options?: { sub?: 'pending' | 'review'; focusLsh?: string; view?: 'issues' },
 ): string {
   const params = new URLSearchParams({ tab: queue })
   if (queue === 'rectify') {
     params.set('sub', options?.sub ?? 'review')
+  }
+  if (queue === 'archiveReady' && options?.view === 'issues') {
+    params.set('view', 'issues')
   }
   if (options?.focusLsh) params.set('focusLsh', options.focusLsh)
   return `/qc/${type}?${params.toString()}`

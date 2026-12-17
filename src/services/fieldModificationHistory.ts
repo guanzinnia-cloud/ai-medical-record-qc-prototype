@@ -208,10 +208,60 @@ function roundSnapshotTime(round: RectificationMessage) {
   return raw.match(/\b(\d{2}:\d{2})/)?.[1] ?? '09:00'
 }
 
+function buildFieldHistoryLevels(value: string, count: number) {
+  const normalized = value.replace(/\s+/g, ' ').trim()
+  if (!normalized || count <= 0) return []
+  if (count === 1) return [value]
+  const maxRounds = Math.max(1, normalized.length - 1)
+  if (count > maxRounds) return []
+  const maxIntermediate = normalized.length - 1
+  const lengths = Array.from({ length: count - 1 }, (_, index) =>
+    Math.max(
+      1,
+      Math.min(
+        maxIntermediate,
+        Math.floor(((index + 1) * maxIntermediate) / count),
+      ),
+    ),
+  )
+  for (let index = 1; index < lengths.length; index += 1) {
+    if (lengths[index] <= lengths[index - 1]) {
+      lengths[index] = lengths[index - 1] + 1
+    }
+  }
+  if (lengths.some((length) => length >= normalized.length)) return []
+  return [...lengths.map((length) => normalized.slice(0, length)), value]
+}
+
+function buildFixtureFieldSnapshots(
+  value: string,
+  rounds: RectificationMessage[],
+): FieldRoundModification[] {
+  const normalized = value.replace(/\s+/g, ' ').trim()
+  if (!normalized || rounds.length === 0) return []
+  const maxRounds = Math.max(1, normalized.length - 1)
+  const targetRounds = rounds.slice(-maxRounds)
+  const levels = buildFieldHistoryLevels(value, targetRounds.length)
+  if (levels.length === 0) return []
+  const shortenedBefore = shortenFieldValue(levels[0], 0.72)
+  const firstBefore =
+    shortenedBefore && shortenedBefore !== levels[0]
+      ? shortenedBefore
+      : levels[0].length > 1
+        ? levels[0].slice(0, Math.max(1, levels[0].length - 1))
+        : ''
+  return targetRounds.map((round, index) => ({
+    roundId: round.roundId,
+    roundNo: round.roundNo,
+    time: roundSnapshotTime(round),
+    before: index === 0 ? firstBefore : levels[index - 1],
+    after: levels[index],
+  }))
+}
+
 /**
- * The prototype starts with pre-existing multi-round messages that were not
- * created through the interactive submit flow. Fill missing display history
- * for those rounds without overwriting snapshots produced by real submits.
+ * Seed coherent display history for pre-existing fixture rounds. Rounds with
+ * a stored baseline came from the real submit flow and are never overwritten.
  */
 export function ensurePrototypeFieldHistory(input: {
   lsh: string
@@ -227,16 +277,18 @@ export function ensurePrototypeFieldHistory(input: {
         a.roundNo - b.roundNo ||
         a.feedbackTime.localeCompare(b.feedbackTime),
     )
-  // Fixture rounds pre-date the interactive submit flow. Rounds created by
-  // recordRoundFieldChanges already contain the exact changed-round history,
-  // so only seeded rounds may use the odd-round demo pattern.
   const isFixtureRound = (round: RectificationMessage) =>
     round.roundId.startsWith('demo-round-') ||
     /^round-\d+$/.test(round.roundId)
-  const changedRounds = orderedRounds.filter(
-    (round) => isFixtureRound(round) && round.roundNo % 2 === 1,
+  const baselineMap = readBaselineMap()
+  const fixtureRounds = orderedRounds.filter(
+    (round) =>
+      isFixtureRound(round) &&
+      round.status !== '待整改' &&
+      !baselineMap[roundBaselineKey(input.lsh, round.roundId)],
   )
-  if (changedRounds.length < 2) return
+  if (fixtureRounds.length === 0) return
+  const fixtureRoundIds = new Set(fixtureRounds.map((round) => round.roundId))
 
   const fieldByKey = new Map<
     string,
@@ -288,74 +340,38 @@ export function ensurePrototypeFieldHistory(input: {
     if (!field) return
     const profileKey = fieldHistoryKey(input.lsh, field.docId, field.fieldKey)
     const existing = historyMap[profileKey]?.snapshots ?? []
-    const existingRoundNos = new Set(existing.map((item) => item.roundNo))
-    let nextSnapshots = [...existing]
-    let touched = false
-
-    if (existing.length === 0) {
-      const levels = changedRounds.map((_, index) =>
-        index === changedRounds.length - 1
-          ? field.value
-          : shortenFieldValue(
-              field.value,
-              (index + 1) / changedRounds.length,
-            ),
-      )
-      nextSnapshots = changedRounds.map((round, index) => ({
-        roundId: round.roundId,
-        roundNo: round.roundNo,
-        time: roundSnapshotTime(round),
-        before:
-          index === 0
-            ? shortenFieldValue(levels[index], 0.72)
-            : levels[index - 1],
-        after: levels[index],
-      }))
-      touched = true
-    } else {
-      const orderedExisting = existing
-        .slice()
-        .sort((a, b) => a.roundNo - b.roundNo)
-      let previousState = ''
-      for (const round of changedRounds) {
-        if (existingRoundNos.has(round.roundNo)) {
-          const saved = orderedExisting.find(
-            (snapshot) => snapshot.roundNo === round.roundNo,
-          )
-          if (saved) previousState = saved.after
-          continue
-        }
-        const nextExisting = orderedExisting.find(
-          (snapshot) => snapshot.roundNo > round.roundNo,
+    const preserved = existing.filter(
+      (snapshot) => !fixtureRoundIds.has(snapshot.roundId),
+    )
+    const lastFixtureRoundNo = fixtureRounds[fixtureRounds.length - 1].roundNo
+    const nextPreserved = preserved
+      .slice()
+      .sort((a, b) => a.roundNo - b.roundNo)
+      .find((snapshot) => snapshot.roundNo > lastFixtureRoundNo)
+    const targetValue = nextPreserved?.before || field.value
+    const fixtureSnapshots = buildFixtureFieldSnapshots(
+      targetValue,
+      fixtureRounds,
+    )
+    if (fixtureSnapshots.length === 0) return
+    const nextSnapshots = [...preserved, ...fixtureSnapshots].sort(
+      (a, b) => b.roundNo - a.roundNo || b.time.localeCompare(a.time),
+    )
+    const signature = (snapshots: FieldRoundModification[]) =>
+      snapshots
+        .map(
+          (snapshot) =>
+            `${snapshot.roundId}|${snapshot.roundNo}|${snapshot.time}|${snapshot.before}|${snapshot.after}`,
         )
-        const after =
-          nextExisting?.before ||
-          (previousState
-            ? field.value
-            : shortenFieldValue(field.value, 0.6))
-        if (!after) continue
-        const before = previousState || shortenFieldValue(after, 0.72)
-        nextSnapshots.push({
-          roundId: round.roundId,
-          roundNo: round.roundNo,
-          time: roundSnapshotTime(round),
-          before,
-          after,
-        })
-        previousState = after
-        touched = true
-      }
-    }
-
-    if (!touched) return
+        .sort()
+        .join('\n')
+    if (signature(existing) === signature(nextSnapshots)) return
     changed = true
     historyMap[profileKey] = {
       lsh: input.lsh,
       docId: field.docId,
       fieldKey: field.fieldKey,
-      snapshots: nextSnapshots.sort(
-        (a, b) => b.roundNo - a.roundNo || b.time.localeCompare(a.time),
-      ),
+      snapshots: nextSnapshots,
     }
   })
 

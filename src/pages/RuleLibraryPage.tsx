@@ -1223,6 +1223,15 @@ export function RuleLibraryPage() {
     () => Array.from(new Set(feedback.map((record) => record.dept))),
     [feedback],
   )
+  const feedbackRuleOptions = useMemo(() => {
+    const byCode = new Map<string, string>()
+    feedback.forEach((record) => {
+      if (!byCode.has(record.ruleCode)) {
+        byCode.set(record.ruleCode, record.title)
+      }
+    })
+    return Array.from(byCode, ([ruleCode, title]) => ({ ruleCode, title }))
+  }, [feedback])
   const feedbackCountByRule = useMemo(() => {
     const counts = new Map<string, number>()
     feedback.forEach((record) => {
@@ -1951,19 +1960,23 @@ export function RuleLibraryPage() {
                 }}
               />
             </div>
-            {feedbackRuleFilter !== 'all' ? (
-              <button
-                className="btn sm"
-                type="button"
-                onClick={() => {
-                  setFeedbackRuleFilter('all')
-                  setFeedbackPage(1)
-                }}
-              >
-                当前规则：{feedbackRuleFilter}
-                <X size={12} />
-              </button>
-            ) : null}
+            <select
+              className="select"
+              data-ann="qc-rules-feedback-rule-filter"
+              value={feedbackRuleFilter}
+              onChange={(event) => {
+                setFeedbackRuleFilter(event.target.value)
+                setFeedbackPage(1)
+              }}
+              aria-label="规则"
+            >
+              <option value="all">全部规则</option>
+              {feedbackRuleOptions.map((option) => (
+                <option key={option.ruleCode} value={option.ruleCode}>
+                  {option.ruleCode} {option.title}
+                </option>
+              ))}
+            </select>
             <select
               className="select"
               value={feedbackVisitTypeFilter}

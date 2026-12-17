@@ -1,12 +1,7 @@
 import { BookOpen } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { resolveRuleScore } from '../services/ruleScoring'
-import {
-  ISSUE_TARGET_SCOPE_LABELS,
-  getIssueEvidenceSources,
-  getIssueTargetScope,
-  getIssueTargetText,
-} from '../services/issueTargets'
+import { getIssueTargetText } from '../services/issueTargets'
 import type { DocumentNode, QcIssue, QcRule } from '../types'
 
 export function issueDimension(issue: QcIssue, rule?: QcRule) {
@@ -100,13 +95,7 @@ export function QcIssueContent({
 }) {
   const evidenceVisible = showEvidence ?? hasAdditionalIssueEvidence(issue)
   const deduction = issueDeduction(issue, rule)
-  const targetScope = getIssueTargetScope(issue)
   const targetText = getIssueTargetText(issue, documents)
-  const evidenceSources = getIssueEvidenceSources(issue)
-  const evidenceSummary =
-    evidenceSources.length > 2
-      ? `${evidenceSources.slice(0, 2).join('；')}等 ${evidenceSources.length} 处`
-      : evidenceSources.join('；')
 
   return (
     <>
@@ -126,17 +115,8 @@ export function QcIssueContent({
         <span className="issue-location">
           <span className="issue-target-line">
             <em>问题位置</em>
-            <span className="issue-scope">
-              {ISSUE_TARGET_SCOPE_LABELS[targetScope]}
-            </span>
             <span>{targetText}</span>
           </span>
-          {evidenceSummary ? (
-            <span className="issue-evidence-summary">
-              <em>证据来源</em>
-              {evidenceSummary}
-            </span>
-          ) : null}
         </span>
         {evidenceVisible && onEvidence ? (
           <button

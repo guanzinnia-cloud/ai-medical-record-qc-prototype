@@ -159,7 +159,12 @@ function buildQueueContext(
   const typeMatch = pathname.match(/^\/qc\/(outpatient|inpatient)(?:\/|$)/)
   if (typeMatch) {
     const type = typeMatch[1] as QcVisitType
-    const queue = normalizeQcQueue(searchParams.get('tab'))
+    const rawTab = searchParams.get('tab')
+    const isIssueView =
+      searchParams.get('view') === 'issues' || rawTab === 'issues'
+    const queue = isIssueView
+      ? 'archiveReady'
+      : normalizeQcQueue(rawTab)
     const scopeKey = `qc:${type}`
     const menuKey = `${scopeKey}:${queue}`
     return {
@@ -183,9 +188,13 @@ function buildQueueContext(
     | undefined
   const type = returnType ?? inferQcVisitType(qcRecordMatch[1])
   const returnSearch = parseUrlSearch(returnTo)
-  let queue = returnSearch.get('tab')
-    ? normalizeQcQueue(returnSearch.get('tab'))
-    : 'pending'
+  const returnTab = returnSearch.get('tab')
+  let queue =
+    returnTab === 'issues'
+      ? 'archiveReady'
+      : returnTab
+        ? normalizeQcQueue(returnTab)
+        : 'pending'
   const recordContext = searchParams.get('context')
   if (
     !returnTo &&
@@ -231,18 +240,20 @@ function calculateDoctorCounts(
       patient.archiveStatus !== 'archived' &&
       doctorStatusLabel(patient, latestByLsh.get(patient.lsh)) === '未提交',
   ).length
-  const archived = patients.filter(
-    (patient) => patient.archiveStatus === 'archived',
-  ).length
-  const archiveReady = patients.filter(
+  const submitted = patients.filter(
     (patient) =>
-      patient.archiveStatus !== 'archived' &&
       patient.submitStatus === 'submitted' &&
-      !latestByLsh.has(patient.lsh),
+      (patient.archiveStatus === 'archived' ||
+        !latestByLsh.has(patient.lsh) ||
+        latestByLsh.get(patient.lsh)?.status === '复核通过'),
   ).length
   const scopedRounds = Array.from(latestByLsh.values()).filter((message) => {
     const patient = patients.find((item) => item.lsh === message.lsh)
-    return Boolean(patient && patient.archiveStatus !== 'archived')
+    return Boolean(
+      patient &&
+        patient.archiveStatus !== 'archived' &&
+        message.status !== '复核通过',
+    )
   })
   return {
     pendingSubmit: { count: pendingSubmit },
@@ -251,8 +262,7 @@ function calculateDoctorCounts(
       alert: scopedRounds.filter((message) => message.status === '待整改').length,
       alertLabel: '待整改',
     },
-    archiveReady: { count: archiveReady },
-    archived: { count: archived },
+    submitted: { count: submitted },
   }
 }
 
@@ -392,6 +402,10 @@ export function Shell() {
   const currentTab = useMemo<WorkspaceTab | null>(() => {
     if (!session) return null
     if (queueContext) {
+      const searchParams = new URLSearchParams(location.search)
+      const isIssueView =
+        searchParams.get('view') === 'issues' ||
+        searchParams.get('tab') === 'issues'
       const recordMatch = location.pathname.match(
         /^\/(?:doctor|qc)\/records\/([^/]+)/,
       )
@@ -400,6 +414,20 @@ export function Shell() {
         return {
           key: `${queueContext.workbench === 'doctor' ? 'record' : 'qc-record'}:${lsh}`,
           label: `${lsh}${dataService.patientName(lsh)}`,
+          path: `${location.pathname}${location.search}`,
+          menuKey: queueContext.menuKey,
+          scopeKey: queueContext.scopeKey,
+          closable: true,
+        }
+      }
+      if (
+        queueContext.workbench === 'management' &&
+        queueContext.type &&
+        isIssueView
+      ) {
+        return {
+          key: `qc-issues:${queueContext.scopeKey}`,
+          label: '问题明细',
           path: `${location.pathname}${location.search}`,
           menuKey: queueContext.menuKey,
           scopeKey: queueContext.scopeKey,
@@ -459,14 +487,21 @@ export function Shell() {
       scopeKey: queueContext.scopeKey,
       closable: false,
     }
+    const detailTabs = tabs.filter(
+      (tab) =>
+        tab.closable &&
+        tab.menuKey === queueContext.menuKey &&
+        tab.scopeKey === queueContext.scopeKey,
+    )
+    if (
+      currentTab.closable &&
+      !detailTabs.some((tab) => tab.key === currentTab.key)
+    ) {
+      detailTabs.unshift(currentTab)
+    }
     return [
       listTab,
-      ...tabs.filter(
-        (tab) =>
-          tab.closable &&
-          tab.menuKey === queueContext.menuKey &&
-          tab.scopeKey === queueContext.scopeKey,
-      ),
+      ...detailTabs,
     ]
   }, [queueContext, currentTab, tabs])
 
@@ -617,6 +652,12 @@ export function Shell() {
     const next = tabs.filter((item) => item.key !== tab.key)
     setTabs(next)
     if (tab.key !== currentTab.key) return
+    if (tab.key.startsWith('qc-issues:')) {
+      if (queueContext && queueContext.menuKey === tab.menuKey) {
+        navigate(queueContext.listPath)
+        return
+      }
+    }
     const remaining = siblingsBefore.filter((item) => item.key !== tab.key)
     const fallbackDetail =
       remaining[Math.max(0, index - 1)]?.path ?? remaining[0]?.path
@@ -650,10 +691,18 @@ export function Shell() {
           <span className="brand-mark" aria-hidden="true">
             <Activity size={18} />
           </span>
-          病历智能质控系统
+          {session.workbench === 'doctor' ? '环节质控' : '终末质控'}
         </div>
         <nav className="topbar-nav" aria-label="工作菜单">
-          {session.menus.map((menu) => {
+          {session.menus
+            .filter(
+              (menu) =>
+                !(
+                  session.workbench === 'doctor' &&
+                  menu.key === 'doctor-patients'
+                ),
+            )
+            .map((menu) => {
             const Icon = iconMap[menu.icon as keyof typeof iconMap] ?? FileText
             const active = activeMenu?.key === menu.key
             const badge =

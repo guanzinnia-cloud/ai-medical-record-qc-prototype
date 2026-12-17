@@ -93,9 +93,9 @@ interface PatientOverride {
 
 const PATIENT_OVERRIDE_KEY = 'qc_mock_patient_overrides_v2'
 const AUDIT_EXTRA_KEY = 'qc_mock_audit_extra_v1'
-const ISSUE_STATUS_KEY = 'qc_mock_issue_status_v1'
-const ISSUE_NOTE_KEY = 'qc_mock_issue_note_v1'
-const ISSUE_RULE_FEEDBACK_KEY = 'qc_mock_issue_rule_feedback_v1'
+const DOCTOR_ISSUE_STATUS_KEY = 'qc_mock_doctor_issue_status_v1'
+const DOCTOR_ISSUE_NOTE_KEY = 'qc_mock_doctor_issue_note_v1'
+const DOCTOR_ISSUE_RULE_FEEDBACK_KEY = 'qc_mock_doctor_issue_rule_feedback_v1'
 const ISSUE_CREATED_KEY = 'qc_mock_issue_created_v1'
 const RULE_FEEDBACK_KEY = 'qc_mock_rule_feedback_v2'
 const MESSAGE_OVERRIDE_KEY = 'qc_mock_message_overrides_v2'
@@ -434,32 +434,40 @@ function applyPatientOverride(patient: PatientVisit): PatientVisit {
   return merged
 }
 
-function readIssueStatuses(): Record<string, QcIssue['status']> {
+function readDoctorIssueStatuses(): Record<string, QcIssue['status']> {
   try {
-    return JSON.parse(localStorage.getItem(ISSUE_STATUS_KEY) ?? '{}')
+    return JSON.parse(localStorage.getItem(DOCTOR_ISSUE_STATUS_KEY) ?? '{}')
   } catch {
     return {}
   }
 }
 
-function readIssueRuleFeedbackFlags(): Record<string, boolean> {
+function readDoctorIssueRuleFeedbackFlags(): Record<string, boolean> {
   try {
-    return JSON.parse(localStorage.getItem(ISSUE_RULE_FEEDBACK_KEY) ?? '{}')
+    return JSON.parse(
+      localStorage.getItem(DOCTOR_ISSUE_RULE_FEEDBACK_KEY) ?? '{}',
+    )
   } catch {
     return {}
   }
 }
 
-function applyIssueOverrides(issues: QcIssue[]): QcIssue[] {
-  const statuses = readIssueStatuses()
-  const feedbackFlags = readIssueRuleFeedbackFlags()
+function decorateIssueList(issues: QcIssue[]): QcIssue[] {
+  return decorateIssueDeductions(issues, readRuleCatalog()).map(
+    ensureIssueTargetMetadata,
+  )
+}
+
+function applyDoctorSelfCheckOverrides(issues: QcIssue[]): QcIssue[] {
+  const statuses = readDoctorIssueStatuses()
+  const feedbackFlags = readDoctorIssueRuleFeedbackFlags()
   let notes: Record<string, string> = {}
   try {
-    notes = JSON.parse(localStorage.getItem(ISSUE_NOTE_KEY) ?? '{}')
+    notes = JSON.parse(localStorage.getItem(DOCTOR_ISSUE_NOTE_KEY) ?? '{}')
   } catch {
     notes = {}
   }
-  return decorateIssueDeductions(
+  return decorateIssueList(
     issues.map((issue) => {
       const status = statuses[issue.id] ?? issue.status
       const ruleFeedbackSubmitted = Boolean(
@@ -481,8 +489,7 @@ function applyIssueOverrides(issues: QcIssue[]): QcIssue[] {
         ruleFeedbackSubmitted,
       }
     }),
-    readRuleCatalog(),
-  ).map(ensureIssueTargetMetadata)
+  )
 }
 
 function readCreatedIssues(): QcIssue[] {
@@ -553,7 +560,7 @@ function getBaselineDoctorQcResult(patient: PatientVisit): DoctorQcResultSnapsho
     savedAt: hasSeedResult ? patient.latestQcTime ?? '' : '',
     issues: hasSeedResult
       ? cloneIssues(
-          applyIssueOverrides(
+          applyDoctorSelfCheckOverrides(
             baselineQcIssues.filter((issue) => issue.lsh === patient.lsh),
           ),
         )
@@ -624,6 +631,21 @@ function applyDoctorPatientProjection(patient: PatientVisit): PatientVisit {
       qcResultTaskId: snapshot.taskId,
       qcResultVersion: snapshot.recordVersion,
       qcResultAt: snapshot.latestQcTime,
+    }
+  }
+  if (current.submitStatus === 'submitted') {
+    const summary = getManagementQcSummary(patient)
+    return {
+      ...current,
+      qcStatus: summary.status,
+      score: summary.score,
+      highCount: summary.highCount,
+      reviewCount: summary.reviewCount,
+      latestQcTime: summary.latestQcTime,
+      qcResultSource: 'management',
+      qcResultTaskId: current.qcResultTaskId,
+      qcResultVersion: current.qcResultVersion,
+      qcResultAt: current.qcResultAt ?? summary.latestQcTime,
     }
   }
   const result = getDoctorQcResult(patient)
@@ -1060,7 +1082,7 @@ function computeQcRunResult(
           ...issue,
           status: 'open' as const,
         }))
-      : applyIssueOverrides(
+      : decorateIssueList(
           qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
         )
   if (issues.length === 0) {
@@ -1095,8 +1117,7 @@ function computeQcRunResult(
     const withFixtures = ensureOneClickFixtureIssues(patient, issues)
     const fixtures = withFixtures.slice(issues.length)
     if (persist && fixtures.length > 0) {
-      const stored = readCreatedIssues().filter((issue) => issue.lsh === lsh)
-      writeCreatedIssues(lsh, [...stored, ...fixtures])
+      writeCreatedIssues(lsh, withFixtures)
       qcIssues.push(...fixtures)
     }
     issues = withFixtures
@@ -1142,7 +1163,7 @@ function loadManagementIssuesForPatient(
 ): QcIssue[] {
   if (current.qcStatus !== 'done') return []
   const created = readCreatedIssues().filter((issue) => issue.lsh === lsh)
-  const matched = applyIssueOverrides(
+  const matched = decorateIssueList(
     created.length > 0
       ? created
       : qcIssues.filter((issue) => issue.lsh === lsh),
@@ -1150,8 +1171,7 @@ function loadManagementIssuesForPatient(
   const withFixtures = ensureOneClickFixtureIssues(current, matched)
   const fixtures = withFixtures.slice(matched.length)
   if (fixtures.length > 0) {
-    const stored = readCreatedIssues().filter((issue) => issue.lsh === lsh)
-    writeCreatedIssues(lsh, [...stored, ...fixtures])
+    writeCreatedIssues(lsh, withFixtures)
     qcIssues.push(...fixtures)
   }
   if (
@@ -1567,7 +1587,7 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
   const doneLshSet = new Set(donePatients.map((patient) => patient.lsh))
   const issueRows = (() => {
     const seen = new Set<string>()
-    return applyIssueOverrides(qcIssues)
+    return decorateIssueList(qcIssues)
       .filter((issue) => doneLshSet.has(issue.lsh))
       .filter((issue) => {
         const key = `${issue.lsh}|${issue.ruleCode}|${issue.docId}|${issue.title}`
@@ -1619,7 +1639,7 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
     bucketMap.set(overviewBucketKey(date, filters.granularity), { issues: 0, high: 0 })
   })
   const issueSeverityByLsh = new Map<string, { total: number; high: number }>()
-  applyIssueOverrides(qcIssues).forEach((issue) => {
+  decorateIssueList(qcIssues).forEach((issue) => {
     if (!doneLshSet.has(issue.lsh)) return
     const current = issueSeverityByLsh.get(issue.lsh) ?? { total: 0, high: 0 }
     current.total += 1
@@ -1800,10 +1820,14 @@ export const dataService = {
           getArchivedManagementSnapshot(patient, applyPatientOverride(patient)).issues,
         )
       }
+      if (current.submitStatus === 'submitted') {
+        if (current.qcStatus !== 'done') return []
+        return loadManagementIssuesForPatient(lsh, current)
+      }
       if (isDoctorRole(session.user.roleCode)) {
         const result = getDoctorQcResult(patient)
         return result.status === 'done'
-          ? applyIssueOverrides(cloneIssues(result.issues))
+          ? applyDoctorSelfCheckOverrides(cloneIssues(result.issues))
           : []
       }
       if (current.qcStatus !== 'done') return []
@@ -1887,56 +1911,62 @@ export const dataService = {
     })
   },
 
-  async updateIssueStatus(
+  async updateDoctorIssueStatus(
     issueId: string,
     status: QcIssue['status'],
     reason?: string,
-    _roundId?: string,
   ): Promise<void> {
     const session = requireSession()
     await simulate(() => {
       const currentIssue = findKnownIssue(issueId)
       if (currentIssue) invalidateRecordContext(currentIssue.lsh)
-      const statuses = readIssueStatuses()
+      const statuses = readDoctorIssueStatuses()
       statuses[issueId] = status
-      localStorage.setItem(ISSUE_STATUS_KEY, JSON.stringify(statuses))
+      localStorage.setItem(DOCTOR_ISSUE_STATUS_KEY, JSON.stringify(statuses))
       if (reason?.trim()) {
         let notes: Record<string, string> = {}
         try {
-          notes = JSON.parse(localStorage.getItem(ISSUE_NOTE_KEY) ?? '{}')
+          notes = JSON.parse(
+            localStorage.getItem(DOCTOR_ISSUE_NOTE_KEY) ?? '{}',
+          )
         } catch {
           notes = {}
         }
         notes[issueId] = reason.trim()
-        localStorage.setItem(ISSUE_NOTE_KEY, JSON.stringify(notes))
+        localStorage.setItem(DOCTOR_ISSUE_NOTE_KEY, JSON.stringify(notes))
       }
     })
   },
 
-  async reportFalsePositive(issueId: string, reason: string): Promise<void> {
+  async reportDoctorFalsePositive(
+    issueId: string,
+    reason: string,
+  ): Promise<void> {
     const session = requireSession()
     await simulate(() => {
       const currentIssue = findKnownIssue(issueId)
       if (currentIssue) invalidateRecordContext(currentIssue.lsh)
-      const statuses = readIssueStatuses()
+      const statuses = readDoctorIssueStatuses()
       if (statuses[issueId] !== 'fixed') {
         statuses[issueId] = 'false_positive'
       }
-      localStorage.setItem(ISSUE_STATUS_KEY, JSON.stringify(statuses))
-      const feedbackFlags = readIssueRuleFeedbackFlags()
+      localStorage.setItem(DOCTOR_ISSUE_STATUS_KEY, JSON.stringify(statuses))
+      const feedbackFlags = readDoctorIssueRuleFeedbackFlags()
       feedbackFlags[issueId] = true
       localStorage.setItem(
-        ISSUE_RULE_FEEDBACK_KEY,
+        DOCTOR_ISSUE_RULE_FEEDBACK_KEY,
         JSON.stringify(feedbackFlags),
       )
       let notes: Record<string, string> = {}
       try {
-        notes = JSON.parse(localStorage.getItem(ISSUE_NOTE_KEY) ?? '{}')
+        notes = JSON.parse(
+          localStorage.getItem(DOCTOR_ISSUE_NOTE_KEY) ?? '{}',
+        )
       } catch {
         notes = {}
       }
       notes[issueId] = reason
-      localStorage.setItem(ISSUE_NOTE_KEY, JSON.stringify(notes))
+      localStorage.setItem(DOCTOR_ISSUE_NOTE_KEY, JSON.stringify(notes))
       const issue = findKnownIssue(issueId)
       if (issue) {
         appendRuleFeedback(issue, reason, '自主质控', session)
@@ -2062,7 +2092,12 @@ export const dataService = {
     requireSession()
     return simulate(() => {
       if (readScenario().failureMode === 'empty') return []
-      return applyIssueOverrides(qcIssues)
+      const createdIssues = readCreatedIssues()
+      const createdLsh = new Set(createdIssues.map((issue) => issue.lsh))
+      return decorateIssueList([
+        ...qcIssues.filter((issue) => !createdLsh.has(issue.lsh)),
+        ...createdIssues,
+      ])
     })
   },
 
@@ -2137,7 +2172,7 @@ export const dataService = {
         throw new ApiError('STATE_INVALID', '未完成质控的病历不可发起整改')
       }
       if (note.trim().length < 4) {
-        throw new ApiError('NOTE_REQUIRED', '请填写整改反馈说明')
+        throw new ApiError('NOTE_REQUIRED', '请填写质控反馈')
       }
       const messages = applyMessageOverrides(rectificationMessages)
       const hasActiveRound = messages.some(
@@ -2148,8 +2183,9 @@ export const dataService = {
       if (hasActiveRound) {
         throw new ApiError('STATE_INVALID', '当前已有待整改或待复核轮次')
       }
-      const openIssues = applyIssueOverrides(qcIssues)
-        .filter((issue) => issue.lsh === lsh && issue.status === 'open')
+      const openIssues = loadManagementIssuesForPatient(lsh, patient).filter(
+        (issue) => issue.status === 'open',
+      )
       const issueIds = openIssues.map((issue) => issue.id)
       const validMarkedIssueIds = Array.from(
         new Set(markedIssueIds.filter((issueId) => issueIds.includes(issueId))),
@@ -2254,7 +2290,15 @@ export const dataService = {
         const messages = applyMessageOverrides(rectificationMessages).map((item) =>
           item.id === message.id ? { ...item, ...patch } : item,
         )
-        const validIssueIds = new Set(message.issueIds ?? [])
+        const base = patientVisits.find((item) => item.lsh === message.lsh)
+        const current = base ? applyPatientOverride(base) : undefined
+        const latestIssues = current
+          ? loadManagementIssuesForPatient(message.lsh, current)
+          : []
+        const latestIssueIds = latestIssues.map((issue) => issue.id)
+        const issueIds =
+          latestIssueIds.length > 0 ? latestIssueIds : message.issueIds ?? []
+        const validIssueIds = new Set(issueIds)
         const nextMarkedIssueIds = Array.from(
           new Set(
             markedIssueIds.filter((issueId) =>
@@ -2272,7 +2316,7 @@ export const dataService = {
             doctorName: message.doctorName,
             // 后续轮次的触发说明统一读取上一轮复核意见，不在新轮次重复写入。
             note: '',
-            issueIds: message.issueIds ?? [],
+            issueIds,
             markedIssueIds: nextMarkedIssueIds,
             sourceRoundId: message.roundId,
             feedbackTime: reviewedAt,

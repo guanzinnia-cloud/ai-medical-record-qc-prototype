@@ -358,6 +358,7 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'pending',
     qcStatus: 'running',
     processStatus: '已提交待质控',
+    latestQcTime: '2026-12-06 09:22:10',
     highCount: 0,
     reviewCount: 0,
     historyAvailable: false,
@@ -861,6 +862,7 @@ const seededPatientVisits: PatientVisit[] = [
     archiveStatus: 'pending',
     qcStatus: 'queued',
     processStatus: '已提交待质控',
+    latestQcTime: '2026-12-06 13:05:20',
     highCount: 0,
     reviewCount: 0,
     historyAvailable: true,
@@ -1001,7 +1003,7 @@ function createDemoPatients(
       highCount: hasScore ? index % 4 : 0,
       reviewCount: hasScore ? index % 3 : 0,
       latestQcTime:
-        ['done', 'running', 'failed'].includes(qcStatus)
+        ['done', 'queued', 'running', 'failed'].includes(qcStatus)
           ? `2026-12-${String(6 - Math.floor(index / 16)).padStart(2, '0')} ${String(
               9 + (index % 8),
             ).padStart(2, '0')}:${String((index * 3) % 60).padStart(2, '0')}:16`
@@ -4324,32 +4326,6 @@ function createDemoMessages(
             )} ${String(13 + (messageIndex % 5)).padStart(2, '0')}:${String(
               (messageIndex * 11) % 60,
             ).padStart(2, '0')}:36`
-      const issueStateEntries: Array<
-        [string, NonNullable<RectificationMessage['issueStates']>[string]]
-      > = issueIds.flatMap(
-        (
-          issueId,
-          issueIndex,
-        ): Array<
-          [string, NonNullable<RectificationMessage['issueStates']>[string]]
-        > => {
-                if (issueIndex % 3 === 0) {
-                  return [
-                    [
-                      issueId,
-                      {
-                        status: 'fixed',
-                        at: submittedAt!,
-                      },
-                    ],
-                  ]
-                }
-                return []
-        },
-      )
-      const issueStates: RectificationMessage['issueStates'] = submittedAt
-        ? Object.fromEntries(issueStateEntries)
-        : undefined
       const markedIssueIds = issueIds.slice(
         0,
         Math.min(issueIds.length, 1 + (messageIndex % 3)),
@@ -4368,6 +4344,28 @@ function createDemoMessages(
             ).padStart(2, '0')}:${String(
               (messageIndex * 11 + roundNo) % 60,
             ).padStart(2, '0')}:36`
+        const roundSubmitted = !(isLatest && status === '待整改')
+        const doctorSubmitTime = roundSubmitted
+          ? roundSubmittedAt
+          : undefined
+        const issueStates: RectificationMessage['issueStates'] =
+          doctorSubmitTime
+            ? Object.fromEntries(
+                issueIds.flatMap((issueId, issueIndex) =>
+                  issueIndex % 3 === 0
+                    ? [
+                        [
+                          issueId,
+                          {
+                            status: 'fixed' as const,
+                            at: doctorSubmitTime,
+                          },
+                        ],
+                      ]
+                    : [],
+                ),
+              )
+            : undefined
         const feedbackTime =
           roundNo === 1
             ? `2026-12-${String(roundDay).padStart(2, '0')} ${String(
@@ -4397,11 +4395,10 @@ function createDemoMessages(
             roundNo > 1
               ? `demo-round-${visitType}-${messageIndex + 1}-${roundNo - 1}`
               : undefined,
-          doctorSubmitTime: roundSubmittedAt,
-          doctorNote:
-            isLatest && status === '待整改'
-              ? undefined
-              : '已补充相关记录并完成本轮整改。',
+          doctorSubmitTime,
+          doctorNote: doctorSubmitTime
+            ? '已补充相关记录并完成本轮整改。'
+            : undefined,
           reviewResult: isLatest ? undefined : '退回整改',
           reviewTime: isLatest
             ? undefined
@@ -5012,6 +5009,78 @@ export const rectificationMessages: RectificationMessage[] = [
     markedIssueIds: ['issue-026'],
     issueStates: {
       'issue-026': { status: 'fixed', at: '2026-12-06 16:05:48' },
+    },
+  },
+  {
+    id: 'msg-034',
+    roundId: 'round-034',
+    roundNo: 1,
+    lsh: 'ZY20261206031',
+    patientName: '郑国',
+    note: '请补充病程记录中最新生命体征及病情变化。',
+    feedbackTime: '2026-12-06 09:10:18',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '已退回',
+    doctorSubmitTime: '2026-12-06 09:35:12',
+    doctorNote: '已补充血压、心率及症状变化记录。',
+    reviewResult: '退回整改',
+    reviewTime: '2026-12-06 10:12:08',
+    reviewer: '王敏',
+    reviewNote: '生命体征已补充，但病情变化与处理意见仍需对应说明。',
+    closedAt: '2026-12-06 10:12:08',
+    issueIds: ['issue-028'],
+    markedIssueIds: ['issue-028'],
+    issueStates: {
+      'issue-028': { status: 'fixed', at: '2026-12-06 09:35:12' },
+    },
+  },
+  {
+    id: 'msg-035',
+    roundId: 'round-035',
+    roundNo: 2,
+    lsh: 'ZY20261206031',
+    patientName: '郑国',
+    note: '',
+    feedbackTime: '2026-12-06 10:12:08',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '复核通过',
+    doctorSubmitTime: '2026-12-06 10:48:36',
+    doctorNote: '已补充病情变化与处理意见的对应说明。',
+    reviewTime: '2026-12-06 11:20:16',
+    reviewer: '王敏',
+    reviewNote: '整改内容已核对，本轮通过。',
+    sourceRoundId: 'round-034',
+    issueIds: ['issue-028'],
+    markedIssueIds: ['issue-028'],
+    issueStates: {
+      'issue-028': { status: 'fixed', at: '2026-12-06 10:48:36' },
+    },
+  },
+  {
+    id: 'msg-036',
+    roundId: 'round-036',
+    roundNo: 1,
+    lsh: 'ZY20261206035',
+    patientName: '吴磊',
+    note: '请补充住院期间血糖监测结果及出院时血糖水平。',
+    feedbackTime: '2026-12-06 12:40:12',
+    doctorId: 'doctor_li',
+    doctorNo: 'D100238',
+    doctorName: '李舒然',
+    status: '复核通过',
+    doctorSubmitTime: '2026-12-06 13:18:36',
+    doctorNote: '已补充空腹及餐后血糖监测结果和出院时血糖水平。',
+    reviewTime: '2026-12-06 14:26:08',
+    reviewer: '王敏',
+    reviewNote: '整改内容已核对，本轮通过。',
+    issueIds: ['issue-029'],
+    markedIssueIds: ['issue-029'],
+    issueStates: {
+      'issue-029': { status: 'fixed', at: '2026-12-06 13:18:36' },
     },
   },
   ...createDemoMessages('outpatient', 9),

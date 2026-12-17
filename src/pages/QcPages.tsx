@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  CircleHelp,
   ClipboardCheck,
   Clock3,
   Download,
@@ -1468,7 +1469,6 @@ export function QcScheduledPage() {
           <div className="card-grid scheduled-card-grid">
             {pagedTasks.map((task) => {
               const scope = scheduleScopeSummary(task)
-              const hasRuns = runs.some((run) => run.scheduleId === task.id)
               return (
                 <article
                   className={`schedule-card ${task.enabled ? '' : 'disabled'}`}
@@ -1517,20 +1517,18 @@ export function QcScheduledPage() {
                   </div>
                   <div className="schedule-card-foot">
                     <div className="schedule-card-actions">
-                      {hasRuns ? (
-                        <button
-                          className="link-btn"
-                          type="button"
-                          onClick={() =>
-                            navigate(
-                              `/qc/scheduled-tasks?schedule=${encodeURIComponent(task.id)}`,
-                            )
-                          }
-                        >
-                          查看运行记录
-                          <ArrowRight size={12} />
-                        </button>
-                      ) : null}
+                      <button
+                        className="link-btn"
+                        type="button"
+                        onClick={() =>
+                          navigate(
+                            `/qc/scheduled-tasks?schedule=${encodeURIComponent(task.id)}`,
+                          )
+                        }
+                      >
+                        查看运行记录
+                        <ArrowRight size={12} />
+                      </button>
                       <button
                         className="link-btn"
                         type="button"
@@ -1972,13 +1970,25 @@ export function QcScheduledPage() {
             </div>
             <div className="scope-editor-row">
               <span>病历状态</span>
-              <strong className="scope-fixed-value">
+              <strong
+                className="scope-fixed-value"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
                 执行时间前所有未质控病历
+                <span
+                  className="rule-help"
+                  tabIndex={0}
+                  title="仅自动质控同时满足以下条件的病历：医生已提交、尚未归档、未进入整改或复核、当前未质控，且没有排队中或质控中的任务。"
+                  aria-label="仅自动质控同时满足以下条件的病历：医生已提交、尚未归档、未进入整改或复核、当前未质控，且没有排队中或质控中的任务。"
+                >
+                  <CircleHelp size={14} />
+                </span>
               </strong>
             </div>
-            <p className="schedule-form-help">
-              说明：自动质控仅处理医生已提交、尚未归档、当前未质控，且未进入整改或复核、没有排队中或质控中任务的病历。
-            </p>
           </div>
         </div>
       </Modal>
@@ -2163,7 +2173,6 @@ export function QcScheduledRunPage() {
     <div className="page-stack scheduled-run-page">
       <PageHeading
         title={run.runName}
-        description="定时质控批次详情"
         actions={
           <button
             className="btn"
@@ -2255,30 +2264,32 @@ export function QcScheduledRunPage() {
               placeholder="搜索患者姓名、流水号"
             />
           </label>
-          <button
-            className="btn sm warning"
-            data-ann="qc-scheduled-run-retry-failed"
-            type="button"
-            disabled={
-              !canOperate ||
-              run.status === 'cancelled' ||
-              run.status === 'queued' ||
-              run.status === 'running' ||
-              run.failedCount === 0 ||
-              retrying
-            }
-            title={
-              !canOperate
-                ? '当前角色仅可查看'
-                : run.status === 'cancelled'
-                  ? '已取消批次不可重试'
-                  : undefined
-            }
-            onClick={retryFailed}
-          >
-            <RotateCcw size={12} />
-            {retrying ? '提交中...' : '重试全部失败'}
-          </button>
+          {status === 'all' || status === 'failed' ? (
+            <button
+              className="btn sm warning"
+              data-ann="qc-scheduled-run-retry-failed"
+              type="button"
+              disabled={
+                !canOperate ||
+                run.status === 'cancelled' ||
+                run.status === 'queued' ||
+                run.status === 'running' ||
+                run.failedCount === 0 ||
+                retrying
+              }
+              title={
+                !canOperate
+                  ? '当前角色仅可查看'
+                  : run.status === 'cancelled'
+                    ? '已取消批次不可重试'
+                    : undefined
+              }
+              onClick={retryFailed}
+            >
+              <RotateCcw size={12} />
+              {retrying ? '提交中...' : '重试全部失败'}
+            </button>
+          ) : null}
         </div>
         <div className="data-table-wrap">
           <table className="data-table" data-ann="qc-scheduled-run-record-table">
@@ -2411,14 +2422,16 @@ function qcStatusLabel(status: PatientVisit['qcStatus']) {
 }
 
 function latestQcTimeLabel(record: PatientVisit) {
-  if (
-    record.qcStatus === 'not_run' ||
-    record.qcStatus === 'queued' ||
-    record.qcStatus === 'running'
-  ) {
-    return '-'
-  }
   return record.latestQcTime ?? '-'
+}
+
+function latestQcTimeLabelWithTask(record: PatientVisit, task?: QcTask) {
+  const recordTime = record.latestQcTime ?? ''
+  const taskTime = task?.triggerTime ?? ''
+  if (recordTime && taskTime) {
+    return recordTime >= taskTime ? recordTime : taskTime
+  }
+  return recordTime || taskTime || '-'
 }
 
 function roundStatusLabel(status: RectificationMessage['status']) {
@@ -2508,7 +2521,12 @@ function QcEvidencePanel({
 
 export function QcRecordsPage({ type }: { type: 'outpatient' | 'inpatient' }) {
   const [searchParams] = useSearchParams()
-  const activeTab = normalizeQcQueue(searchParams.get('tab')) as QcMainTab
+  const rawTab = searchParams.get('tab')
+  const tab = normalizeQcQueue(rawTab) as QcMainTab
+  const activeTab: QcMainTab =
+    searchParams.get('view') === 'issues' || rawTab === 'issues'
+      ? 'issues'
+      : tab
   return <QcQueuePage key={`${type}:${activeTab}`} type={type} activeTab={activeTab} />
 }
 
@@ -2557,6 +2575,11 @@ function QcQueuePage({
   const [submitDateTo, setSubmitDateTo] = useState(initialParam('submitTo'))
   const [scoreMin, setScoreMin] = useState(initialParam('scoreMin'))
   const [scoreMax, setScoreMax] = useState(initialParam('scoreMax'))
+  const [archiveSort, setArchiveSort] = useState<'submitTime' | 'highDesc'>(
+    initialParam('archiveSort', 'submitTime') === 'highDesc'
+      ? 'highDesc'
+      : 'submitTime',
+  )
   const [issueSeverity, setIssueSeverity] = useState(
     initialParam('severity', 'all'),
   )
@@ -2642,6 +2665,7 @@ function QcQueuePage({
         submitTo: submitDateTo,
         scoreMin,
         scoreMax,
+        archiveSort,
         severity: issueSeverity,
         issueSubmitFrom,
         issueSubmitTo,
@@ -2667,6 +2691,7 @@ function QcQueuePage({
     submitDateTo,
     scoreMin,
     scoreMax,
+    archiveSort,
     issueSeverity,
     issueSubmitFrom,
     issueSubmitTo,
@@ -2792,7 +2817,7 @@ function QcQueuePage({
     )
   }
   const matchesPendingBase = (record: PatientVisit) =>
-    matchesKeywordAndDept(record) && matchesSubmitDate(record) && matchesScore(record)
+    matchesKeywordAndDept(record) && matchesSubmitDate(record)
   const sortBySubmitTimeDesc = (items: PatientVisit[]) =>
     items.slice().sort(
       (a, b) =>
@@ -2858,11 +2883,21 @@ function QcQueuePage({
     [workbenchRecords, qcFilter],
   )
   const archiveReadyRecords = useMemo(
-    () =>
-      workbenchRecords.filter(
-        (record) => record.qcStatus === 'done',
-      ),
-    [workbenchRecords],
+    () => {
+      const filtered = workbenchRecords.filter(
+        (record) => record.qcStatus === 'done' && matchesScore(record),
+      )
+      if (archiveSort === 'highDesc') {
+        return filtered.slice().sort(
+          (a, b) =>
+            b.highCount - a.highCount ||
+            (b.submitTime ?? '').localeCompare(a.submitTime ?? '') ||
+            b.visitTime.localeCompare(a.visitTime),
+        )
+      }
+      return filtered
+    },
+    [workbenchRecords, scoreMin, scoreMax, archiveSort],
   )
   const issueRows = useMemo(
     () =>
@@ -2967,6 +3002,7 @@ function QcQueuePage({
     submitDateTo,
     scoreMin,
     scoreMax,
+    archiveSort,
     issueSubmitFrom,
     issueSubmitTo,
     issueSeverity,
@@ -3084,6 +3120,10 @@ function QcQueuePage({
         setIssueSeverity('all')
         setIssueSubmitFrom('')
         setIssueSubmitTo('')
+      } else if (activeTab === 'archiveReady') {
+        setScoreMin('')
+        setScoreMax('')
+        setArchiveSort('submitTime')
       } else if (activeTab === 'archived') {
         setArchiveDateFrom('')
         setArchiveDateTo('')
@@ -3144,7 +3184,7 @@ function QcQueuePage({
 
   const buildReturnPath = () => {
     const params = new URLSearchParams({
-      tab: activeTab,
+      tab: activeTab === 'issues' ? 'archiveReady' : activeTab,
       sub: rectifySub,
       q: search,
       dept: deptFilter,
@@ -3153,6 +3193,7 @@ function QcQueuePage({
       submitTo: submitDateTo,
       scoreMin,
       scoreMax,
+      archiveSort,
       severity: issueSeverity,
       issueSubmitFrom,
       issueSubmitTo,
@@ -3167,6 +3208,7 @@ function QcQueuePage({
       archivedPage: String(archivedPage),
       pageSize: String(pageSize),
     })
+    if (activeTab === 'issues') params.set('view', 'issues')
     return `/qc/${type}?${params.toString()}`
   }
 
@@ -3361,7 +3403,7 @@ function QcQueuePage({
                 onChange={(event) => setQcFilter(event.target.value)}
                 aria-label="质控状态"
               >
-                <option value="all">全部质控状态</option>
+                <option value="all">全部状态</option>
                 <option value="not_run">未质控</option>
                 <option value="queued">排队中</option>
                 <option value="running">质控中</option>
@@ -3388,30 +3430,6 @@ function QcQueuePage({
                   onChange={(event) => setSubmitDateTo(event.target.value)}
                 />
               </div>
-              <div className="filter-score-range">
-                <span>得分</span>
-                <input
-                  className="input"
-                  type="number"
-                  min="0"
-                  max="100"
-                  placeholder="最低"
-                  aria-label="最低得分"
-                  value={scoreMin}
-                  onChange={(event) => setScoreMin(event.target.value)}
-                />
-                <span>至</span>
-                <input
-                  className="input"
-                  type="number"
-                  min="0"
-                  max="100"
-                  placeholder="最高"
-                  aria-label="最高得分"
-                  value={scoreMax}
-                  onChange={(event) => setScoreMax(event.target.value)}
-                />
-              </div>
               <button
                 className="btn filter-reset"
                 type="button"
@@ -3421,8 +3439,6 @@ function QcQueuePage({
                   setQcFilter('all')
                   setSubmitDateFrom('')
                   setSubmitDateTo('')
-                  setScoreMin('')
-                  setScoreMax('')
                 }}
               >
                 重置
@@ -3489,15 +3505,68 @@ function QcQueuePage({
             </>
           ) : activeTab === 'archiveReady' ? (
             <>
+              <div className="filter-score-range">
+                <span>得分</span>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  max="100"
+                  placeholder="最低"
+                  aria-label="待归档最低得分"
+                  value={scoreMin}
+                  onChange={(event) => setScoreMin(event.target.value)}
+                />
+                <span>至</span>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  max="100"
+                  placeholder="最高"
+                  aria-label="待归档最高得分"
+                  value={scoreMax}
+                  onChange={(event) => setScoreMax(event.target.value)}
+                />
+              </div>
+              <select
+                className="select"
+                value={archiveSort}
+                onChange={(event) =>
+                  setArchiveSort(
+                    event.target.value === 'highDesc'
+                      ? 'highDesc'
+                      : 'submitTime',
+                  )
+                }
+                aria-label="排序方式"
+              >
+                <option value="submitTime">按提交时间（最新在前）</option>
+                <option value="highDesc">按高危问题数（多在前）</option>
+              </select>
               <button
                 className="btn filter-reset"
                 type="button"
                 onClick={() => {
                   setSearch('')
                   setDeptFilter('all')
+                  setScoreMin('')
+                  setScoreMax('')
+                  setArchiveSort('submitTime')
                 }}
               >
                 重置
+              </button>
+              <button
+                className="btn sm danger"
+                type="button"
+                onClick={() =>
+                  navigate(
+                    qcQueuePath(type, 'archiveReady', { view: 'issues' }),
+                  )
+                }
+              >
+                问题明细
               </button>
             </>
           ) : activeTab === 'archived' ? (
@@ -3704,8 +3773,6 @@ function QcQueuePage({
                       <th>质控状态</th>
                       <th>失败原因</th>
                       <th>最新质控时间</th>
-                      <th>质控得分</th>
-                      <th>高危</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -3751,17 +3818,10 @@ function QcQueuePage({
                             '-'
                           )}
                         </td>
-                        <td>{latestQcTimeLabel(record)}</td>
                         <td>
-                          {record.qcStatus === 'done'
-                            ? record.score ?? '-'
-                            : '-'}
-                        </td>
-                        <td>
-                          {record.qcStatus === 'done' ? (
-                            <span className="tag red">{record.highCount}</span>
-                          ) : (
-                            '-'
+                          {latestQcTimeLabelWithTask(
+                            record,
+                            latestTaskByLsh.get(record.lsh),
                           )}
                         </td>
                         <td className="actions" data-ann="qc-record-pending-row-actions">
@@ -3921,14 +3981,14 @@ function QcQueuePage({
                       <th>整改轮次</th>
                       <th>标注问题数</th>
                       <th>轮次状态</th>
-                      <th>整改依据时间</th>
-                      <th>整改依据</th>
                       {rectifySub === 'review' ? (
                         <>
-                          <th>最新提交时间</th>
+                          <th>医生整改时间</th>
                           <th>医生整改说明</th>
                         </>
                       ) : null}
+                      <th>本轮意见时间</th>
+                      <th>本轮意见</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -3957,16 +4017,17 @@ function QcQueuePage({
                           <td>第 {message.roundNo} 轮</td>
                           <td>{countMarkedIssues(message)}</td>
                           <td><StatusTag value={roundStatusLabel(message.status)} /></td>
-                          <td>{feedback.time}</td>
-                          <td>
-                            {feedback.label}：{feedback.text}
-                          </td>
                           {rectifySub === 'review' ? (
                             <>
                               <td>{message.doctorSubmitTime ?? '-'}</td>
                               <td>{message.doctorNote ?? '-'}</td>
                             </>
                           ) : null}
+                          <td>{feedback.time}</td>
+                          <td>
+                            <strong>{feedback.label}：</strong>
+                            {feedback.text || '-'}
+                          </td>
                           <td className="actions" data-ann="qc-record-rectify-row-actions">
                             {rectifySub === 'pending' ? (
                               <button
@@ -4084,7 +4145,7 @@ function QcQueuePage({
                       <th>提交时间</th>
                       <th>质控得分</th>
                       <th>高危</th>
-                      <th>最新复核意见</th>
+                      <th>复核意见</th>
                       <th>操作</th>
                     </tr>
                   </thead>
@@ -4733,7 +4794,7 @@ export function QcRecordPage() {
         confirm === 'return') &&
       feedbackNote.trim().length < 4
     ) {
-      push('请填写复核意见或整改反馈说明')
+      push('请填写复核意见或质控反馈')
       return
     }
     setSubmitting(true)
@@ -4789,41 +4850,11 @@ export function QcRecordPage() {
     }
   }
 
-  const backToList = () =>
-    navigate(
-      returnTo ||
-        `/qc/${patient?.visitType === 'outpatient' ? 'outpatient' : 'inpatient'}`,
-    )
-  const returnTab = new URL(returnTo, window.location.origin).searchParams.get('tab')
-  const backLabel =
-    returnTo.startsWith('/qc/scheduled-runs')
-      ? '返回批次详情'
-      : returnTab === 'pending'
-        ? '返回质控处理'
-        : returnTab === 'rectify'
-          ? '返回整改与复核'
-          : returnTab === 'issues'
-            ? '返回问题明细'
-            : returnTab === 'archiveReady'
-              ? '返回待归档'
-              : returnTab === 'archived'
-                ? '返回已归档'
-                : '返回质控列表'
   if (loading) return <LoadingState label="正在加载病历质控详情" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
 
   return (
-    <div className="page-stack record-page record-page-with-back">
-      <div className="record-page-actions">
-        <button
-          className="btn sm record-back-btn"
-          type="button"
-          onClick={backToList}
-        >
-          <ArrowLeft size={13} />
-          {backLabel}
-        </button>
-      </div>
+    <div className="page-stack record-page">
       <div className="record-layout">
         <section className="record-panel" data-ann="qc-record-document-panel">
           <div className="record-context">
@@ -5011,7 +5042,7 @@ export function QcRecordPage() {
             {canEditNote ? (
               <label className="form-field" style={{ marginTop: 10 }}>
                 <span>
-                  {actionMode === 'return' ? '整改反馈说明' : '复核意见'}{' '}
+                  {actionMode === 'return' ? '质控反馈' : '复核意见'}{' '}
                   <span style={{ color: 'var(--danger)' }}>*</span>
                 </span>
                 <textarea
@@ -5021,8 +5052,8 @@ export function QcRecordPage() {
                   value={feedbackNote}
                   placeholder={
                     actionMode === 'return'
-                      ? '请填写本轮退回整改要求'
-                      : '请填写复核意见；退回时说明继续整改要求'
+                      ? '请填写质控反馈'
+                      : '请填写复核意见'
                   }
                   onChange={(event) => setFeedbackNote(event.target.value)}
                 />

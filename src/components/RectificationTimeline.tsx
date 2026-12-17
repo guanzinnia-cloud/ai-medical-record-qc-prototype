@@ -83,7 +83,7 @@ export function RectificationTimeline({
                 ) : null}
                 {round.doctorNote ? (
                   <div className="rectification-history-row">
-                    <span>医生整改说明</span>
+                    <span>整改说明</span>
                     <p>{round.doctorNote}</p>
                     <time>{round.doctorSubmitTime ?? '-'}</time>
                   </div>

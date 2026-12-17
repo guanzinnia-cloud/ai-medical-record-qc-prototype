@@ -6,8 +6,17 @@ import { ApiError, simulate } from './apiClient'
 const SESSION_KEY = 'qc_auth_session_v2'
 const DEMO_MODE_KEY = 'qc_demo_mode_v1'
 
+export function isDemoEnvironment() {
+  const { protocol, hostname } = window.location
+  return (
+    protocol === 'file:' ||
+    hostname === '127.0.0.1' ||
+    hostname === 'localhost'
+  )
+}
+
 export function rememberDemoMode(enabled: boolean) {
-  if (enabled) {
+  if (enabled || isDemoEnvironment()) {
     sessionStorage.setItem(DEMO_MODE_KEY, '1')
   } else {
     sessionStorage.removeItem(DEMO_MODE_KEY)
@@ -15,7 +24,10 @@ export function rememberDemoMode(enabled: boolean) {
 }
 
 export function getLoginPath() {
-  return sessionStorage.getItem(DEMO_MODE_KEY) === '1' ? '/login?demo=1' : '/login'
+  return isDemoEnvironment() ||
+    sessionStorage.getItem(DEMO_MODE_KEY) === '1'
+    ? '/login?demo=1'
+    : '/login'
 }
 
 function persistSession(session: AuthSession) {

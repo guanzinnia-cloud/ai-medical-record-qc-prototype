@@ -10,7 +10,11 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AppProviders'
-import { getLoginPath, rememberDemoMode } from '../services/authService'
+import {
+  getLoginPath,
+  isDemoEnvironment,
+  rememberDemoMode,
+} from '../services/authService'
 import { scenarioService } from '../services/scenarioService'
 import type { ScenarioState } from '../mocks/scenarios'
 
@@ -23,14 +27,14 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const queryError = searchParams.get('error')
-  const demoMode = searchParams.get('demo') === '1'
+  const demoMode = searchParams.get('demo') === '1' || isDemoEnvironment()
   const [identity, setIdentity] = useState('')
   const [etoken, setEtoken] = useState('')
   const [formError, setFormError] = useState('')
   const identities = demoMode ? scenarioService.listIdentities() : []
 
   useEffect(() => {
-    rememberDemoMode(demoMode)
+    if (demoMode) rememberDemoMode(true)
   }, [demoMode])
 
   if (session) return <Navigate to="/" replace />
