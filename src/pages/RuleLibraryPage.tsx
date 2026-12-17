@@ -2755,17 +2755,13 @@ export function RuleLibraryPage() {
                         <span title={rule.dimension}>{rule.dimension}</span>
                       </td>
                       <td>
-                        {rule.severity ? (
-                          <span
-                            className={`tag ${
-                              rule.severity === 'high' ? 'red' : 'orange'
-                            }`}
-                          >
-                            {rule.severity === 'high' ? '高危' : '需复核'}
-                          </span>
-                        ) : (
-                          <span className="muted-text">待设置</span>
-                        )}
+                        <span
+                          className={`tag ${
+                            rule.severity === 'high' ? 'red' : 'orange'
+                          }`}
+                        >
+                          {rule.severity === 'high' ? '高危' : '需复核'}
+                        </span>
                       </td>
                       <td>
                         {rule.sourceCategory?.trim() ? (
@@ -4003,6 +3999,12 @@ export function RuleLibraryPage() {
                                   ? '需复核'
                                   : '未识别'}
                             </span>
+                            {rule.severity !== 'high' &&
+                            rule.severity !== 'review' ? (
+                              <small className="rule-preview-field-error">
+                                需选择等级
+                              </small>
+                            ) : null}
                           </div>
                           <div>
                             <em>所属模块</em>

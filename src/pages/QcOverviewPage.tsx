@@ -114,8 +114,8 @@ export function QcOverviewPage() {
   const navigate = useNavigate()
   const canOperate = can('qc.overview.operate')
   const today = formatDateInput(new Date())
-  const [rangePreset, setRangePreset] = useState<OverviewRangePreset>('7d')
-  const [dateFrom, setDateFrom] = useState(() => shiftDate(today, -6))
+  const [rangePreset, setRangePreset] = useState<OverviewRangePreset>('30d')
+  const [dateFrom, setDateFrom] = useState(() => shiftDate(today, -29))
   const [dateTo, setDateTo] = useState(today)
   const [visitType, setVisitType] = useState<'all' | 'outpatient' | 'inpatient'>('all')
   const [dept, setDept] = useState('all')
@@ -128,9 +128,9 @@ export function QcOverviewPage() {
   const [exportMode, setExportMode] = useState<ExportMode>('report')
   const [exportFormat, setExportFormat] = useState<ExportFormat>('pdf')
   const [exportRangePreset, setExportRangePreset] =
-    useState<OverviewRangePreset>('7d')
+    useState<OverviewRangePreset>('30d')
   const [exportFilters, setExportFilters] = useState<ExportFilterState>({
-    dateFrom: shiftDate(today, -6),
+    dateFrom: shiftDate(today, -29),
     dateTo: today,
     visitType: 'all',
     dept: 'all',
@@ -632,43 +632,43 @@ export function QcOverviewPage() {
         >
           <span>质控完成量</span>
           <strong>{data.metrics.reviewed}</strong>
-          <small>周期内至少完成1次管理端质控的去重病历数</small>
+          <small>周期内至少完成1次管理端质控的去重病历数，同一病历多次质控只计1次</small>
         </div>
         <div
           className="metric-card danger"
-          title="对纳入质控完成量的病历，每份只取最新一次质控结果的高危问题数求和。"
+          title="纳入质控完成量的病历，每份只取最新一次管理端质控结果的高危问题数求和。"
         >
           <span>高危问题数</span>
           <strong>{data.metrics.high}</strong>
-          <small>质控完成量中各病历最新结果的高危问题数合计</small>
+          <small>质控完成量内各病历最新一次管理端质控结果的高危问题数合计</small>
         </div>
         <div
           className="metric-card success"
-          title="纳入质控完成量的病历，每份取最新一次质控得分求平均；无得分不计入分母。"
+          title="纳入质控完成量的病历，每份取最新一次管理端质控得分求平均；无得分不计入分母。"
         >
           <span>平均质控得分</span>
           <strong>{data.metrics.avgScore?.toFixed(1) ?? '-'}</strong>
-          <small>质控完成量中各病历最新质控得分的平均值</small>
+          <small>质控完成量内各病历最新一次管理端质控得分的平均值，无得分不计入分母</small>
         </div>
         <div
           className="metric-card warning"
-          title="当前处于待整改或待整改确认状态的病历数；不受所选日期范围影响，仍受就诊类型、科室、医师筛选影响。"
+          title="当前处于待整改或待整改确认状态、且未确认通过的去重病历数；不随日期范围变化，仍受就诊类型、科室、医师筛选影响。"
         >
           <span>整改中病历数</span>
           <strong>{data.metrics.rectifying}</strong>
-          <small>当前待整改或待整改确认病历数，不随日期范围变化</small>
+          <small>当前待整改或待整改确认且未确认通过的去重病历数，不随日期范围变化</small>
         </div>
         <div
           className="metric-card"
-          title="按确认通过时间落在统计周期内的去重病历数；直接通过和整改后通过均计入。"
+          title="确认通过时间位于统计周期内的去重病历数，包含直接通过和整改后通过。"
         >
           <span>确认通过量</span>
           <strong>{data.metrics.confirmedPassed}</strong>
-          <small>周期内确认通过的去重病历数，含直接通过</small>
+          <small>周期内确认通过的去重病历数，含直接通过和整改后通过</small>
         </div>
         <div
           className="metric-card warning"
-          title="周期内进入整改的去重病历数为分母，其中截至周期末已确认通过的去重病历数为分子；同一病历只计 1 次。"
+          title="分母为统计周期内进入整改的去重病历数；分子为上述病历中截至所选统计结束日期已确认通过的去重病历数；同一病历只计 1 次。"
         >
           <span>整改完成率</span>
           <strong>
@@ -676,11 +676,11 @@ export function QcOverviewPage() {
               ? '-'
               : `${data.metrics.rectifyRate}%`}
           </strong>
-          <small>周期内进入整改且截至周期末已确认通过 ÷ 周期内进入整改</small>
+          <small>周期内进入整改且截至所选统计结束日期已确认通过 ÷ 周期内进入整改</small>
         </div>
         <div
           className="metric-card danger"
-          title="周期内确认通过病历中，确认通过前至少被退回整改 1 次的去重病历数 ÷ 周期内确认通过病历数。"
+          title="统计周期内确认通过病历中，确认通过前至少被退回整改 1 次的去重病历数 ÷ 统计周期内确认通过病历数。"
         >
           <span>整改拦截率</span>
           <strong>
@@ -688,15 +688,15 @@ export function QcOverviewPage() {
               ? '-'
               : `${data.metrics.interceptRate}%`}
           </strong>
-          <small>周期内确认通过前曾退回整改 ÷ 周期内确认通过病历数</small>
+          <small>周期内确认通过病历中，确认通过前至少退回整改1次 ÷ 周期内确认通过病历数</small>
         </div>
         <div
           className="metric-card success"
-          title="周期内确认通过病历，取最终冻结质控得分求平均；无得分不计入分母。"
+          title="统计周期内确认通过病历的最终冻结质控得分平均值；无得分不计入分母。"
         >
           <span>已通过病历平均分</span>
           <strong>{data.metrics.passedAvgScore?.toFixed(1) ?? '-'}</strong>
-          <small>周期内确认通过病历最终冻结质控得分的平均值</small>
+          <small>周期内确认通过病历最终冻结质控得分的平均值，无得分不计入分母</small>
         </div>
       </div>
 

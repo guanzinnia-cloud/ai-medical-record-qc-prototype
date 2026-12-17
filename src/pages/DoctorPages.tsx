@@ -40,6 +40,7 @@ import {
   TablePagination,
 } from '../components/ui'
 import { EvidenceList } from '../components/EvidenceList'
+import { DocumentBody } from '../components/DocumentBody'
 import { QcFailureReasonTag } from '../components/QcFailureReason'
 import { QcIssueContent } from '../components/QcIssueContent'
 import { QcScanOverlay } from '../components/QcScanOverlay'
@@ -67,9 +68,11 @@ import {
 import { issueFixCheck } from '../services/issueFix'
 import {
   DOCUMENT_CATEGORY_ORDER,
-  DOCUMENT_MODULE_ORDER,
   compareDocumentNodes,
+  groupDocumentPages,
+  groupDocumentModules,
   groupHistoryDocumentVisits,
+  isPagedDocument,
 } from '../services/documentCatalog'
 import {
   getIssueNavigationTarget,
@@ -1709,6 +1712,9 @@ function DocumentFieldRow({
           </button>
         ) : null}
         <span className="field-label-text">{field.label}</span>
+        {field.signature ? (
+          <span className="field-readonly-badge">HIS签名</span>
+        ) : null}
       </label>
       {editing ? (
         field.multiline ? (
@@ -1725,7 +1731,7 @@ function DocumentFieldRow({
           />
         )
       ) : (
-        <div className="field-value">{field.value}</div>
+        <div className="field-value">{field.value || '—'}</div>
       )}
       {fieldHistory && historyOpen
         ? createPortal(
@@ -1921,6 +1927,17 @@ export function DoctorRecordPage() {
   const [leaseHolder, setLeaseHolder] = useState<string | null>(null)
   const [leaseGranted, setLeaseGranted] = useState(false)
   const [leaseRetry, setLeaseRetry] = useState(0)
+
+  useEffect(() => {
+    if (!highlight?.fieldKey) return
+    const timer = window.setTimeout(() => {
+      const row = document.querySelector(
+        `[data-field-key="${highlight.fieldKey}"]`,
+      )
+      row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [highlight, selectedDocId])
 
   useEffect(() => {
     if (!session || !lsh) return
@@ -2180,15 +2197,29 @@ export function DoctorRecordPage() {
   }, [documents, dirty, lsh, loading])
 
   useEffect(() => {
-    const flushLocalBackup = () => {
+    const writeLocalBackup = () => {
       if (dirtyRef.current) {
         rememberLocalDraftBaseline(lsh, hisBaseVersionsRef.current)
         writeDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh, documentsRef.current)
         void autoSaveDraftRef.current()
       }
     }
+    const flushOnPageHide = () => {
+      if (!dirtyRef.current) return
+      rememberLocalDraftBaseline(lsh, hisBaseVersionsRef.current)
+      writeDocumentSnapshot(DOCUMENT_LOCAL_BACKUP_STORE, lsh, documentsRef.current)
+      void autoSaveDraftRef.current()
+      try {
+        dataService.flushDoctorDraftOnUnload(
+          lsh,
+          documentsToSnapshot(documentsRef.current),
+        )
+      } catch {
+        // Local backup remains the fallback when the browser blocks sync.
+      }
+    }
     const flushWhenHidden = () => {
-      if (document.visibilityState === 'hidden') flushLocalBackup()
+      if (document.visibilityState === 'hidden') writeLocalBackup()
     }
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
       if (
@@ -2202,11 +2233,11 @@ export function DoctorRecordPage() {
       event.preventDefault()
       event.returnValue = ''
     }
-    window.addEventListener('pagehide', flushLocalBackup)
+    window.addEventListener('pagehide', flushOnPageHide)
     window.addEventListener('beforeunload', warnBeforeUnload)
     document.addEventListener('visibilitychange', flushWhenHidden)
     return () => {
-      window.removeEventListener('pagehide', flushLocalBackup)
+      window.removeEventListener('pagehide', flushOnPageHide)
       window.removeEventListener('beforeunload', warnBeforeUnload)
       document.removeEventListener('visibilitychange', flushWhenHidden)
     }
@@ -2390,7 +2421,7 @@ export function DoctorRecordPage() {
   const voiceEditable = editing
   const voiceSupported =
     patient?.visitType === 'outpatient' &&
-    ['门诊初诊记录', '门诊复诊记录', '门急诊记录'].includes(selectedDoc?.name ?? '')
+    ['OP-CZ', 'OP-JL', 'OP-JZ'].includes(selectedDoc?.docTypeCode ?? '')
   const hasActiveRound = Boolean(
     relatedRound &&
       ['待整改', '已整改待确认'].includes(relatedRound.status),
@@ -2487,9 +2518,6 @@ export function DoctorRecordPage() {
     }),
   )
   const categoryOrder = DOCUMENT_CATEGORY_ORDER
-  const moduleOrderIndex = (module: string) =>
-    (DOCUMENT_MODULE_ORDER as readonly string[]).indexOf(module)
-
   const renderDocumentButton = (doc: DocumentNode) => (
     <div key={doc.id} className={`tree-node-row ${doc.id === selectedDocId ? 'active' : ''}`}>
       <button
@@ -2511,6 +2539,11 @@ export function DoctorRecordPage() {
         >
           {doc.name}
         </span>
+        {isPagedDocument(doc) && groupDocumentPages(doc).length > 1 ? (
+          <span className="tree-node-meta">
+            共{groupDocumentPages(doc).length}页
+          </span>
+        ) : null}
         {highIssueCounts[doc.id] ? (
           <span
             className="danger-dot"
@@ -2532,45 +2565,39 @@ export function DoctorRecordPage() {
   ) => {
     const categoryDocs = docs.filter((doc) => doc.category === category)
     if (categoryDocs.length === 0) return null
-    if (category === '病历文书') {
-      const modules = Array.from(new Set(categoryDocs.map((doc) => doc.module))).sort(
-        (a, b) => moduleOrderIndex(a) - moduleOrderIndex(b),
-      )
-      return (
-        <TreeDisclosure
-          key={`${contextKey}-${category}`}
-          className="tree-category"
-          label={category}
-          level={2}
-          defaultOpen={!isHistory}
-        >
-          {modules.map((module) => (
-            <TreeDisclosure
-              key={`${contextKey}-${category}-${module}`}
-              className="tree-module"
-              label={module}
-              level={3}
-              defaultOpen={!isHistory}
-            >
-              {categoryDocs
-                .filter((doc) => doc.module === module)
-                .slice()
-                .sort(compareDocumentNodes)
-                .map(renderDocumentButton)}
-            </TreeDisclosure>
-          ))}
-        </TreeDisclosure>
-      )
-    }
+    const modules = groupDocumentModules(categoryDocs)
+    const hasNestedGroup =
+      modules.length > 1 || (modules.length === 1 && modules[0] !== category)
     return (
       <TreeDisclosure
         key={`${contextKey}-${category}`}
         className="tree-category"
         label={category}
         level={2}
-        defaultOpen={!isHistory && category === '病案首页'}
+        defaultOpen={
+          !isHistory && (category === '病案首页' || category === '病历文书')
+        }
       >
-        {categoryDocs.slice().sort(compareDocumentNodes).map(renderDocumentButton)}
+        {hasNestedGroup
+          ? modules.map((module) => (
+              <TreeDisclosure
+                key={`${contextKey}-${category}-${module}`}
+                className="tree-module"
+                label={module}
+                level={3}
+                defaultOpen={!isHistory}
+              >
+                {categoryDocs
+                  .filter((doc) => doc.module === module)
+                  .slice()
+                  .sort(compareDocumentNodes)
+                  .map(renderDocumentButton)}
+              </TreeDisclosure>
+            ))
+          : categoryDocs
+              .slice()
+              .sort(compareDocumentNodes)
+              .map(renderDocumentButton)}
       </TreeDisclosure>
     )
   }
@@ -3314,8 +3341,12 @@ export function DoctorRecordPage() {
             <div className="record-context-main">
               <div className="patient-title">
                 <h2>{selectedDoc?.name ?? '文书'}</h2>
-                {selectedDoc?.displayMode === 'readonly' ? (
-                  <span className="tag">只读</span>
+                {selectedDoc?.contextKind === 'history' ? (
+                  <span className="tag gray">历史只读</span>
+                ) : selectedDoc?.displayMode === 'readonly' ? (
+                  <span className="tag gray">只读</span>
+                ) : selectedDoc ? (
+                  <span className="tag green">可编辑</span>
                 ) : null}
               </div>
               <div className="record-actions" data-ann="doctor-record-actions">
@@ -3346,14 +3377,23 @@ export function DoctorRecordPage() {
           </div>
           <div className="record-document-surface">
             <div className="doc-body">
-              <div className="field-group">
-                <h4>文书内容</h4>
-                <div className="field-grid" style={{ gridTemplateColumns: '1fr' }}>
-                  {selectedDoc?.fields.map((field) => (
+              {selectedDoc ? (
+                <DocumentBody
+                  document={selectedDoc}
+                  focusFieldKey={
+                    highlight?.docId === selectedDoc.id
+                      ? highlight.fieldKey
+                      : undefined
+                  }
+                  renderField={(field) => (
                     <DocumentFieldRow
                       key={`${field.key}-${fieldHistoryTick}`}
                       field={field}
-                      editing={editing && Boolean(selectedDoc.editable)}
+                      editing={
+                        editing &&
+                        Boolean(selectedDoc.editable) &&
+                        !field.signature
+                      }
                       onChange={(value) => updateField(field.key, value)}
                       fieldHistory={getFieldModificationHistory(
                         lsh,
@@ -3361,14 +3401,15 @@ export function DoctorRecordPage() {
                         field.key,
                       )}
                       highlight={
-                        highlight?.docId === selectedDoc?.id && highlight.fieldKey === field.key
+                        highlight?.docId === selectedDoc.id &&
+                        highlight.fieldKey === field.key
                           ? highlight.severity
                           : undefined
                       }
                     />
-                  ))}
-                </div>
-              </div>
+                  )}
+                />
+              ) : null}
             </div>
             <QcScanOverlay
               active={qcBusy}

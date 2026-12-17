@@ -69,6 +69,7 @@ import {
   calculateQcScore,
   decorateIssueDeductions,
   isRuleScoreConfigured,
+  resolveRuleScore,
 } from './ruleScoring'
 
 interface PatientOverride {
@@ -492,7 +493,7 @@ export function releasePatientLease(lsh: string, ownerId: string) {
 
 function normalizeRuleModifyMode(rule: QcRule): QcRule {
   const baseRule = rules.find((item) => item.id === rule.id)
-  return {
+  const normalizedRule = {
     ...rule,
     modifyMode: rule.modifyMode ?? baseRule?.modifyMode ?? 'suggest',
     severity:
@@ -500,6 +501,15 @@ function normalizeRuleModifyMode(rule: QcRule): QcRule {
       baseRule?.severity ??
       inferRuleSeverity(rule.dimension) ??
       'review',
+  }
+  const resolvedScore = resolveRuleScore(normalizedRule)
+  return {
+    ...normalizedRule,
+    scoreMode: resolvedScore.mode,
+    scoreValue: resolvedScore.value,
+    scoreUnit: resolvedScore.mode === 'per_unit' ? '次' : undefined,
+    enabled:
+      normalizedRule.enabled && isRuleScoreConfigured(normalizedRule),
   }
 }
 
@@ -1471,6 +1481,10 @@ function computeQcRunResult(
   review: number
 } {
   const persist = options.persist !== false
+  const currentRules = readRuleCatalog()
+  const ruleSeverityByCode = new Map(
+    currentRules.map((rule) => [rule.ruleCode, rule.severity]),
+  )
   let issues = options.fresh
     ? []
     : options.seedIssues
@@ -1481,6 +1495,7 @@ function computeQcRunResult(
       : decorateIssueList(
           qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
         )
+  const newIssueIds = new Set<string>()
   if (issues.length === 0) {
     const seed = Array.from(lsh).reduce((sum, char) => sum + char.charCodeAt(0), 0)
     const severityPattern: QcIssue['severity'][] = [
@@ -1505,6 +1520,7 @@ function computeQcRunResult(
       }
     })
     issues = ensureOneClickFixtureIssues(patient, issues)
+    issues.forEach((issue) => newIssueIds.add(issue.id))
     if (persist) {
       writeCreatedIssues(lsh, issues)
       qcIssues.push(...issues)
@@ -1512,13 +1528,21 @@ function computeQcRunResult(
   } else {
     const withFixtures = ensureOneClickFixtureIssues(patient, issues)
     const fixtures = withFixtures.slice(issues.length)
+    fixtures.forEach((issue) => newIssueIds.add(issue.id))
     if (persist && fixtures.length > 0) {
       writeCreatedIssues(lsh, withFixtures)
       qcIssues.push(...fixtures)
     }
     issues = withFixtures
   }
-  const currentRules = readRuleCatalog()
+  issues = issues.map((issue) =>
+    newIssueIds.has(issue.id)
+      ? {
+          ...issue,
+          severity: ruleSeverityByCode.get(issue.ruleCode) ?? issue.severity,
+        }
+      : issue,
+  )
   issues = decorateIssueDeductions(issues, currentRules, true)
   if (options.issuePrefix) {
     issues = scopeIssueIds(issues, options.issuePrefix)
@@ -2144,7 +2168,10 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
 
   const feedbackByRule = new Map<string, number>()
   readRuleFeedback().forEach((record) => {
+    if (record.source !== '自主质控') return
     if (!inOverviewRange(record.time, filters.from, filters.to)) return
+    const patient = patientByLsh.get(record.lsh)
+    if (!patient || !matchesPatient(patient)) return
     feedbackByRule.set(
       record.ruleCode,
       (feedbackByRule.get(record.ruleCode) ?? 0) + 1,
@@ -2153,6 +2180,9 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
 
   const topRuleMap = new Map<string, OverviewDashboardData['topRules'][number]>()
   issueRows.forEach((issue) => {
+    const rule = ruleByCode.get(issue.ruleId)
+    const issueName = rule?.dimension ?? issue.issueName
+    const severity = rule?.severity ?? issue.severity
     const current = topRuleMap.get(issue.ruleId)
     if (current) {
       current.count += 1
@@ -2160,8 +2190,8 @@ function buildOverviewData(filters: OverviewFilters): OverviewDashboardData {
     else {
       topRuleMap.set(issue.ruleId, {
         ruleId: issue.ruleId,
-        issueName: issue.issueName,
-        severity: issue.severity,
+        issueName,
+        severity,
         module: issue.module,
         recordType: issue.recordType,
         count: 1,
@@ -2509,6 +2539,14 @@ export const dataService = {
       () => syncDoctorLocalDraftToHis(lsh, session, snapshot),
       { failMode: 'timeout' },
     )
+  },
+
+  flushDoctorDraftOnUnload(
+    lsh: string,
+    snapshot?: StoredDocumentValues,
+  ): DoctorDraftSyncResult {
+    const session = requireSession()
+    return syncDoctorLocalDraftToHis(lsh, session, snapshot)
   },
 
   async autoRunDoctorQcOnEntry(): Promise<{

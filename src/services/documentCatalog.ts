@@ -1,5 +1,7 @@
+import documentCatalogV2 from '../mocks/documentCatalogV2.json'
 import type {
   DocumentCategory,
+  DocumentField,
   DocumentNode,
   StandardDocumentTypeCode,
   VisitType,
@@ -15,212 +17,64 @@ export const DOCUMENT_CATEGORY_ORDER: readonly DocumentCategory[] = [
 
 export const DOCUMENT_MODULE_ORDER = [
   '病案首页',
-  '入院文书',
+  '门诊病历',
+  '入院记录',
   '病程记录',
-  '出院文书',
-  '门诊文书',
-  '门诊手术',
-  '门诊麻醉',
-  '检验',
-  '检查',
-  '病理',
+  '出院与死亡记录',
+  '手术麻醉与操作',
+  '知情同意与告知',
+  '日间/专科病历',
+  '检验报告',
+  '医学影像报告',
+  '病理诊断报告',
 ] as const
+
+export interface StandardDocumentFieldDefinition {
+  id: string
+  label: string
+  order: number
+  itemType: string
+  signature: boolean
+}
+
+export interface StandardDocumentSectionDefinition {
+  order: number
+  name: string
+  fields: StandardDocumentFieldDefinition[]
+}
 
 export interface StandardDocumentDefinition {
   code: StandardDocumentTypeCode
   name: string
+  role: '门诊接诊医师' | '住院医师'
   visitType: VisitType
   category: DocumentCategory
-  module: (typeof DOCUMENT_MODULE_ORDER)[number]
+  group: (typeof DOCUMENT_MODULE_ORDER)[number]
   order: number
+  sourceSystem: 'EMR' | 'LIS' | 'PACS' | '病理系统' | 'HIS'
+  nodeType: DocumentNode['nodeType']
+  displayMode: DocumentNode['displayMode']
+  primaryDisplay: string
+  parseMode: string
+  pageMode: string
+  editable: boolean
+  localDraft: boolean
+  syncHis: boolean
+  writeback: boolean
+  signatureQc: boolean
+  qcContext: boolean
+  issueTarget: boolean
+  oneClickFix: boolean
+  historyReadonly: boolean
+  signMode: string
+  sections: StandardDocumentSectionDefinition[]
 }
 
-export const STANDARD_DOCUMENT_DEFINITIONS: readonly StandardDocumentDefinition[] = [
-  {
-    code: 'outpatient-emergency-record',
-    name: '门急诊记录',
-    visitType: 'outpatient',
-    category: '病历文书',
-    module: '门诊文书',
-    order: 1,
-  },
-  {
-    code: 'outpatient-first-record',
-    name: '门诊初诊记录',
-    visitType: 'outpatient',
-    category: '病历文书',
-    module: '门诊文书',
-    order: 2,
-  },
-  {
-    code: 'outpatient-followup-record',
-    name: '门诊复诊记录',
-    visitType: 'outpatient',
-    category: '病历文书',
-    module: '门诊文书',
-    order: 3,
-  },
-  {
-    code: 'outpatient-surgery-record',
-    name: '门诊手术记录',
-    visitType: 'outpatient',
-    category: '病历文书',
-    module: '门诊手术',
-    order: 4,
-  },
-  {
-    code: 'outpatient-anesthesia-record',
-    name: '门诊麻醉记录',
-    visitType: 'outpatient',
-    category: '病历文书',
-    module: '门诊麻醉',
-    order: 5,
-  },
-  {
-    code: 'outpatient-lab-report',
-    name: '门诊检验报告',
-    visitType: 'outpatient',
-    category: '检验',
-    module: '检验',
-    order: 6,
-  },
-  {
-    code: 'outpatient-exam-report',
-    name: '门诊检查报告',
-    visitType: 'outpatient',
-    category: '检查',
-    module: '检查',
-    order: 7,
-  },
-  {
-    code: 'outpatient-pathology-report',
-    name: '门诊病理报告',
-    visitType: 'outpatient',
-    category: '病理',
-    module: '病理',
-    order: 8,
-  },
-  {
-    code: 'inpatient-medical-record-home',
-    name: '病案首页',
-    visitType: 'inpatient',
-    category: '病案首页',
-    module: '病案首页',
-    order: 9,
-  },
-  {
-    code: 'inpatient-admission-record',
-    name: '入院记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '入院文书',
-    order: 10,
-  },
-  {
-    code: 'inpatient-first-course',
-    name: '首次病程记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 11,
-  },
-  {
-    code: 'inpatient-daily-course',
-    name: '日常病程记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 12,
-  },
-  {
-    code: 'inpatient-senior-round',
-    name: '上级医师查房记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 13,
-  },
-  {
-    code: 'inpatient-consultation',
-    name: '会诊记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 14,
-  },
-  {
-    code: 'inpatient-preop-discussion',
-    name: '术前讨论',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 15,
-  },
-  {
-    code: 'inpatient-preop-summary',
-    name: '术前小结',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 16,
-  },
-  {
-    code: 'inpatient-surgery-record',
-    name: '手术记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 17,
-  },
-  {
-    code: 'inpatient-transfer-out',
-    name: '转出记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 18,
-  },
-  {
-    code: 'inpatient-transfer-in',
-    name: '转入记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '病程记录',
-    order: 19,
-  },
-  {
-    code: 'inpatient-discharge-record',
-    name: '出院记录',
-    visitType: 'inpatient',
-    category: '病历文书',
-    module: '出院文书',
-    order: 20,
-  },
-  {
-    code: 'inpatient-lab-report',
-    name: '住院检验报告',
-    visitType: 'inpatient',
-    category: '检验',
-    module: '检验',
-    order: 21,
-  },
-  {
-    code: 'inpatient-exam-report',
-    name: '住院检查报告',
-    visitType: 'inpatient',
-    category: '检查',
-    module: '检查',
-    order: 22,
-  },
-  {
-    code: 'inpatient-pathology-report',
-    name: '住院病理报告',
-    visitType: 'inpatient',
-    category: '病理',
-    module: '病理',
-    order: 23,
-  },
-]
+export const STANDARD_DOCUMENT_DEFINITIONS = (
+  documentCatalogV2 as unknown as ReadonlyArray<
+    Omit<StandardDocumentDefinition, 'code'> & { id: string }
+  >
+).map(({ id, ...definition }) => ({ ...definition, code: id }))
 
 const definitionByCode = new Map(
   STANDARD_DOCUMENT_DEFINITIONS.map((item) => [item.code, item]),
@@ -231,14 +85,11 @@ const definitionByName = new Map(
 const categoryOrder = new Map<DocumentCategory, number>(
   DOCUMENT_CATEGORY_ORDER.map((category, index) => [category, index]),
 )
-const moduleOrder = new Map<string, number>(
-  DOCUMENT_MODULE_ORDER.map((module, index) => [module, index]),
-)
 
 export function getStandardDocumentDefinition(
   code?: string,
 ): StandardDocumentDefinition | undefined {
-  return code ? definitionByCode.get(code as StandardDocumentTypeCode) : undefined
+  return code ? definitionByCode.get(code) : undefined
 }
 
 export function getStandardDocumentDefinitionByName(
@@ -251,8 +102,18 @@ export function getStandardDocumentDefinitionByName(
   )
 }
 
+export function getDocumentDisplayName(name: string) {
+  return name.replace(/(?:（[^（）]*）)+$/g, '').trim() || name
+}
+
 export function getStandardDocumentOrder(name: string) {
   return getStandardDocumentDefinitionByName(name)?.order ?? 999
+}
+
+export function getDefinitionsForVisitType(visitType: VisitType) {
+  return STANDARD_DOCUMENT_DEFINITIONS.filter(
+    (definition) => definition.visitType === visitType,
+  ).sort((left, right) => left.order - right.order)
 }
 
 export function formatDocumentInstanceName(
@@ -274,14 +135,76 @@ export function compareDocumentNodes(left: DocumentNode, right: DocumentNode) {
   return (
     (categoryOrder.get(left.category) ?? 99) -
       (categoryOrder.get(right.category) ?? 99) ||
-    (moduleOrder.get(left.module) ?? 99) -
-      (moduleOrder.get(right.module) ?? 99) ||
-    (leftDefinition?.order ?? 999) -
-      (rightDefinition?.order ?? 999) ||
+    (leftDefinition?.order ?? 999) - (rightDefinition?.order ?? 999) ||
     (left.recordTime ?? '').localeCompare(right.recordTime ?? '') ||
     left.name.localeCompare(right.name, 'zh-CN') ||
     left.id.localeCompare(right.id)
   )
+}
+
+export function groupDocumentModules(docs: DocumentNode[]) {
+  return Array.from(
+    new Set(
+      docs
+        .slice()
+        .sort(compareDocumentNodes)
+        .map((doc) => doc.module),
+    ),
+  )
+}
+
+export function groupDocumentFields(fields: DocumentField[]) {
+  return Array.from(
+    fields
+      .reduce((sections, field) => {
+        const order = field.sectionOrder ?? 1
+        const name = field.sectionName ?? '正文'
+        const current = sections.get(order) ?? {
+          order,
+          name,
+          fields: [] as DocumentField[],
+        }
+        current.fields.push(field)
+        sections.set(order, current)
+        return sections
+      }, new Map<number, { order: number; name: string; fields: DocumentField[] }>())
+      .values(),
+  ).sort((left, right) => left.order - right.order)
+}
+
+export interface DocumentPageGroup {
+  pageNo: number
+  sections: ReturnType<typeof groupDocumentFields>
+}
+
+export function isPagedDocument(
+  document: Pick<DocumentNode, 'pageMode'>,
+) {
+  return (
+    document.pageMode?.startsWith('固定多页') ||
+    document.pageMode?.startsWith('可续页')
+  )
+}
+
+export function groupDocumentPages(
+  document: Pick<DocumentNode, 'fields' | 'pageMode'>,
+): DocumentPageGroup[] {
+  const sections = groupDocumentFields(document.fields)
+  if (!isPagedDocument(document)) {
+    return [{ pageNo: 1, sections }]
+  }
+  if (document.pageMode?.startsWith('固定多页')) {
+    const appendixIndex = sections.findIndex((section) =>
+      section.name.includes('附页'),
+    )
+    if (appendixIndex > 0) {
+      return [
+        { pageNo: 1, sections: sections.slice(0, appendixIndex) },
+        { pageNo: 2, sections: sections.slice(appendixIndex) },
+      ]
+    }
+  }
+  return [{ pageNo: 1, sections }]
 }
 
 export function applyDocumentInstanceNames(docs: DocumentNode[]): DocumentNode[] {

@@ -28,19 +28,28 @@ import type {
 import {
   calculateQcScore,
   decorateIssueDeductions,
+  isRuleScoreConfigured,
 } from '../services/ruleScoring'
 import {
+  getDocumentDisplayName,
+  getDefinitionsForVisitType,
   getStandardDocumentDefinition,
   getStandardDocumentDefinitionByName,
   sortDocumentNodesByCatalog,
 } from '../services/documentCatalog'
+import type { StandardDocumentDefinition } from '../services/documentCatalog'
 import { inferRuleSeverity } from '../services/ruleSeverity'
 import ruleCatalog from './ruleCatalog.json'
 
 const scoringRules: QcRule[] = (ruleCatalog as QcRule[]).map((rule) => ({
   ...rule,
   modifyMode: rule.modifyMode ?? 'suggest',
+  severity: rule.severity ?? inferRuleSeverity(rule.dimension) ?? 'review',
+  enabled: rule.enabled && isRuleScoreConfigured(rule),
 }))
+const ruleSeverityByCode = new Map(
+  scoringRules.map((rule) => [rule.ruleCode, rule.severity]),
+)
 
 export const users: User[] = [
   {
@@ -2146,7 +2155,7 @@ function finalizeDocument(seed: DocumentSeed): DocumentNode {
     ...seed,
     docTypeCode: seed.docTypeCode ?? definition?.code,
     name: definition?.name ?? seed.name,
-    module: definition?.module ?? seed.module,
+    module: definition?.group ?? seed.module,
     category,
     contextKind,
     visitKey: seed.visitKey ?? seed.lsh,
@@ -2368,7 +2377,7 @@ function historyVisitDocuments(args: {
   ]
 }
 
-export function getDocumentNodes(
+function getLegacyDocumentNodes(
   lsh: string,
   historyAvailable: boolean,
   visitType: 'outpatient' | 'inpatient' = 'inpatient',
@@ -2992,6 +3001,350 @@ export function getDocumentNodes(
       finalizeDocument,
     ),
   )
+}
+
+function fieldValueForDocument(
+  definition: StandardDocumentDefinition,
+  label: string,
+  patient: PatientVisit,
+  visitTime: string,
+  isOutpatient: boolean,
+) {
+  const normalized = label.replace(/\s+/g, '')
+  const common: Record<string, string> = {
+    姓名: patient.name,
+    性别: patient.sex,
+    年龄: `${patient.age}岁`,
+    出生地: patient.birthPlace ?? '',
+    民族: patient.ethnicity ?? '',
+    婚姻: patient.marital ?? '',
+    婚况: patient.marital ?? '',
+    职业: patient.occupation ?? '',
+    药物过敏: patient.drugAllergy ?? '',
+    药物过敏史: patient.drugAllergy ?? '',
+    血型: patient.bloodType ?? '',
+    病案号: patient.admissionNo ?? patient.mrId,
+    门诊病案号: patient.mrId,
+    科别: patient.dept,
+    科室: patient.dept,
+    入院时间: visitTime,
+    入院日期: visitTime.slice(0, 10),
+    就诊时间: visitTime,
+    记录时间: visitTime,
+    申请时间: visitTime,
+    报告时间: visitTime,
+    检查日期: visitTime.slice(0, 10),
+    发血时间: visitTime,
+    配血时间: visitTime,
+    日期: visitTime.slice(0, 10),
+    送检标本科别: patient.dept,
+    病房: patient.bedNo ?? '',
+  }
+  if (common[label] !== undefined) return common[label]
+  if (common[normalized] !== undefined) return common[normalized]
+
+  if (definition.category === '检验') {
+    const labValues: Record<string, string> = {
+      检验项目: isOutpatient ? '血常规、幽门螺杆菌检测' : '血常规（五分类）',
+      项目名称: '白细胞',
+      检验结果及单位: isOutpatient
+        ? '幽门螺杆菌快速尿素酶试验阳性，余未见明显异常。'
+        : '白细胞 6.2×10^9/L，血红蛋白 132 g/L，血小板 218×10^9/L。',
+      异常结果提示: '未见明显异常',
+      参考范围: '白细胞 3.5-9.5×10^9/L；血红蛋白 115-150 g/L；血小板 125-350×10^9/L',
+      标本类型: '静脉血',
+      检验结果: isOutpatient
+        ? '幽门螺杆菌快速尿素酶试验阳性，余未见明显异常。'
+        : '白细胞 6.2×10^9/L，血红蛋白 132 g/L，血小板 218×10^9/L。',
+      'ABO血型': patient.bloodType?.split(' ')[0] ?? 'A 型',
+      'Rh（D）': '阳性',
+      输血性质: '同型输注',
+      血液种类: '悬浮红细胞',
+      血量: '2U',
+      交叉配血检测: '主侧、次侧均相合',
+      不规则抗体筛选: '阴性',
+      其他检查: '无',
+    }
+    return labValues[label] ?? ''
+  }
+
+  if (definition.category === '检查') {
+    const examValues: Record<string, string> = {
+      检查项目: isOutpatient ? '胃镜检查' : '胸部 CT 平扫',
+      '检查方法/技术': isOutpatient ? '胃镜检查' : 'CT 平扫',
+      检查部位: isOutpatient ? '上消化道' : '胸部',
+      检查目的: isOutpatient ? '明确胃脘胀满原因' : '排查心肺病变',
+      影像学表现: isOutpatient
+        ? '胃黏膜充血水肿，未见明显溃疡及占位。'
+        : '双肺纹理增粗，未见明显实变影；心影稍大。',
+      影像学诊断: isOutpatient
+        ? '慢性非萎缩性胃炎；建议结合幽门螺杆菌检测结果治疗。'
+        : '双肺纹理增粗；心影稍大，建议结合临床。',
+      检查结论: isOutpatient
+        ? '慢性非萎缩性胃炎；建议结合幽门螺杆菌检测结果治疗。'
+        : '双肺纹理增粗；心影稍大，建议结合临床。',
+    }
+    return examValues[label] ?? ''
+  }
+
+  if (definition.category === '病理') {
+    const pathologyValues: Record<string, string> = {
+      标本部位: isOutpatient ? '胃窦黏膜组织' : '支气管黏膜组织',
+      病理诊断: isOutpatient
+        ? '慢性轻度萎缩性胃炎，活动性；建议结合幽门螺杆菌检测。'
+        : '黏膜慢性炎，未见明确肿瘤性病变。',
+      标本大体描述: '灰白组织 2 块，直径约 0.3cm。',
+      镜下描述: '慢性炎细胞浸润，未见明确肿瘤性病变。',
+      其他需要报告或建议的内容: '建议结合临床及影像学资料。',
+    }
+    return pathologyValues[label] ?? ''
+  }
+
+  if (isOutpatient) {
+    const outpatientValues: Record<string, string> = {
+      主诉:
+        patient.lsh === 'MZ20261206002'
+          ? '胃脘胀满反复 1 月。'
+          : '胸闷心悸反复 6 月，加重 2 天。',
+      现病史:
+        patient.lsh === 'MZ20261206002'
+          ? '患者 1 月前无明显诱因出现胃脘胀满，进食后加重，伴嗳气、反酸，无恶心呕吐。近 3 天症状加重，纳差，睡眠一般，二便尚调。'
+          : '患者 6 月前活动后出现胸闷、心悸，休息后可缓解。近 2 天症状较前频繁，无明显胸痛及放射痛。',
+      病史:
+        patient.lsh === 'MZ20261206002'
+          ? '患者 1 月前无明显诱因出现胃脘胀满，进食后加重，伴嗳气、反酸。'
+          : '患者 6 月前活动后出现胸闷、心悸，休息后可缓解。',
+      既往史:
+        patient.lsh === 'MZ20261206002'
+          ? '慢性胃炎病史 3 年，间断服药；否认高血压、糖尿病病史。'
+          : '高血压病史 5 年，规律服药，血压控制尚可。',
+      中医望闻切诊:
+        patient.lsh === 'MZ20261206002'
+          ? '面色少华，舌淡红、苔薄白，脉弦细。'
+          : '舌淡暗、苔薄白，脉沉细。',
+      中医四诊:
+        patient.lsh === 'MZ20261206002'
+          ? '面色少华，舌淡红、苔薄白，脉弦细。'
+          : '舌淡暗、苔薄白，脉沉细。',
+      体格检查:
+        'T 36.5℃，P 78 次/分，R 18 次/分，BP 126/80 mmHg；心肺腹未见明显异常。',
+      辅助检查结果:
+        '胃镜：慢性非萎缩性胃炎；幽门螺杆菌检测阳性。',
+      诊断:
+        '中医诊断：胃痞（脾胃虚弱证）；西医诊断：慢性胃炎。',
+      初步诊断:
+        '中医诊断：胃痞（脾胃虚弱证）；西医诊断：慢性胃炎。',
+      中医诊断: '胃痞（脾胃虚弱证）',
+      证候诊断: '脾胃虚弱证',
+      西医诊断: '慢性胃炎',
+      诊疗意见: '健脾和胃、理气消痞；予中药汤剂口服，注意饮食规律，1 周后复诊。',
+      处理意见: '健脾和胃、理气消痞；予中药汤剂口服，注意饮食规律，1 周后复诊。',
+      诊疗计划: '健脾和胃、理气消痞；予中药汤剂口服，1 周后复诊。',
+      药物过敏史: patient.drugAllergy ?? '否认药物及食物过敏史。',
+      工作单位或住址: patient.occupation ?? '',
+      住址: patient.birthPlace ?? '',
+    }
+    return outpatientValues[label] ?? ''
+  }
+
+  const inpatientValues: Record<string, string> = {
+    主诉:
+      patient.lsh === 'ZY20261206001'
+        ? '胸闷心悸反复 3 年，加重 1 周。'
+        : '腹胀纳差反复 1 月。',
+    现病史:
+      patient.lsh === 'ZY20261206001'
+        ? '患者 2 年前无明显诱因出现胸闷、心悸，活动后明显，休息后可缓解。近 1 周症状加重，伴乏力、夜间憋醒。'
+        : '患者 1 月前出现腹胀、纳差，进食后明显，伴反酸嗳气。',
+    既往史:
+      '高血压病史 8 年，规律服用氨氯地平；否认糖尿病、脑卒中病史。',
+    个人史: '生于原籍，无长期外地居住史；否认烟酒嗜好。',
+    '婚育史、经产史': `${patient.marital ?? '已婚'}，育有 1 子；配偶体健。`,
+    家族史: '否认家族遗传病及传染病史。',
+    中医望闻切诊:
+      '面色少华，语声低微，舌淡暗、苔薄白，脉沉细。',
+    体格检查:
+      'T 36.5℃，P 76 次/分，R 18 次/分，BP 138/82 mmHg；心肺腹查体未见明显异常。',
+    'T　℃　P　次/分　R　次/分　BP　/　mmHg':
+      'T 36.5℃　P 76 次/分　R 18 次/分　BP 138/82 mmHg',
+    专科检查: '专科查体未见明显异常。',
+    辅助检查: '血常规未见明显异常；胸部 CT 提示双肺纹理增粗。',
+    初步诊断:
+      '中医诊断：心悸（气阴两虚证）；西医诊断：冠状动脉粥样硬化性心脏病。',
+    入院诊断:
+      '中医诊断：心悸（气阴两虚证）；西医诊断：冠状动脉粥样硬化性心脏病。',
+    中医诊断: '心悸（气阴两虚证）',
+    证候诊断: '气阴两虚证',
+    西医诊断: '冠状动脉粥样硬化性心脏病',
+    诊断: '中医诊断：心悸（气阴两虚证）；西医诊断：冠状动脉粥样硬化性心脏病。',
+    病例特点:
+      '老年男性，慢性病程急性加重，以胸闷心悸为主要表现，结合舌脉考虑气阴两虚。',
+    诊疗计划:
+      '完善心电图、心脏超声及心肌损伤标志物检查；予益气养阴中药及规范西药治疗。',
+    日常病程记录的内容:
+      '患者诉胸闷较前缓解，仍有活动后气短，夜间可平卧。查体：血压 138/82 mmHg，心率 76 次/分。继续当前治疗，监测血压及心率变化。',
+    诊疗经过:
+      '入院后完善相关检查，予益气养阴、宁心安神中药及冠心病二级预防治疗，症状较前改善。',
+    出院医嘱: '规律服药，低盐低脂饮食，1 周后门诊复诊。',
+    离院方式: '医嘱离院',
+    病理诊断: '黏膜慢性炎，未见明确肿瘤性病变。',
+    药物过敏: patient.drugAllergy ?? '否认药物及食物过敏史。',
+    药物过敏史: patient.drugAllergy ?? '否认药物及食物过敏史。',
+    职业: patient.occupation ?? '',
+    出生地: patient.birthPlace ?? '',
+    民族: patient.ethnicity ?? '',
+    婚姻: patient.marital ?? '',
+  }
+  return inpatientValues[label] ?? ''
+}
+
+function isNarrativeField(
+  definition: StandardDocumentDefinition,
+  label: string,
+  itemType: string,
+) {
+  if (itemType === '正文内容块') return true
+  if (definition.category !== '病历文书') return false
+  return /主诉|现病史|病史|既往史|个人史|婚育史|家族史|望闻切诊|四诊|体格检查|专科检查|辅助检查|诊断|诊疗|处理意见|病例特点|病程记录|诊疗经过|出院医嘱|手术经过|讨论|会诊意见|抢救记录/.test(
+    label,
+  )
+}
+
+function buildDocumentFields(
+  definition: StandardDocumentDefinition,
+  patient: PatientVisit,
+  visitTime: string,
+  readonly: boolean,
+): DocumentField[] {
+  return definition.sections.flatMap((section) =>
+    section.fields.map((field) => {
+      const value = field.signature
+        ? ''
+        : fieldValueForDocument(
+            definition,
+            field.label,
+            patient,
+            visitTime,
+            definition.visitType === 'outpatient',
+          )
+      return {
+        key: field.id,
+        label: field.label,
+        value,
+        multiline: isNarrativeField(definition, field.label, field.itemType),
+        order: field.order,
+        sectionName: section.name,
+        sectionOrder: section.order,
+        itemType: field.itemType,
+        signature: field.signature,
+        readonly: readonly || field.signature,
+      }
+    }),
+  )
+}
+
+function buildCatalogDocument(
+  definition: StandardDocumentDefinition,
+  patient: PatientVisit,
+  args: {
+    lsh: string
+    group: '本次记录' | '历史资料'
+    contextKind: 'current' | 'history'
+    visitKey: string
+    visitTime: string
+    dept: string
+  },
+): DocumentNode {
+  const readonly = args.contextKind === 'history' || !definition.editable
+  return {
+    id: `${args.lsh}-${definition.code}`,
+    lsh: args.lsh,
+    group: args.group,
+    category: definition.category,
+    contextKind: args.contextKind,
+    visitKey: args.visitKey,
+    visitTime: args.visitTime,
+    dept: args.dept,
+    module: definition.group,
+    docTypeCode: definition.code,
+    recordTime: args.visitTime,
+    name: getDocumentDisplayName(definition.name),
+    nodeType:
+      args.contextKind === 'history' && definition.nodeType !== 'report'
+        ? 'history_document'
+        : definition.nodeType,
+    editable: !readonly,
+    addable: false,
+    requiresWriteback: args.contextKind === 'current' && definition.writeback,
+    displayMode: readonly ? 'readonly' : 'editable',
+    sourceSystem: definition.sourceSystem,
+    editMode: readonly ? 'readonly' : 'embedded_edit',
+    writeSupported: args.contextKind === 'current' && definition.writeback,
+    pageMode: definition.pageMode,
+    parseMode: definition.parseMode,
+    primaryDisplay: definition.primaryDisplay,
+    signatureQc: definition.signatureQc,
+    qcContext: definition.qcContext,
+    issueTarget: args.contextKind === 'current' && definition.issueTarget,
+    oneClickFix: args.contextKind === 'current' && definition.oneClickFix,
+    historyReadonly: definition.historyReadonly,
+    signMode: definition.signMode,
+    fields: buildDocumentFields(
+      definition,
+      patient,
+      args.visitTime,
+      readonly,
+    ),
+  }
+}
+
+const latestHistoryVisitByType: Record<
+  'outpatient' | 'inpatient',
+  { lsh: string; visitTime: string; dept: string }
+> = {
+  outpatient: {
+    lsh: 'MZH20250816001',
+    visitTime: '2025-08-16 10:20',
+    dept: '脾胃病科',
+  },
+  inpatient: {
+    lsh: 'ZY20251108002',
+    visitTime: '2025-11-08 09:20',
+    dept: '心病科',
+  },
+}
+
+export function getDocumentNodes(
+  lsh: string,
+  historyAvailable: boolean,
+  visitType: 'outpatient' | 'inpatient' = 'inpatient',
+): DocumentNode[] {
+  const patient = rawPatientVisits.find((item) => item.lsh === lsh)
+  if (!patient) return []
+  const definitions = getDefinitionsForVisitType(visitType)
+  const current = definitions.map((definition) =>
+    buildCatalogDocument(definition, patient, {
+      lsh,
+      group: '本次记录',
+      contextKind: 'current',
+      visitKey: lsh,
+      visitTime: patient.visitTime,
+      dept: patient.dept,
+    }),
+  )
+  if (!historyAvailable) return sortDocumentNodesByCatalog(current)
+  const latestHistory = latestHistoryVisitByType[visitType]
+  const history = definitions.map((definition) =>
+    buildCatalogDocument(definition, patient, {
+      lsh: latestHistory.lsh,
+      group: '历史资料',
+      contextKind: 'history',
+      visitKey: latestHistory.lsh,
+      visitTime: latestHistory.visitTime,
+      dept: latestHistory.dept,
+    }),
+  )
+  return sortDocumentNodesByCatalog([...current, ...history])
 }
 
 const baseQcIssues: QcIssue[] = [
@@ -4276,15 +4629,20 @@ function normalizeQcData(
   )
   // 只保留规则明确授权的一键修改元数据，尚未完成映射的演示问题先按仅建议处理。
   const decoratedIssues = decorateIssueDeductions(issues, scoringRules).map(
-    (issue) =>
-      ruleModifyModes.get(issue.ruleCode) === 'one_click'
-        ? issue
+    (issue) => {
+      const normalizedIssue = {
+        ...issue,
+        severity: ruleSeverityByCode.get(issue.ruleCode) ?? issue.severity,
+      }
+      return ruleModifyModes.get(issue.ruleCode) === 'one_click'
+        ? normalizedIssue
         : {
-            ...issue,
+            ...normalizedIssue,
             modifiable: false,
             fixMode: 'none' as const,
             proposedValue: undefined,
-          },
+          }
+    },
   )
   const finalIssuesByLsh = new Map<string, QcIssue[]>()
   decoratedIssues.forEach((issue) => {
@@ -4428,7 +4786,7 @@ function createDemoMessages(
     })
 }
 
-export const qcTasks: QcTask[] = [
+const seededQcTasks: QcTask[] = [
   {
     id: 'task-001',
     name: '周明远-20261206-102816',
@@ -4647,6 +5005,46 @@ export const qcTasks: QcTask[] = [
     cancelledAt: '2026-12-06 11:12:40',
   },
 ]
+
+const seededDoctorTaskLsh = new Set(
+  seededQcTasks
+    .filter((task) => task.triggerType === 'doctor')
+    .map((task) => task.lsh),
+)
+
+const demoPendingQcTasks: QcTask[] = rawPatientVisits
+  .filter(
+    (patient) =>
+      !seededDoctorTaskLsh.has(patient.lsh) &&
+      (patient.qcStatus === 'failed' ||
+        patient.qcStatus === 'queued' ||
+        patient.qcStatus === 'running'),
+  )
+  .map((patient) => {
+    const status = patient.qcStatus as 'failed' | 'queued' | 'running'
+    const triggerTime = patient.latestQcTime ?? `${patient.visitTime}:00`
+    return {
+      id: `demo-task-${patient.lsh}`,
+      name: `${patient.name}-${triggerTime.replace(/[-: ]/g, '')}`,
+      lsh: patient.lsh,
+      patientName: patient.name,
+      dept: patient.dept,
+      doctorName: patient.doctorName,
+      status,
+      triggerType: 'doctor',
+      triggerTime,
+      highCount: 0,
+      issueCount: 0,
+      ...(status === 'failed'
+        ? {
+            cancelReason: '模型调用失败：上游服务返回异常',
+            failureReasonCode: 'model_error' as const,
+          }
+        : {}),
+    } satisfies QcTask
+  })
+
+export const qcTasks: QcTask[] = [...seededQcTasks, ...demoPendingQcTasks]
 
 export const rectificationMessages: RectificationMessage[] = [
   {
@@ -5131,7 +5529,10 @@ function buildRuleFeedbackRecord(spec: {
     issueId: spec.issueId,
     ruleCode: issue?.ruleCode ?? '-',
     title: issue?.title ?? '-',
-    severity: issue?.severity ?? 'review',
+    severity:
+      ruleSeverityByCode.get(issue?.ruleCode ?? '') ??
+      issue?.severity ??
+      'review',
     original: issue?.original ?? '-',
     aiExplanation: issue?.aiExplanation ?? '-',
     reason: spec.reason,
@@ -5237,7 +5638,10 @@ const supplementalRuleFeedbackRecords: RuleFeedbackRecord[] =
         issueId: `rule-feedback-history-${rule.ruleCode}-${copyIndex + 1}`,
         ruleCode: rule.ruleCode,
         title: rule.dimension,
-        severity: copyIndex === 0 ? ('review' as const) : ('high' as const),
+        severity:
+          ruleSeverityByCode.get(rule.ruleCode) ??
+          inferRuleSeverity(rule.dimension) ??
+          'review',
         original: `质控时原文已由医生核对，反馈规则“${rule.dimension}”的判定口径。`,
         aiExplanation: `系统按规则“${rule.dimension}”命中当前病历，医生对规则适用条件提出反馈。`,
         reason:
@@ -5308,21 +5712,10 @@ export const templates: TemplateItem[] = [
   },
 ]
 
-const ruleSeverityByCode = new Map<
-  string,
-  NonNullable<QcRule['severity']>
->()
-qcIssues.forEach((issue) => {
-  if (issue.ruleCode && !ruleSeverityByCode.has(issue.ruleCode)) {
-    ruleSeverityByCode.set(issue.ruleCode, issue.severity)
-  }
-})
-
 export const rules: QcRule[] = scoringRules.map((rule) => ({
   ...rule,
   severity:
     rule.severity ??
-    ruleSeverityByCode.get(rule.ruleCode) ??
     inferRuleSeverity(rule.dimension) ??
     'review',
 }))

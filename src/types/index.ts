@@ -159,6 +159,12 @@ export interface DocumentField {
   value: string
   multiline?: boolean
   required?: boolean
+  order?: number
+  sectionName?: string
+  sectionOrder?: number
+  itemType?: string
+  signature?: boolean
+  readonly?: boolean
   source?:
     | 'HIS'
     | 'AI'
@@ -175,30 +181,7 @@ export interface DocumentField {
 export type DocumentTreeGroup = '本次记录' | '历史资料'
 export type DocumentCategory = '病案首页' | '病历文书' | '检验' | '检查' | '病理'
 export type DocumentContextKind = 'current' | 'history'
-export type StandardDocumentTypeCode =
-  | 'outpatient-emergency-record'
-  | 'outpatient-first-record'
-  | 'outpatient-followup-record'
-  | 'outpatient-surgery-record'
-  | 'outpatient-anesthesia-record'
-  | 'outpatient-lab-report'
-  | 'outpatient-exam-report'
-  | 'outpatient-pathology-report'
-  | 'inpatient-medical-record-home'
-  | 'inpatient-admission-record'
-  | 'inpatient-first-course'
-  | 'inpatient-daily-course'
-  | 'inpatient-senior-round'
-  | 'inpatient-consultation'
-  | 'inpatient-preop-discussion'
-  | 'inpatient-preop-summary'
-  | 'inpatient-surgery-record'
-  | 'inpatient-transfer-out'
-  | 'inpatient-transfer-in'
-  | 'inpatient-discharge-record'
-  | 'inpatient-lab-report'
-  | 'inpatient-exam-report'
-  | 'inpatient-pathology-report'
+export type StandardDocumentTypeCode = string
 
 export interface DocumentNode {
   id: string
@@ -222,6 +205,15 @@ export interface DocumentNode {
   sourceSystem: 'EMR' | 'LIS' | 'PACS' | '病理系统' | 'HIS'
   editMode: 'readonly' | 'deep_link' | 'embedded_edit'
   writeSupported: boolean
+  pageMode?: string
+  parseMode?: string
+  primaryDisplay?: string
+  signatureQc?: boolean
+  qcContext?: boolean
+  issueTarget?: boolean
+  oneClickFix?: boolean
+  historyReadonly?: boolean
+  signMode?: string
   fields: DocumentField[]
 }
 

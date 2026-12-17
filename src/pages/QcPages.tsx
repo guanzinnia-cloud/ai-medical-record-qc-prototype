@@ -56,6 +56,7 @@ import {
   TablePagination,
 } from '../components/ui'
 import { EvidenceList } from '../components/EvidenceList'
+import { DocumentBody } from '../components/DocumentBody'
 import { FieldHistoryValue } from '../components/FieldHistoryValue'
 import { QcFailureReasonTag } from '../components/QcFailureReason'
 import { QcIssueContent } from '../components/QcIssueContent'
@@ -75,12 +76,15 @@ import {
 } from '../services/fieldModificationHistory'
 import {
   DOCUMENT_CATEGORY_ORDER,
-  DOCUMENT_MODULE_ORDER,
   compareDocumentNodes,
+  groupDocumentPages,
+  groupDocumentModules,
   groupHistoryDocumentVisits,
+  isPagedDocument,
 } from '../services/documentCatalog'
 import {
   getIssueNavigationTarget,
+  getIssueTargetDocumentIds,
   getIssueTargetText,
 } from '../services/issueTargets'
 import {
@@ -2972,16 +2976,6 @@ function QcQueuePage({
       ),
     [latestByLsh],
   )
-  const firstFeedbackByLsh = useMemo(() => {
-    const map = new Map<string, string>()
-    scopedMessages.forEach((message) => {
-      const current = map.get(message.lsh)
-      if (!current || message.feedbackTime < current) {
-        map.set(message.lsh, message.feedbackTime)
-      }
-    })
-    return map
-  }, [scopedMessages])
   const archiveReadyLsh = useMemo(
     () =>
       new Set(
@@ -3096,15 +3090,11 @@ function QcQueuePage({
             : message.status === '已整改待确认',
         )
         .sort((a, b) =>
-          (firstFeedbackByLsh.get(b.lsh) ?? b.feedbackTime).localeCompare(
-            firstFeedbackByLsh.get(a.lsh) ?? a.feedbackTime,
-          ),
+          b.feedbackTime.localeCompare(a.feedbackTime),
         )
     },
     [
       latestByLsh,
-      scopedMessages,
-      firstFeedbackByLsh,
       records,
       search,
       deptFilter,
@@ -4123,7 +4113,7 @@ function QcQueuePage({
                                 openRecord(issue.lsh, 'rectification', { issue: issue.id })
                               }
                             >
-                              整改处理
+                              去审核
                             </button>
                           </td>
                         </tr>
@@ -4265,7 +4255,7 @@ function QcQueuePage({
                                   })
                                 }
                               >
-                                确认
+                                整改确认
                               </button>
                             )}
                             {roundQcStatus === 'failed' && record ? (
@@ -4396,7 +4386,7 @@ function QcQueuePage({
                               title={!canOperate ? '当前角色仅可查看' : undefined}
                               onClick={() => openRecord(record.lsh, 'rectification')}
                             >
-                              整改处理
+                              去审核
                             </button>
                             <button
                               className="btn sm action-archive-btn"
@@ -4554,16 +4544,16 @@ function QcDocumentTree({
   documents,
   selectedDocId,
   onSelect,
+  highIssueCounts,
 }: {
   documents: DocumentNode[]
   selectedDocId: string
   onSelect: (id: string) => void
+  highIssueCounts: Record<string, number>
 }) {
   const current = documents.filter((doc) => doc.contextKind === 'current')
   const history = documents.filter((doc) => doc.contextKind === 'history')
   const historyGroups = groupHistoryDocumentVisits(history)
-  const moduleOrderIndex = (module: string) =>
-    (DOCUMENT_MODULE_ORDER as readonly string[]).indexOf(module)
 
   const renderDocButtons = (docs: DocumentNode[]) =>
     docs
@@ -4578,6 +4568,20 @@ function QcDocumentTree({
         >
           <FileText size={12} className="tree-node-icon" />
           <span className="tree-node-label">{doc.name}</span>
+          {isPagedDocument(doc) && groupDocumentPages(doc).length > 1 ? (
+            <span className="tree-node-meta">
+              共{groupDocumentPages(doc).length}页
+            </span>
+          ) : null}
+          {highIssueCounts[doc.id] ? (
+            <span
+              className="danger-dot"
+              title={`存在 ${highIssueCounts[doc.id]} 项高危问题`}
+              aria-label={`存在 ${highIssueCounts[doc.id]} 项高危问题`}
+            >
+              !
+            </span>
+          ) : null}
         </button>
       ))
 
@@ -4587,21 +4591,9 @@ function QcDocumentTree({
         .filter((doc) => doc.category === category)
         .sort(compareDocumentNodes)
       if (categoryDocs.length === 0) return null
-      if (category !== '病历文书') {
-        return (
-          <details className="tree-disclosure level-2 tree-category" key={category} open>
-            <summary className="tree-disclosure-toggle">
-              <ChevronDown size={13} className="tree-chevron-open" />
-              <ChevronRight size={13} className="tree-chevron-closed" />
-              <span>{category}</span>
-            </summary>
-            <div className="tree-disclosure-children">{renderDocButtons(categoryDocs)}</div>
-          </details>
-        )
-      }
-      const modules = Array.from(new Set(categoryDocs.map((doc) => doc.module))).sort(
-        (a, b) => moduleOrderIndex(a) - moduleOrderIndex(b),
-      )
+      const modules = groupDocumentModules(categoryDocs)
+      const hasNestedGroup =
+        modules.length > 1 || (modules.length === 1 && modules[0] !== category)
       return (
         <details className="tree-disclosure level-2 tree-category" key={category} open>
           <summary className="tree-disclosure-toggle">
@@ -4610,18 +4602,26 @@ function QcDocumentTree({
             <span>{category}</span>
           </summary>
           <div className="tree-disclosure-children">
-            {modules.map((module) => (
-              <details className="tree-disclosure level-3 tree-module" key={module} open>
-                <summary className="tree-disclosure-toggle">
-                  <ChevronDown size={13} className="tree-chevron-open" />
-                  <ChevronRight size={13} className="tree-chevron-closed" />
-                  <span>{module}</span>
-                </summary>
-                <div className="tree-disclosure-children">
-                  {renderDocButtons(categoryDocs.filter((doc) => doc.module === module))}
-                </div>
-              </details>
-            ))}
+            {hasNestedGroup
+              ? modules.map((module) => (
+                  <details
+                    className="tree-disclosure level-3 tree-module"
+                    key={module}
+                    open
+                  >
+                    <summary className="tree-disclosure-toggle">
+                      <ChevronDown size={13} className="tree-chevron-open" />
+                      <ChevronRight size={13} className="tree-chevron-closed" />
+                      <span>{module}</span>
+                    </summary>
+                    <div className="tree-disclosure-children">
+                      {renderDocButtons(
+                        categoryDocs.filter((doc) => doc.module === module),
+                      )}
+                    </div>
+                  </details>
+                ))
+              : renderDocButtons(categoryDocs)}
           </div>
         </details>
       )
@@ -5028,6 +5028,14 @@ export function QcRecordPage() {
     ),
   )
   const selectedDoc = documents.find((doc) => doc.id === selectedDocId)
+  const highIssueCounts = issues
+    .filter((issue) => issue.severity === 'high')
+    .reduce<Record<string, number>>((counts, issue) => {
+      getIssueTargetDocumentIds(issue, documents).forEach((documentId) => {
+        counts[documentId] = (counts[documentId] ?? 0) + 1
+      })
+      return counts
+    }, {})
   const highCount = roundIssues.filter((issue) => issue.severity === 'high').length
   const reviewCount = roundIssues.filter((issue) => issue.severity === 'review').length
   const displayedScore = round
@@ -5177,6 +5185,7 @@ export function QcRecordPage() {
               documents={documents}
               selectedDocId={selectedDocId}
               onSelect={setSelectedDocId}
+              highIssueCounts={highIssueCounts}
             />
           </div>
         </section>
@@ -5186,15 +5195,27 @@ export function QcRecordPage() {
             <div className="record-context-main">
               <div className="patient-title">
                 <h2>{selectedDoc?.name ?? '文书'}</h2>
+                {selectedDoc?.contextKind === 'history' ? (
+                  <span className="tag gray">历史只读</span>
+                ) : selectedDoc?.displayMode === 'readonly' ? (
+                  <span className="tag gray">只读</span>
+                ) : selectedDoc ? (
+                  <span className="tag green">可编辑</span>
+                ) : null}
               </div>
             </div>
           </div>
           <div className="record-document-surface">
             <div className="doc-body">
-              <div className="field-group">
-                <h4>文书内容</h4>
-                <div className="field-grid" style={{ gridTemplateColumns: '1fr' }}>
-                  {selectedDoc?.fields.map((field) => {
+              {selectedDoc ? (
+                <DocumentBody
+                  document={selectedDoc}
+                  focusFieldKey={
+                    highlight?.docId === selectedDoc.id
+                      ? highlight.fieldKey
+                      : undefined
+                  }
+                  renderField={(field) => {
                     const history = getFieldModificationHistory(
                       lsh,
                       selectedDoc.id,
@@ -5204,8 +5225,12 @@ export function QcRecordPage() {
                       <FieldHistoryValue
                         key={`${field.key}-${fieldHistoryTick}`}
                         fieldKey={field.key}
-                        label={field.label}
-                        value={field.value}
+                        label={
+                          field.signature
+                            ? `${field.label} · HIS签名`
+                            : field.label
+                        }
+                        value={field.value || '—'}
                         history={history}
                         highlighted={
                           highlight?.docId === selectedDoc.id &&
@@ -5215,9 +5240,9 @@ export function QcRecordPage() {
                         }
                       />
                     )
-                  })}
-                </div>
-              </div>
+                  }}
+                />
+              ) : null}
             </div>
             <QcScanOverlay
               active={qcScanning}
