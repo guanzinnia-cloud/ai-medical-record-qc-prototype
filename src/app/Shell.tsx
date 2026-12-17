@@ -774,17 +774,31 @@ export function Shell() {
                   onClick={() => void guardedNavigate(menu.path)}
                 >
                   <span>{menu.label}</span>
-                  {menu.count != null ? (
-                    <em className="queue-tab-count">{menu.count}</em>
-                  ) : null}
-                  {menu.alert ? (
-                    <em
-                      className="queue-tab-alert"
-                      title={`${menu.alertLabel ?? '待处理'} ${menu.alert} 条`}
-                    >
-                      ({menu.alert})
-                    </em>
-                  ) : null}
+                  {queueContext.workbench === 'management' &&
+                  menu.queue === 'rectify' ? (
+                    menu.alert != null ? (
+                      <em
+                        className="queue-tab-alert"
+                        title={`${menu.alertLabel ?? '待处理'} ${menu.alert} 条`}
+                      >
+                        {menu.alert}
+                      </em>
+                    ) : null
+                  ) : (
+                    <>
+                      {menu.count != null ? (
+                        <em className="queue-tab-count">{menu.count}</em>
+                      ) : null}
+                      {menu.alert ? (
+                        <em
+                          className="queue-tab-alert"
+                          title={`${menu.alertLabel ?? '待处理'} ${menu.alert} 条`}
+                        >
+                          ({menu.alert})
+                        </em>
+                      ) : null}
+                    </>
+                  )}
                 </button>
               ))}
             </div>

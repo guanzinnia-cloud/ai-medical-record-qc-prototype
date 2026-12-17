@@ -4065,14 +4065,6 @@ function QcQueuePage({
           <>
             <div className="sub-tabs" style={{ margin: '4px 0 10px', padding: 0, border: 0 }}>
               <button
-                className={`sub-tab ${rectifySub === 'pending' ? 'active' : ''}`}
-                type="button"
-                onClick={() => setRectifySub('pending')}
-              >
-                待整改
-                <span className="tab-count-inline">（{rectifyPendingCount}）</span>
-              </button>
-              <button
                 className={`sub-tab ${rectifySub === 'review' ? 'active' : ''}`}
                 type="button"
                 onClick={() => setRectifySub('review')}
@@ -4081,6 +4073,14 @@ function QcQueuePage({
                 <span className="tab-count-inline tab-count-inline-alert">
                   （{rectifyReviewCount}）
                 </span>
+              </button>
+              <button
+                className={`sub-tab ${rectifySub === 'pending' ? 'active' : ''}`}
+                type="button"
+                onClick={() => setRectifySub('pending')}
+              >
+                待整改
+                <span className="tab-count-inline">（{rectifyPendingCount}）</span>
               </button>
             </div>
             <div className="data-table-wrap">
@@ -4133,7 +4133,13 @@ function QcQueuePage({
                           <td>{message.doctorName}</td>
                           <td>第 {message.roundNo} 轮</td>
                           <td>{message.qcScore ?? '-'}</td>
-                          <td>{message.qcHighCount ?? '-'}</td>
+                          <td>
+                            {message.qcHighCount != null ? (
+                              <span className="tag red">{message.qcHighCount}</span>
+                            ) : (
+                              '-'
+                            )}
+                          </td>
                           <td>{countMarkedIssues(message)}</td>
                           <td><StatusTag value={roundStatusLabel(message.status)} /></td>
                           {rectifySub === 'review' ? (

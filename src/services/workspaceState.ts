@@ -26,8 +26,8 @@ export const DOCTOR_QUEUES: DoctorQueueKey[] = [
 ]
 
 export const QC_QUEUES: QcQueueKey[] = [
-  'pending',
   'rectify',
+  'pending',
   'archiveReady',
   'archived',
 ]

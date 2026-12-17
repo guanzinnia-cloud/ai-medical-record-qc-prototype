@@ -1656,7 +1656,13 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                           <td>{message.doctorName}</td>
                           <td>第 {message.roundNo} 轮</td>
                           <td>{message.qcScore ?? '-'}</td>
-                          <td>{message.qcHighCount ?? '-'}</td>
+                          <td>
+                            {message.qcHighCount != null ? (
+                              <span className="tag red">{message.qcHighCount}</span>
+                            ) : (
+                              '-'
+                            )}
+                          </td>
                           <td>{countMarkedIssues(message)}</td>
                           <td>
                             <StatusTag
