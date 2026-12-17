@@ -21,6 +21,7 @@ import type {
 
 type OverviewRangePreset = 'today' | '7d' | '30d' | 'custom'
 type ExportMode = 'report' | 'issues'
+type ExportFormat = 'pdf' | 'word'
 
 interface ExportFilterState {
   dateFrom: string
@@ -67,6 +68,45 @@ function downloadCsv(filename: string, rows: Array<Array<string | number>>) {
   URL.revokeObjectURL(url)
 }
 
+function downloadWord(filename: string, html: string) {
+  const wordHtml = html.replace(
+    '<html lang="zh-CN">',
+    '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="zh-CN">',
+  )
+  const blob = new Blob(['\uFEFF', wordHtml], {
+    type: 'application/msword;charset=utf-8',
+  })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `${filename}.doc`
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+function printPdf(html: string) {
+  const frame = document.createElement('iframe')
+  frame.setAttribute('aria-hidden', 'true')
+  frame.style.position = 'fixed'
+  frame.style.left = '-10000px'
+  frame.style.top = '0'
+  frame.style.width = '1024px'
+  frame.style.height = '768px'
+  frame.style.border = '0'
+  document.body.appendChild(frame)
+  const frameDocument = frame.contentDocument
+  if (!frameDocument || !frame.contentWindow) {
+    frame.remove()
+    return
+  }
+  frameDocument.open()
+  frameDocument.write(html)
+  frameDocument.close()
+  frame.contentWindow.focus()
+  frame.contentWindow.print()
+  window.setTimeout(() => frame.remove(), 1000)
+}
+
 export function QcOverviewPage() {
   const { can } = useAuth()
   const { push } = useToast()
@@ -84,7 +124,7 @@ export function QcOverviewPage() {
   const [error, setError] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
   const [exportMode, setExportMode] = useState<ExportMode>('report')
-  const [exportFormat, setExportFormat] = useState<'html' | 'csv'>('html')
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('pdf')
   const [exportRangePreset, setExportRangePreset] =
     useState<OverviewRangePreset>('7d')
   const [exportFilters, setExportFilters] = useState<ExportFilterState>({
@@ -229,7 +269,7 @@ export function QcOverviewPage() {
     setExportMode(mode)
     setExportFilters({ dateFrom, dateTo, visitType, dept, doctor })
     setExportRangePreset(rangePreset)
-    setExportFormat(mode === 'issues' ? 'csv' : 'html')
+    setExportFormat('pdf')
     setExportData(null)
     setExportError('')
     setExportOpen(true)
@@ -385,7 +425,7 @@ export function QcOverviewPage() {
       .join('')
     const reportTitle = '质控分析报表'
     const reportBody = `<h2>质控指标</h2><div class="metrics">${metricsHtml}</div><h2>质控问题趋势（${escapeHtml(exportGranularityLabel)}）</h2><table><thead><tr><th>时间</th><th>问题总数</th><th>高危问题数</th></tr></thead><tbody>${trendRowsHtml}</tbody></table><h2>高频问题 TOP50</h2><table><thead><tr><th>排名</th><th>规则ID</th><th>问题名称</th><th>所属模块</th><th>适用病历类型</th><th>命中次数</th></tr></thead><tbody>${topRuleRowsHtml}</tbody></table>`
-    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${reportTitle}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:32px;color:#1f2329}h1{font-size:22px;margin:0 0 6px}h2{font-size:15px;margin:24px 0 8px}p{color:#666;font-size:12px}.scope{display:flex;gap:16px;flex-wrap:wrap;color:#666;font-size:12px}.scope strong{color:#1f2329}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}th,td{padding:8px 10px;border-bottom:1px solid #e9edf3;text-align:left}th{background:#f5f7fa}.metrics{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.metric{border:1px solid #e9edf3;border-radius:8px;padding:10px 14px;min-width:120px}.metric span{display:block;color:#888;font-size:11px}.metric strong{display:block;font-size:20px;margin-top:4px}</style></head><body><h1>病历智能质控系统 · ${reportTitle}</h1><div class="scope">${scopeHtml}<span>导出时间：<strong>${formatDateTime()}</strong></span></div>${reportBody}</body></html>`
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${reportTitle}</title><style>@page{size:A4;margin:12mm}body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:32px;color:#1f2329}h1{font-size:22px;margin:0 0 6px}h2{font-size:15px;margin:24px 0 8px}p{color:#666;font-size:12px}.scope{display:flex;gap:16px;flex-wrap:wrap;color:#666;font-size:12px}.scope strong{color:#1f2329}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}th,td{padding:8px 10px;border-bottom:1px solid #e9edf3;text-align:left}th{background:#f5f7fa}.metrics{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.metric{border:1px solid #e9edf3;border-radius:8px;padding:10px 14px;min-width:120px}.metric span{display:block;color:#888;font-size:11px}.metric strong{display:block;font-size:20px;margin-top:4px}@media print{body{padding:0}}</style></head><body><h1>病历智能质控系统 · ${reportTitle}</h1><div class="scope">${scopeHtml}<span>导出时间：<strong>${formatDateTime()}</strong></span></div>${reportBody}</body></html>`
   }
 
   const buildAllIssueCsvRows = (
@@ -432,19 +472,11 @@ export function QcOverviewPage() {
     }
     const reportName = '质控分析报表'
     const filename = `${reportName}_${exportFilters.dateFrom}_${exportFilters.dateTo}`
-    if (exportFormat === 'csv') {
-      downloadCsv(`${filename}.csv`, buildExportCsvRows(exportData))
+    const html = buildExportHtml(exportData)
+    if (exportFormat === 'word') {
+      downloadWord(filename, html)
     } else {
-      const html = buildExportHtml(exportData)
-      const blob = new Blob([html], {
-        type: 'text/html;charset=utf-8',
-      })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `${filename}.html`
-      anchor.click()
-      URL.revokeObjectURL(url)
+      printPdf(html)
     }
     push(`${reportName}已导出`)
     setExportOpen(false)
@@ -901,14 +933,20 @@ export function QcOverviewPage() {
               <select
                 className="select"
                 value={exportMode === 'issues' ? 'csv' : exportFormat}
-                onChange={(event) =>
-                  setExportFormat(event.target.value as 'html' | 'csv')
-                }
+                onChange={(event) => {
+                  if (exportMode === 'report') {
+                    setExportFormat(event.target.value as ExportFormat)
+                  }
+                }}
               >
                 {exportMode === 'report' ? (
-                  <option value="html">HTML 报表</option>
-                ) : null}
-                <option value="csv">Excel 数据（CSV）</option>
+                  <>
+                    <option value="pdf">PDF</option>
+                    <option value="word">Word</option>
+                  </>
+                ) : (
+                  <option value="csv">Excel 数据（CSV）</option>
+                )}
               </select>
             </label>
           </div>

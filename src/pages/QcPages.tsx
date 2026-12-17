@@ -2567,6 +2567,9 @@ function QcQueuePage({
   const [deptByTab, setDeptByTab] = useState(() =>
     perQcTab(activeTab, initialParam('dept', 'all'), 'all'),
   )
+  const [doctorByTab, setDoctorByTab] = useState(() =>
+    perQcTab(activeTab, initialParam('doctor', 'all'), 'all'),
+  )
   const [qcFilter, setQcFilter] = useState(initialParam('qc', 'all'))
   const focusLsh = searchParams.get('focusLsh') ?? ''
   const [submitDateFrom, setSubmitDateFrom] = useState(
@@ -2640,12 +2643,18 @@ function QcQueuePage({
   }
   const search = searchByTab[activeTab]
   const deptFilter = deptByTab[activeTab]
+  const doctorFilter = doctorByTab[activeTab]
   const setSearch = (value: string) => {
     setSearchByTab((current) => ({ ...current, [activeTab]: value }))
     setPageForTab(activeTab, 1)
   }
   const setDeptFilter = (value: string) => {
     setDeptByTab((current) => ({ ...current, [activeTab]: value }))
+    setDoctorByTab((current) => ({ ...current, [activeTab]: 'all' }))
+    setPageForTab(activeTab, 1)
+  }
+  const setDoctorFilter = (value: string) => {
+    setDoctorByTab((current) => ({ ...current, [activeTab]: value }))
     setPageForTab(activeTab, 1)
   }
   const setPageSize = (value: number) => {
@@ -2660,6 +2669,7 @@ function QcQueuePage({
       params: {
         q: search,
         dept: deptFilter,
+        doctor: doctorFilter,
         qc: qcFilter,
         submitFrom: submitDateFrom,
         submitTo: submitDateTo,
@@ -2686,6 +2696,7 @@ function QcQueuePage({
     queueKey,
     search,
     deptFilter,
+    doctorFilter,
     qcFilter,
     submitDateFrom,
     submitDateTo,
@@ -2794,12 +2805,47 @@ function QcQueuePage({
     () => Array.from(new Set(records.map((record) => record.dept))).sort(),
     [records],
   )
+  const doctorOptions = useMemo(() => {
+    const byKey = new Map<
+      string,
+      { key: string; name: string; dept: string }
+    >()
+    records.forEach((record) => {
+      if (deptFilter !== 'all' && record.dept !== deptFilter) return
+      const key = `${record.dept}\u0001${record.doctorName}`
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          key,
+          name: record.doctorName,
+          dept: record.dept,
+        })
+      }
+    })
+    return Array.from(byKey.values()).sort(
+      (a, b) =>
+        a.dept.localeCompare(b.dept, 'zh-CN') ||
+        a.name.localeCompare(b.name, 'zh-CN'),
+    )
+  }, [records, deptFilter])
+  const doctorGroups = useMemo(() => {
+    const groups = new Map<string, typeof doctorOptions>()
+    doctorOptions.forEach((item) => {
+      const current = groups.get(item.dept) ?? []
+      current.push(item)
+      groups.set(item.dept, current)
+    })
+    return Array.from(groups.entries()).sort(([a], [b]) =>
+      a.localeCompare(b, 'zh-CN'),
+    )
+  }, [doctorOptions])
   const keyword = search.trim().toLowerCase()
   const matchesKeywordAndDept = (record: PatientVisit) =>
     (!keyword ||
       record.name.toLowerCase().includes(keyword) ||
       record.lsh.toLowerCase().includes(keyword)) &&
-    (deptFilter === 'all' || record.dept === deptFilter)
+    (deptFilter === 'all' || record.dept === deptFilter) &&
+    (doctorFilter === 'all' ||
+      doctorFilter === `${record.dept}\u0001${record.doctorName}`)
   const matchesDateRange = (value: string | undefined, from: string, to: string) => {
     if (!from && !to) return true
     const date = value?.slice(0, 10) ?? ''
@@ -2866,6 +2912,7 @@ function QcQueuePage({
       records,
       search,
       deptFilter,
+      doctorFilter,
       submitDateFrom,
       submitDateTo,
       scoreMin,
@@ -2930,6 +2977,7 @@ function QcQueuePage({
       records,
       search,
       deptFilter,
+      doctorFilter,
       issueSubmitFrom,
       issueSubmitTo,
       issueSeverity,
@@ -2962,6 +3010,7 @@ function QcQueuePage({
       records,
       search,
       deptFilter,
+      doctorFilter,
       rectifySub,
     ],
   )
@@ -2987,6 +3036,7 @@ function QcQueuePage({
       records,
       search,
       deptFilter,
+      doctorFilter,
       archiveDateFrom,
       archiveDateTo,
       archiveScoreMin,
@@ -3021,6 +3071,7 @@ function QcQueuePage({
     activeTab,
     search,
     deptFilter,
+    doctorFilter,
     qcFilter,
     submitDateFrom,
     submitDateTo,
@@ -3188,6 +3239,7 @@ function QcQueuePage({
       sub: rectifySub,
       q: search,
       dept: deptFilter,
+      doctor: doctorFilter,
       qc: qcFilter,
       submitFrom: submitDateFrom,
       submitTo: submitDateTo,
@@ -3394,6 +3446,29 @@ function QcQueuePage({
             {departments.map((dept) => (
               <option key={dept} value={dept}>{dept}</option>
             ))}
+          </select>
+          <select
+            className="select"
+            value={doctorFilter}
+            onChange={(event) => setDoctorFilter(event.target.value)}
+            aria-label="医生"
+          >
+            <option value="all">全部医生</option>
+            {deptFilter === 'all'
+              ? doctorGroups.map(([groupDept, items]) => (
+                  <optgroup key={groupDept} label={groupDept}>
+                    {items.map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))
+              : doctorOptions.map((item) => (
+                  <option key={item.key} value={item.key}>
+                    {item.name}
+                  </option>
+                ))}
           </select>
           {activeTab === 'pending' ? (
             <>

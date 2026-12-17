@@ -1230,7 +1230,11 @@ export function RuleLibraryPage() {
         byCode.set(record.ruleCode, record.title)
       }
     })
-    return Array.from(byCode, ([ruleCode, title]) => ({ ruleCode, title }))
+    return Array.from(byCode, ([ruleCode, title]) => ({
+      ruleCode,
+      title,
+      label: `${ruleCode} ${title.slice(0, 4)}${title.length > 4 ? '…' : ''}`,
+    }))
   }, [feedback])
   const feedbackCountByRule = useMemo(() => {
     const counts = new Map<string, number>()
@@ -1973,7 +1977,7 @@ export function RuleLibraryPage() {
               <option value="all">全部规则</option>
               {feedbackRuleOptions.map((option) => (
                 <option key={option.ruleCode} value={option.ruleCode}>
-                  {option.ruleCode} {option.title}
+                  {option.label}
                 </option>
               ))}
             </select>
