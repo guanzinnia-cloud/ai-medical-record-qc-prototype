@@ -1064,9 +1064,7 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                 查看质控详情
               </button>
               {listTab === 'pendingSubmit' &&
-              row.original.qcStatus === 'failed' &&
-              task &&
-              canRetryQcTask(task) ? (
+              row.original.qcStatus === 'failed' ? (
                 <button
                   className="btn sm warning"
                   type="button"
@@ -1080,7 +1078,13 @@ function DoctorPatientQueuePage({ listTab }: { listTab: DoctorListTab }) {
                         push('HIS 文书版本已更新，请先重新加载核对')
                         return
                       }
-                      await dataService.updateQcTaskStatus(task.id, 'queued')
+                      if (task && canRetryQcTask(task)) {
+                        await dataService.updateQcTaskStatus(task.id, 'queued')
+                      } else {
+                        await dataService.triggerDoctorQcBatch([
+                          row.original.lsh,
+                        ])
+                      }
                       load(true)
                     } catch (reason) {
                       push(
