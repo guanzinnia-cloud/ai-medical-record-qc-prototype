@@ -5791,7 +5791,7 @@ export const scheduledRuns: ScheduledRun[] = [
     successCount: 3,
     failedCount: 1,
     scopeSummary:
-      '自动质控范围：仅纳入医生已提交、尚未归档、当前未质控，且未进入整改或复核、没有排队中或质控中任务的病历。',
+      '自动质控范围：仅纳入医生已在 HIS 提交、尚未确认通过、未进入整改或待确认状态、当前未质控，且没有排队中或质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-001',
@@ -5854,7 +5854,7 @@ export const scheduledRuns: ScheduledRun[] = [
     successCount: 3,
     failedCount: 0,
     scopeSummary:
-      '自动质控范围：仅纳入医生已提交、尚未归档、当前未质控，且未进入整改或复核、没有排队中或质控中任务的病历。',
+      '自动质控范围：仅纳入医生已在 HIS 提交、尚未确认通过、未进入整改或待确认状态、当前未质控，且没有排队中或质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-005',
@@ -5905,7 +5905,7 @@ export const scheduledRuns: ScheduledRun[] = [
     successCount: 1,
     failedCount: 0,
     scopeSummary:
-      '自动质控范围：仅纳入医生已提交、尚未归档、当前未质控，且未进入整改或复核、没有排队中或质控中任务的病历。',
+      '自动质控范围：仅纳入医生已在 HIS 提交、尚未确认通过、未进入整改或待确认状态、当前未质控，且没有排队中或质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-008',
@@ -5944,7 +5944,7 @@ export const scheduledRuns: ScheduledRun[] = [
     successCount: 0,
     failedCount: 3,
     scopeSummary:
-      '自动质控范围：仅纳入医生已提交、尚未归档、当前未质控，且未进入整改或复核、没有排队中或质控中任务的病历。',
+      '自动质控范围：仅纳入医生已在 HIS 提交、尚未确认通过、未进入整改或待确认状态、当前未质控，且没有排队中或质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-010',
@@ -5997,7 +5997,7 @@ export const scheduledRuns: ScheduledRun[] = [
     successCount: 0,
     failedCount: 0,
     scopeSummary:
-      '自动质控范围：仅纳入医生已提交、尚未归档、当前未质控，且未进入整改或复核、没有排队中或质控中任务的病历。',
+      '自动质控范围：仅纳入医生已在 HIS 提交、尚未确认通过、未进入整改或待确认状态、当前未质控，且没有排队中或质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-013',
@@ -6065,7 +6065,7 @@ export const scheduledRuns: ScheduledRun[] = [
     successCount: 2,
     failedCount: 0,
     scopeSummary:
-      '自动质控范围：仅纳入医生已提交、尚未归档、当前未质控，且未进入整改或复核、没有排队中或质控中任务的病历。',
+      '自动质控范围：仅纳入医生已在 HIS 提交、尚未确认通过、未进入整改或待确认状态、当前未质控，且没有排队中或质控中任务的病历。',
     records: [
       {
         id: 'scheduled-record-018',
