@@ -4,7 +4,11 @@ import prototypeAnnotatorWritePlugin from './src/prototype-annotator/prototypeAn
 
 export default defineConfig(({ mode }) => {
   const standalone = mode === 'standalone'
+  const buildId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+    },
     base: standalone ? './' : '/',
     plugins: [react(), prototypeAnnotatorWritePlugin()],
     build: {
