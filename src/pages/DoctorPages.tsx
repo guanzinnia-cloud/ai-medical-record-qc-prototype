@@ -1927,6 +1927,9 @@ export function DoctorRecordPage() {
   const [leaseHolder, setLeaseHolder] = useState<string | null>(null)
   const [leaseGranted, setLeaseGranted] = useState(false)
   const [leaseRetry, setLeaseRetry] = useState(0)
+  const leaseRenewTimerRef = useRef<number | null>(null)
+  const leaseGrantedRef = useRef(false)
+  leaseGrantedRef.current = leaseGranted
 
   useEffect(() => {
     if (!highlight?.fieldKey) return
@@ -1942,6 +1945,7 @@ export function DoctorRecordPage() {
   useEffect(() => {
     if (!session || !lsh) return
     if (patient?.archiveStatus === 'archived') {
+      leaseGrantedRef.current = true
       setLeaseHolder(null)
       setLeaseGranted(true)
       return
@@ -1952,20 +1956,44 @@ export function DoctorRecordPage() {
       leaseOwnerIdRef.current,
     )
     if (!result.acquired) {
+      leaseGrantedRef.current = false
       setLeaseHolder(result.holder?.userName ?? '其他用户')
       setLeaseGranted(false)
       return
     }
+    leaseGrantedRef.current = true
     setLeaseHolder(null)
     setLeaseGranted(true)
-    const timer = window.setInterval(() => {
+    if (leaseRenewTimerRef.current != null) {
+      window.clearInterval(leaseRenewTimerRef.current)
+    }
+    leaseRenewTimerRef.current = window.setInterval(() => {
       renewPatientLease(lsh, leaseOwnerIdRef.current)
     }, 10_000)
+    const handlePageHide = () => {
+      releasePatientLease(lsh, leaseOwnerIdRef.current)
+    }
+    window.addEventListener('pagehide', handlePageHide)
     return () => {
-      window.clearInterval(timer)
+      window.removeEventListener('pagehide', handlePageHide)
+      if (leaseRenewTimerRef.current != null) {
+        window.clearInterval(leaseRenewTimerRef.current)
+        leaseRenewTimerRef.current = null
+      }
       releasePatientLease(lsh, leaseOwnerIdRef.current)
     }
   }, [lsh, leaseRetry, patient?.archiveStatus, session])
+
+  const releaseLeaseForCurrentUser = () => {
+    if (leaseRenewTimerRef.current != null) {
+      window.clearInterval(leaseRenewTimerRef.current)
+      leaseRenewTimerRef.current = null
+    }
+    releasePatientLease(lsh, leaseOwnerIdRef.current)
+    leaseGrantedRef.current = false
+    setLeaseGranted(false)
+    setLeaseHolder(null)
+  }
 
   const load = (silent = false) => {
     if (!silent) {
@@ -2382,7 +2410,8 @@ export function DoctorRecordPage() {
       ...readDoctorRectificationActionDraft(relatedRound.roundId),
     })
   }, [relatedRound?.roundId])
-  const rectificationEditable = relatedRound?.status === '待整改' && !isArchived
+  const rectificationEditable =
+    relatedRound?.status === '待整改' && !isArchived && leaseGranted
   const roundIssues = (() => {
     if (!relatedRound) return []
     const roundIssueIds = relatedRound.qcIssueIds ?? relatedRound.issueIds
@@ -2413,7 +2442,8 @@ export function DoctorRecordPage() {
       : null
   }
   const editing = Boolean(
-    selectedDoc?.editable &&
+    leaseGranted &&
+      selectedDoc?.editable &&
       patient?.archiveStatus !== 'archived' &&
       !qcBusy &&
       (patient?.submitStatus === 'unsubmitted' || rectificationEditable),
@@ -2497,10 +2527,14 @@ export function DoctorRecordPage() {
       ? null
       : patient?.score ?? null
   const qcAllowed = Boolean(
-    patient && !qcBusy && canRunDoctorQc(patient, relatedRound),
+    leaseGranted && patient && !qcBusy && canRunDoctorQc(patient, relatedRound),
   )
   const qcLockedReason = isArchived
     ? '病历已通过'
+    : !leaseGranted
+      ? leaseHolder
+        ? `${leaseHolder}正在编辑，当前仅可查看`
+        : '当前仅可查看'
     : qcBusy
       ? '智能质控运行中'
       : relatedRound &&
@@ -2612,6 +2646,10 @@ export function DoctorRecordPage() {
     )
 
   const runQualityControl = async () => {
+    if (!leaseGrantedRef.current) {
+      push('当前仅可查看，无法发起智能质控')
+      return
+    }
     const saveResult = await saveDocuments(false)
     if (!saveResult.saved || !saveResult.hisSynced) return
     setQcRunState('queued')
@@ -2658,6 +2696,7 @@ export function DoctorRecordPage() {
     value: string,
     source?: DocumentField['source'],
   ) => {
+    if (!leaseGrantedRef.current) return
     setUndoStack((current) => [...current.slice(-29), documents])
     setRedoStack([])
     markDirty()
@@ -2680,6 +2719,7 @@ export function DoctorRecordPage() {
   }
 
   const undo = () => {
+    if (!leaseGrantedRef.current) return
     const previous = undoStack[undoStack.length - 1]
     if (!previous) return
     setUndoStack((current) => current.slice(0, -1))
@@ -2689,6 +2729,7 @@ export function DoctorRecordPage() {
   }
 
   const redo = () => {
+    if (!leaseGrantedRef.current) return
     const next = redoStack[redoStack.length - 1]
     if (!next) return
     setRedoStack((current) => current.slice(0, -1))
@@ -2698,6 +2739,7 @@ export function DoctorRecordPage() {
   }
 
   const markDirty = () => {
+    if (!leaseGrantedRef.current) return
     editRevisionRef.current += 1
     if (dirtySinceRef.current == null) dirtySinceRef.current = Date.now()
     dirtyRef.current = true
@@ -2706,6 +2748,7 @@ export function DoctorRecordPage() {
   }
 
   const autoSaveDraft = useCallback(async (): Promise<boolean> => {
+    if (!leaseGrantedRef.current) return false
     if (!dirtyRef.current || saveInFlightRef.current) return false
     const docId = selectedDocIdRef.current || documentsRef.current[0]?.id
     if (!docId) return false
@@ -2766,6 +2809,7 @@ export function DoctorRecordPage() {
     notify = true,
     surfaceConflict = true,
   ): Promise<SaveResult> => {
+    if (!leaseGrantedRef.current) return { saved: false, hisSynced: false }
     if (saveInFlightRef.current) {
       await saveInFlightRef.current.catch(() => undefined)
     }
@@ -2790,11 +2834,15 @@ export function DoctorRecordPage() {
     const run = (async (): Promise<SaveResult> => {
       try {
         setSaveState({ status: 'saving' })
-        let savedAt = ''
-        for (const document of documents) {
-          const result = await dataService.saveDocument(lsh, document.id)
-          savedAt = clockText(result.savedAt) || savedAt || currentClockText()
-        }
+        const saveResults = await Promise.all(
+          documents.map((document) =>
+            dataService.saveDocument(lsh, document.id),
+          ),
+        )
+        const savedAt =
+          saveResults
+            .map((result) => clockText(result.savedAt))
+            .find(Boolean) || currentClockText()
         const changedDuringSave = editRevisionRef.current !== revision
         writeDocumentSnapshot(DOCUMENT_SAVED_STORE, lsh, snapshot)
         writeDocumentSaveMeta(lsh, {
@@ -2974,6 +3022,10 @@ export function DoctorRecordPage() {
     return check.canApply ? undefined : check.reason
   }
   const openIssueFix = (issue: QcIssue) => {
+    if (!leaseGrantedRef.current) {
+      push('当前仅可查看，无法修改文书')
+      return
+    }
     const check = getIssueFixCheck(issue)
     if (check.canApply) setOneClickIssue(issue)
     else push(check.reason)
@@ -2985,6 +3037,10 @@ export function DoctorRecordPage() {
   }
 
   const submitFalsePositive = async () => {
+    if (!leaseGrantedRef.current) {
+      push('当前仅可查看，无法提交规则反馈')
+      return
+    }
     if (!falsePositiveIssue || falsePositiveReason.trim().length < 4) return
     try {
       const alreadyFixed = falsePositiveIssue.status === 'fixed'
@@ -3239,14 +3295,6 @@ export function DoctorRecordPage() {
 
   if (loading) return <LoadingState label="正在加载病历" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
-  if (!leaseGranted && leaseHolder) {
-    return (
-      <ErrorState
-        description={`该病历正在由${leaseHolder}编辑，请稍后再试`}
-        onRetry={() => setLeaseRetry((current) => current + 1)}
-      />
-    )
-  }
 
   const saveStatusLabel = (() => {
     const savedClock = saveState.savedAt ? ` ${saveState.savedAt}` : ''
@@ -3274,7 +3322,30 @@ export function DoctorRecordPage() {
     : '保存'
 
   return (
-    <div className="page-stack record-page">
+    <div
+      className={`page-stack record-page${
+        !leaseGranted && leaseHolder ? ' has-lease-notice' : ''
+      }`}
+    >
+      {!leaseGranted && leaseHolder ? (
+        <div
+          className="notice warning"
+          role="status"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <span>
+            {leaseHolder}正在编辑或确认，当前为只读查看；你仍可查看文书、质控结果和整改意见。
+          </span>
+          <button
+            className="btn sm"
+            type="button"
+            onClick={() => setLeaseRetry((current) => current + 1)}
+          >
+            <RotateCcw size={12} />
+            重新获取编辑权
+          </button>
+        </div>
+      ) : null}
       <div
         className={`record-layout${assistTabs.length === 0 ? ' record-layout-no-assist' : ''}`}
       >
@@ -3346,7 +3417,9 @@ export function DoctorRecordPage() {
                 ) : selectedDoc?.displayMode === 'readonly' ? (
                   <span className="tag gray">只读</span>
                 ) : selectedDoc ? (
-                  <span className="tag green">可编辑</span>
+                  <span className={`tag ${editing ? 'green' : 'gray'}`}>
+                    {editing ? '可编辑' : '只读'}
+                  </span>
                 ) : null}
               </div>
               <div className="record-actions" data-ann="doctor-record-actions">
@@ -3616,11 +3689,14 @@ export function DoctorRecordPage() {
                                   type="button"
                                   disabled={
                                     isArchived ||
+                                    !leaseGranted ||
                                     !getIssueFixCheck(issue).canApply
                                   }
                                   title={
                                     isArchived
                                       ? '病历已通过'
+                                      : !leaseGranted
+                                        ? '当前仅可查看，无法修改文书'
                                       : getIssueFixTitle(issue)
                                   }
                                   onClick={() => openIssueFix(issue)}
@@ -3641,8 +3717,14 @@ export function DoctorRecordPage() {
                                   className="btn sm"
                                   data-ann="doctor-issue-rule-feedback"
                                   type="button"
-                                  disabled={isArchived}
-                                  title={isArchived ? '病历已通过' : undefined}
+                                  disabled={isArchived || !leaseGranted}
+                                  title={
+                                    isArchived
+                                      ? '病历已通过'
+                                      : !leaseGranted
+                                        ? '当前仅可查看，无法提交规则反馈'
+                                        : undefined
+                                  }
                                   onClick={() => openFalsePositive(issue)}
                                 >
                                   规则反馈
@@ -3740,8 +3822,15 @@ export function DoctorRecordPage() {
                                   className="btn sm"
                                   data-ann="doctor-issue-one-click-fix"
                                   type="button"
-                                  disabled={!getIssueFixCheck(issue).canApply}
-                                  title={getIssueFixTitle(issue)}
+                                  disabled={
+                                    !leaseGranted ||
+                                    !getIssueFixCheck(issue).canApply
+                                  }
+                                  title={
+                                    !leaseGranted
+                                      ? '当前仅可查看，无法修改文书'
+                                      : getIssueFixTitle(issue)
+                                  }
                                   onClick={() => openIssueFix(issue)}
                                 >
                                   <CheckCircle2 size={12} />
@@ -3803,6 +3892,7 @@ export function DoctorRecordPage() {
                           {},
                         )
                         setRectificationActions({})
+                        releaseLeaseForCurrentUser()
                         push('本轮整改已提交')
                       } catch (reason) {
                         push(

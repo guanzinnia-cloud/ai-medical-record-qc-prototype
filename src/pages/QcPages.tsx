@@ -4711,10 +4711,14 @@ export function QcRecordPage() {
   const [leaseHolder, setLeaseHolder] = useState<string | null>(null)
   const [leaseGranted, setLeaseGranted] = useState(false)
   const [leaseRetry, setLeaseRetry] = useState(0)
+  const leaseRenewTimerRef = useRef<number | null>(null)
+  const leaseGrantedRef = useRef(false)
+  leaseGrantedRef.current = leaseGranted
 
   useEffect(() => {
     if (!session || !lsh) return
     if (patient?.archiveStatus === 'archived') {
+      leaseGrantedRef.current = true
       setLeaseHolder(null)
       setLeaseGranted(true)
       return
@@ -4725,20 +4729,44 @@ export function QcRecordPage() {
       leaseOwnerIdRef.current,
     )
     if (!result.acquired) {
+      leaseGrantedRef.current = false
       setLeaseHolder(result.holder?.userName ?? '其他用户')
       setLeaseGranted(false)
       return
     }
+    leaseGrantedRef.current = true
     setLeaseHolder(null)
     setLeaseGranted(true)
-    const timer = window.setInterval(() => {
+    if (leaseRenewTimerRef.current != null) {
+      window.clearInterval(leaseRenewTimerRef.current)
+    }
+    leaseRenewTimerRef.current = window.setInterval(() => {
       renewPatientLease(lsh, leaseOwnerIdRef.current)
     }, 10_000)
+    const handlePageHide = () => {
+      releasePatientLease(lsh, leaseOwnerIdRef.current)
+    }
+    window.addEventListener('pagehide', handlePageHide)
     return () => {
-      window.clearInterval(timer)
+      window.removeEventListener('pagehide', handlePageHide)
+      if (leaseRenewTimerRef.current != null) {
+        window.clearInterval(leaseRenewTimerRef.current)
+        leaseRenewTimerRef.current = null
+      }
       releasePatientLease(lsh, leaseOwnerIdRef.current)
     }
   }, [lsh, leaseRetry, patient?.archiveStatus, session])
+
+  const releaseLeaseForCurrentUser = () => {
+    if (leaseRenewTimerRef.current != null) {
+      window.clearInterval(leaseRenewTimerRef.current)
+      leaseRenewTimerRef.current = null
+    }
+    releasePatientLease(lsh, leaseOwnerIdRef.current)
+    leaseGrantedRef.current = false
+    setLeaseGranted(false)
+    setLeaseHolder(null)
+  }
 
   const load = (silent = false) => {
     if (!silent) {
@@ -4893,6 +4921,10 @@ export function QcRecordPage() {
   }
 
   const runManagementQc = async () => {
+    if (!leaseGrantedRef.current) {
+      push('当前仅可查看，无法发起智能质控')
+      return
+    }
     if (!patient || !canRunManagementQc) return
     clearQcReviewDraft(`${lsh}::${round?.roundId ?? 'pending-confirm'}`)
     setMarkedIssueIds([])
@@ -4984,7 +5016,8 @@ export function QcRecordPage() {
             ? '智能质控已取消，请重新发起后再确认'
             : undefined
   const canRunManagementQc = Boolean(
-    patient &&
+    leaseGranted &&
+      patient &&
       canOperate &&
       !qcSubmitting &&
       !roundQcScanning &&
@@ -4992,6 +5025,10 @@ export function QcRecordPage() {
   )
   const qcLockedReason = recordLocked
     ? '病历已通过'
+    : !leaseGranted
+      ? leaseHolder
+        ? `${leaseHolder}正在编辑或确认，当前仅可查看`
+        : '当前仅可查看'
     : patient?.qcStatus === 'queued' ||
         patient?.qcStatus === 'running' ||
         roundQcScanning
@@ -5005,6 +5042,7 @@ export function QcRecordPage() {
             : ''
   const actionMode: 'return' | 'review' | 'readonly' = !canOperate
     || recordLocked
+    || !leaseGranted
     ? 'readonly'
     : reviewableRound || canReviewWithoutRound
       ? 'review'
@@ -5085,7 +5123,7 @@ export function QcRecordPage() {
   }
 
   const submit = async () => {
-    if (!canOperate) return
+    if (!canOperate || !leaseGrantedRef.current) return
     if (
       (confirm === 'reject' || confirm === 'return') &&
       feedbackNote.trim().length < 4
@@ -5125,6 +5163,7 @@ export function QcRecordPage() {
       }
       clearQcReviewDraft(reviewDraftKey)
       setConfirm(null)
+      releaseLeaseForCurrentUser()
       if (isQueueNavigation) {
         if (confirm === 'approve') {
           finishQueueFlow('archived')
@@ -5153,17 +5192,32 @@ export function QcRecordPage() {
 
   if (loading) return <LoadingState label="正在加载病历质控详情" />
   if (error || !patient) return <ErrorState description={error} onRetry={load} />
-  if (!leaseGranted && leaseHolder) {
-    return (
-      <ErrorState
-        description={`该病历正在由${leaseHolder}编辑或确认，请稍后再试`}
-        onRetry={() => setLeaseRetry((current) => current + 1)}
-      />
-    )
-  }
 
   return (
-    <div className="page-stack record-page">
+    <div
+      className={`page-stack record-page${
+        !leaseGranted && leaseHolder ? ' has-lease-notice' : ''
+      }`}
+    >
+      {!leaseGranted && leaseHolder ? (
+        <div
+          className="notice warning"
+          role="status"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <span>
+            {leaseHolder}正在编辑或确认，当前为只读查看；你仍可查看文书、质控结果和整改意见。
+          </span>
+          <button
+            className="btn sm"
+            type="button"
+            onClick={() => setLeaseRetry((current) => current + 1)}
+          >
+            <RotateCcw size={12} />
+            重新获取编辑权
+          </button>
+        </div>
+      ) : null}
       <div className="record-layout">
         <section className="record-panel" data-ann="qc-record-document-panel">
           <div className="record-context">
@@ -5200,7 +5254,13 @@ export function QcRecordPage() {
                 ) : selectedDoc?.displayMode === 'readonly' ? (
                   <span className="tag gray">只读</span>
                 ) : selectedDoc ? (
-                  <span className="tag green">可编辑</span>
+                  <span
+                    className={`tag ${
+                      actionMode !== 'readonly' ? 'green' : 'gray'
+                    }`}
+                  >
+                    {actionMode !== 'readonly' ? '可编辑' : '只读'}
+                  </span>
                 ) : null}
               </div>
             </div>

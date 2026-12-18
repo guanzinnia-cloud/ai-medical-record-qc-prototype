@@ -62,6 +62,7 @@ import { ApiError, simulate } from './apiClient'
 import { authService } from './authService'
 import { formatDateTime } from './dateTime'
 import { ensureIssueTargetMetadata } from './issueTargets'
+import { issueSourceFieldChanged } from './issueFix'
 import { inferRuleModifyMode } from './ruleModifyMode'
 import { inferRuleSeverity } from './ruleSeverity'
 import { matchRule } from './ruleMatching'
@@ -1485,18 +1486,35 @@ function computeQcRunResult(
   const ruleSeverityByCode = new Map(
     currentRules.map((rule) => [rule.ruleCode, rule.severity]),
   )
-  let issues = options.fresh
-    ? []
-    : options.seedIssues
-      ? cloneIssues(options.seedIssues).map((issue) => ({
-          ...issue,
-          status: 'open' as const,
-        }))
-      : decorateIssueList(
-          qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
-        )
+  const isFreshRecheck = Boolean(options.fresh)
+  let hadPriorIssues = false
+  let issues: QcIssue[]
+  if (isFreshRecheck) {
+    const previous = loadManagementIssuesForPatient(lsh, {
+      ...patient,
+      qcStatus: 'done',
+    })
+    hadPriorIssues = previous.length > 0
+    const documents = getHisDocumentsForPatient(patient)
+    issues = previous
+      .filter(
+        (issue) =>
+          issue.status !== 'fixed' &&
+          !issueSourceFieldChanged(issue, documents),
+      )
+      .map((issue) => ({ ...issue, status: 'open' as const }))
+  } else if (options.seedIssues) {
+    issues = cloneIssues(options.seedIssues).map((issue) => ({
+      ...issue,
+      status: 'open' as const,
+    }))
+  } else {
+    issues = decorateIssueList(
+      qcIssues.filter((issue) => issue.lsh === lsh && issue.status === 'open'),
+    )
+  }
   const newIssueIds = new Set<string>()
-  if (issues.length === 0) {
+  if (issues.length === 0 && !hadPriorIssues) {
     const seed = Array.from(lsh).reduce((sum, char) => sum + char.charCodeAt(0), 0)
     const severityPattern: QcIssue['severity'][] = [
       'high',
@@ -1525,7 +1543,7 @@ function computeQcRunResult(
       writeCreatedIssues(lsh, issues)
       qcIssues.push(...issues)
     }
-  } else {
+  } else if (!isFreshRecheck) {
     const withFixtures = ensureOneClickFixtureIssues(patient, issues)
     const fixtures = withFixtures.slice(issues.length)
     fixtures.forEach((issue) => newIssueIds.add(issue.id))
